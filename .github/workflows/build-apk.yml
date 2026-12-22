@@ -30,14 +30,27 @@ jobs:
       - name: Signing key (fetched from the server, never stored in the repository)
         env:
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SSHPASS: ${{ secrets.SERVER_PASSWORD }}
           HOST: ${{ secrets.SERVER_HOST }}
           USER_: ${{ secrets.SERVER_USER || 'root' }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_server && chmod 600 ~/.ssh/id_server
-          printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_server\n  StrictHostKeyChecking accept-new\n  LogLevel ERROR\n' "$HOST" "$USER_" > ~/.ssh/config
+          printf 'Host server\n  HostName %s\n  User %s\n  StrictHostKeyChecking accept-new\n  LogLevel ERROR\n' "$HOST" "$USER_" > ~/.ssh/config
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_server && chmod 600 ~/.ssh/id_server
+            printf '  IdentityFile ~/.ssh/id_server\n' >> ~/.ssh/config
+          elif [ -n "$SSHPASS" ]; then
+            sudo apt-get install -y -qq sshpass >/dev/null
+            printf '  PreferredAuthentications password\n  PubkeyAuthentication no\n' >> ~/.ssh/config
+          else
+            echo "STOP: add the secret SERVER_SSH_KEY or SERVER_PASSWORD"; exit 1
+          fi
+          # srv: ssh with the key, or with the password from SSHPASS (never written to disk)
+          mkdir -p ~/bin
+          printf '#!/bin/sh\nif [ -f ~/.ssh/id_server ]; then exec ssh "$@"; else exec sshpass -e ssh "$@"; fi\n' > ~/bin/srv
+          chmod +x ~/bin/srv; export PATH="$HOME/bin:$PATH"; echo "$HOME/bin" >> "$GITHUB_PATH"
           umask 077
-          ssh server "cat /srv/oila-moliya/signing/oila-moliya-release.p12" > "$RUNNER_TEMP/release.p12" \
+          srv server "cat /srv/oila-moliya/signing/oila-moliya-release.p12" > "$RUNNER_TEMP/release.p12" \
             || { echo "STOP: no signing key on the server yet (run make-signing-key first)"; exit 1; }
           rm -f ~/.ssh/id_server
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
@@ -70,6 +83,7 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER || 'root' }}
           key: ${{ secrets.SERVER_SSH_KEY }}
+          password: ${{ secrets.SERVER_PASSWORD }}
           source: "out/oila-moliyasi.apk,out/version.json"
           target: /srv/oila-moliya/download
           strip_components: 1
