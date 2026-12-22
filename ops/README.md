@@ -16,8 +16,7 @@ The finance app runs on the same Contabo server as ENERSI and the other apps, ke
 | --- | --- |
 | `SERVER_HOST` | The server's IP address |
 | `SERVER_USER` | Usually `root` |
-| `SERVER_SSH_KEY` | Private half of a key whose public half is in that user's authorized_keys (safer) |
-| `SERVER_PASSWORD` | Or, instead of the key: that user's password (used only when there is no key) |
+| `SERVER_SSH_KEY` | Private half of a key whose public half is in that user's authorized_keys |
 | `ANDROID_KEY_PASSWORD` | The signing key's password, made up and kept by the owner |
 
 ## Jobs (all run by hand, from the Actions tab)

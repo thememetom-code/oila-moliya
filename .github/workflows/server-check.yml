@@ -25,7 +25,6 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER || 'root' }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          password: ${{ secrets.SERVER_PASSWORD }}
           envs: APP_PORT
           script: |
             yn() { if "$@" >/dev/null 2>&1; then echo yes; else echo no; fi; }
