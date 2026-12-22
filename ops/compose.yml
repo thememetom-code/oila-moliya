@@ -1,0 +1,39 @@
+# The finance app on the shared Contabo server, kept apart from the other apps:
+# own Docker project, own database container (no port open), server only on
+# 127.0.0.1:APP_PORT, memory caps. Settings: /srv/oila-moliya/.env (ops/README.md).
+name: oila-moliya
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    mem_limit: ${DB_MEM:-512m}
+    environment:
+      POSTGRES_DB: oila_moliya
+      POSTGRES_USER: oila_moliya
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    command: postgres -c timezone=UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oila_moliya -d oila_moliya"]
+      interval: 5s
+      retries: 20
+
+  server:
+    image: ${SERVER_IMAGE:?}
+    restart: unless-stopped
+    mem_limit: ${SERVER_MEM:-384m}
+    environment:
+      runmode: production
+      SERVERPOD_PASSWORD_database: ${DB_PASSWORD:?}
+      SERVERPOD_PASSWORD_serviceSecret: ${SERVICE_SECRET:?}
+      SERVERPOD_PASSWORD_jwtHmacSha512PrivateKey: ${JWT_KEY:?}
+      SERVERPOD_PASSWORD_jwtRefreshTokenHashPepper: ${JWT_PEPPER:?}
+      SERVERPOD_PASSWORD_emailSecretHashPepper: ${EMAIL_PEPPER:?}
+    # Only reachable on the server itself; nginx sends pul.en-ersi.uz here.
+    ports: ["127.0.0.1:${APP_PORT:?}:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:

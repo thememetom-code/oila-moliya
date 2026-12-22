@@ -1,0 +1,56 @@
+name: make-signing-key
+# One-time: makes the Android signing key with the password the owner saved as the secret
+# ANDROID_KEY_PASSWORD, and stores it only on the owner's server
+# (/srv/oila-moliya/signing, readable by root only). The repository is public, so the key is
+# never committed, never uploaded as a download, and never printed in the log.
+# Updates cannot be installed without the same key and password: the owner keeps a copy.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  KEY_ALIAS: oila-moliya
+  KEY_FILE: /srv/oila-moliya/signing/oila-moliya-release.p12
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the password
+        env:
+          PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          [ ${#PW} -ge 12 ] || { echo "STOP: ANDROID_KEY_PASSWORD is missing or shorter than 12 characters"; exit 1; }
+      - name: Connect to the server
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          HOST: ${{ secrets.SERVER_HOST }}
+          USER_: ${{ secrets.SERVER_USER || 'root' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_server && chmod 600 ~/.ssh/id_server
+          printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_server\n  StrictHostKeyChecking accept-new\n  LogLevel ERROR\n' "$HOST" "$USER_" > ~/.ssh/config
+          if ssh server "test -e $KEY_FILE"; then
+            echo "STOP: a signing key is already on the server. A new key would break updates."; exit 1
+          fi
+      - name: Make the key and store it on the server
+        env:
+          PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          K="$RUNNER_TEMP/release.p12"
+          keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore "$K" -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 4096 -validity 36500 \
+            -dname "CN=Oila moliyasi, C=UZ" \
+            -storepass:env PW -keypass:env PW
+          ssh server "install -m 700 -d /srv/oila-moliya /srv/oila-moliya/signing && umask 077 && cat > $KEY_FILE.tmp && mv $KEY_FILE.tmp $KEY_FILE && chmod 600 $KEY_FILE" < "$K"
+          echo "Stored on the server: $KEY_FILE"
+          echo "Key fingerprints (needed for the Google Cloud project; not secret):"
+          keytool -list -v -keystore "$K" -storepass:env PW -alias "$KEY_ALIAS" | grep -E 'SHA1:|SHA256:'
+          shred -u "$K"
+      - name: Clean up
+        if: always()
+        run: rm -f ~/.ssh/id_server

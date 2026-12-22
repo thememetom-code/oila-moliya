@@ -1,0 +1,30 @@
+# Production on Tom's Contabo server, behind nginx at https://pul.en-ersi.uz.
+# Passwords are not here: the server's /srv/oila-moliya/.env gives them as
+# SERVERPOD_PASSWORD_* environment variables, made on the server during setup.
+
+apiServer:
+  port: 8080
+  publicHost: pul.en-ersi.uz
+  publicPort: 443
+  publicScheme: https
+
+# The database runs in its own container ("db") in the same Docker project
+# and opens no port to the outside.
+database:
+  host: db
+  port: 5432
+  name: oila_moliya
+  user: oila_moliya
+  requireSsl: false
+
+redis:
+  enabled: false
+  host: localhost
+  port: 6379
+
+maxRequestSize: 524288
+
+sessionLogs:
+  consoleEnabled: true
+  persistentEnabled: false
+  consoleLogFormat: json

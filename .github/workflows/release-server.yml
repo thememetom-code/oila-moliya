@@ -1,0 +1,76 @@
+name: release-server
+# Builds the finance server and starts it on the shared server, beside the other apps.
+# Run by hand only. Touches only the oila-moliya Docker project and /srv/oila-moliya.
+# Roll back: run it with image_tag = an earlier commit id (the server keeps earlier images).
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Roll back: start this earlier image tag instead of building"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-server
+  cancel-in-progress: false
+
+env:
+  IMAGE: oila-moliya-server
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p ops/incoming && touch ops/incoming/.keep
+      - name: Build the image
+        if: ${{ !inputs.image_tag }}
+        run: |
+          docker build -f oila_moliya_server/Dockerfile -t "$IMAGE:${{ github.sha }}" .
+          docker save "$IMAGE:${{ github.sha }}" | gzip -1 > ops/incoming/image.tar.gz
+          ls -lh ops/incoming/image.tar.gz
+      - name: Copy server files (and the new image)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "ops/compose.yml,ops/incoming"
+          target: /srv/oila-moliya
+          strip_components: 1
+          timeout: 120s
+          command_timeout: 20m
+      - name: Start
+        uses: appleboy/ssh-action@v1
+        env:
+          NEW_IMAGE: ${{ env.IMAGE }}:${{ inputs.image_tag || github.sha }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: NEW_IMAGE
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+            D=/srv/oila-moliya
+            [ -f $D/.env ] || { echo "STOP: run server-setup first"; exit 1; }
+            if [ -s $D/incoming/image.tar.gz ]; then
+              gunzip -c $D/incoming/image.tar.gz | docker load
+              rm -f $D/incoming/image.tar.gz
+            fi
+            docker image inspect "$NEW_IMAGE" >/dev/null || { echo "STOP: image $NEW_IMAGE not on the server"; exit 1; }
+            sed -i "s#^SERVER_IMAGE=.*#SERVER_IMAGE=$NEW_IMAGE#" $D/.env
+            cd $D
+            docker compose --env-file .env -f compose.yml up -d --remove-orphans
+            PORT=$(grep -E '^APP_PORT=' .env | cut -d= -f2)
+            for i in $(seq 1 30); do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:$PORT/status/check || true)
+              [ "$CODE" = "200" ] && break; sleep 2
+            done
+            echo "status check answered HTTP $CODE"
+            docker compose -f compose.yml ps --format '{{.Service}} {{.State}}'
+            [ "$CODE" = "200" ] || { echo "the server did not answer the status check; see: docker compose -f /srv/oila-moliya/compose.yml logs server"; exit 1; }
+            # Keep the last 5 images for roll back.
+            docker images oila-moliya-server --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' | sort -k2 -r | tail -n +6 | awk '{print $1}' | grep -v "$NEW_IMAGE" | xargs -r docker rmi || true

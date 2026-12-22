@@ -1,0 +1,6 @@
+### What the status check returns.
+class: ServerStatus
+fields:
+  version: String
+  databaseOk: bool
+  serverTime: DateTime

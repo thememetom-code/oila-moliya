@@ -1,0 +1,102 @@
+name: server-setup
+# One-time preparation on the shared server. Run by hand, after the owner says yes.
+# The repository is public, so its logs are public: nothing secret or identifying is printed.
+# Writes /srv/oila-moliya (settings with passwords made on the server, which never
+# leave it) and one new nginx site for pul.en-ersi.uz with a Let's Encrypt certificate.
+# Does not stop, start or edit the other apps or their nginx sites.
+on:
+  workflow_dispatch:
+    inputs:
+      app_port:
+        description: "Local port for the finance server (must be free; see server-check)"
+        required: true
+        default: "8095"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy server files to /srv/oila-moliya
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "ops/compose.yml,ops/nginx-site.conf"
+          target: /srv/oila-moliya
+          strip_components: 1
+      - name: Prepare
+        uses: appleboy/ssh-action@v1
+        env:
+          APP_PORT: ${{ inputs.app_port }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: APP_PORT
+          script: |
+            set -euo pipefail
+            D=/srv/oila-moliya
+            DOMAIN=pul.en-ersi.uz
+            mkdir -p $D/download; chmod 700 $D; chmod 755 $D/download
+
+            echo "== checks"
+            echo "$APP_PORT" | grep -qE '^[0-9]{4,5}$' || { echo "STOP: port must be a number"; exit 1; }
+            if ss -ltn | awk 'NR>1 {print $4}' | grep -qE "[:.]$APP_PORT\$"; then
+              grep -qE "^APP_PORT=$APP_PORT\$" $D/.env 2>/dev/null || { echo "STOP: port $APP_PORT is already used by something else"; exit 1; }
+            fi
+            MYIP=$(curl -fsS -4 https://ifconfig.me)
+            DNSIP=$(getent ahostsv4 $DOMAIN | awk 'NR==1{print $1}' || true)
+            [ "$DNSIP" = "$MYIP" ] || { echo "STOP: $DOMAIN does not point at this server yet"; exit 1; }
+            command -v nginx >/dev/null || { echo "STOP: nginx not found"; exit 1; }
+            command -v certbot >/dev/null || { echo "STOP: certbot not found"; exit 1; }
+            ls /etc/letsencrypt/accounts/*/directory/* >/dev/null 2>&1 || { echo "STOP: certbot has no account on this server yet; making one means accepting Let's Encrypt's terms, which is the owner's step"; exit 1; }
+            if grep -RlqE "server_name[^;]*\b$DOMAIN\b" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null; then
+              [ -f /etc/nginx/sites-available/$DOMAIN ] || { echo "STOP: another nginx site already names $DOMAIN"; exit 1; }
+            fi
+
+            echo "== settings"
+            if [ -f $D/.env ]; then
+              echo ".env already exists; left as it is"
+            else
+              umask 077
+              printf '%s\n' \
+                "SERVER_IMAGE=none-yet" \
+                "APP_PORT=$APP_PORT" \
+                "DB_PASSWORD=$(openssl rand -hex 24)" \
+                "SERVICE_SECRET=$(openssl rand -hex 32)" \
+                "JWT_KEY=$(openssl rand -hex 64)" \
+                "JWT_PEPPER=$(openssl rand -hex 32)" \
+                "EMAIL_PEPPER=$(openssl rand -hex 32)" > $D/.env
+              echo ".env written (passwords made here, never leave the server)"
+            fi
+            grep -oE '^[A-Z_]+=' $D/.env | tr -d '=' | tr '\n' ' '; echo
+            PORT=$(grep -E '^APP_PORT=' $D/.env | cut -d= -f2)
+
+            echo "== nginx site for $DOMAIN"
+            if [ ! -f /etc/nginx/sites-available/$DOMAIN ]; then
+              sed "s/__APP_PORT__/$PORT/" $D/nginx-site.conf > /etc/nginx/sites-available/$DOMAIN
+              ln -sf /etc/nginx/sites-available/$DOMAIN /etc/nginx/sites-enabled/$DOMAIN
+              if ! nginx -t; then
+                rm -f /etc/nginx/sites-enabled/$DOMAIN /etc/nginx/sites-available/$DOMAIN
+                echo "STOP: nginx did not accept the new site; it was removed again"; exit 1
+              fi
+              systemctl reload nginx
+              echo "site added"
+            else
+              echo "site already there; left as it is"
+            fi
+
+            echo "== certificate"
+            if [ -d /etc/letsencrypt/live/$DOMAIN ]; then
+              echo "certificate already there"
+            else
+              certbot --nginx -d $DOMAIN --non-interactive --redirect
+            fi
+            curl -sS -o /dev/null -w "https://$DOMAIN answers with HTTP %{http_code}\n" https://$DOMAIN/yuklab-olish/ || true
+            echo "== free memory and disk"; free -h | sed -n 2p; df -h / | sed -n 2p
+            echo "ready"
