@@ -1,7 +1,9 @@
 name: google-signin-setup
-# Gives the server the Google sign-in client (ID from the input, secret from the
-# repository secret GOOGLE_CLIENT_SECRET) and restarts only the finance server.
-# The secret goes straight into /srv/oila-moliya/.env and is never printed.
+# Gives the server the Google sign-in client and restarts only the finance server.
+# Android sign-in sends an ID token that the server checks against the client ID only;
+# the client secret is used just for web-page sign-in, which this app does not have.
+# So GOOGLE_CLIENT_SECRET is optional: without it a placeholder is stored. If web sign-in
+# is ever added, put the real secret in GOOGLE_CLIENT_SECRET and run this again.
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +24,7 @@ jobs:
           CSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           echo "$CID" | grep -qE '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$' || { echo "STOP: that does not look like a web client ID"; exit 1; }
-          echo "$CSECRET" | grep -qE '^[A-Za-z0-9_-]{16,}$' || { echo "STOP: GOOGLE_CLIENT_SECRET is missing or not in the usual form"; exit 1; }
+          [ -z "$CSECRET" ] || echo "$CSECRET" | grep -qE '^[A-Za-z0-9_-]{16,}$' || { echo "STOP: GOOGLE_CLIENT_SECRET is not in the usual form"; exit 1; }
       - name: Write to the server and restart the finance server
         uses: appleboy/ssh-action@v1
         env:
@@ -38,6 +40,7 @@ jobs:
             D=/srv/oila-moliya
             [ -f $D/.env ] || { echo "STOP: run server-setup first"; exit 1; }
             umask 077
+            [ -n "$CSECRET" ] || CSECRET=not-used-android-only
             grep -v '^GOOGLE_CLIENT_SECRET_JSON=' $D/.env > $D/.env.new || true
             printf "GOOGLE_CLIENT_SECRET_JSON='{\"web\":{\"client_id\":\"%s\",\"client_secret\":\"%s\"}}'\n" "$CID" "$CSECRET" >> $D/.env.new
             chmod 600 $D/.env.new; mv $D/.env.new $D/.env

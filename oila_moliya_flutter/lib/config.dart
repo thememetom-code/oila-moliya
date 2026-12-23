@@ -3,5 +3,6 @@
 /// --dart-define=GOOGLE_SERVER_CLIENT_ID=...
 const googleServerClientId = String.fromEnvironment(
   'GOOGLE_SERVER_CLIENT_ID',
-  defaultValue: '',
+  defaultValue:
+      '143243785570-6u40dbdujrmaua31uloorggektiuan95.apps.googleusercontent.com',
 );
