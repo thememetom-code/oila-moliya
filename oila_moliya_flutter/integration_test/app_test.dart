@@ -87,10 +87,21 @@ void main() {
       find.text('Ish haqi').hitTestable(),
       const Offset(-500, 0),
     );
+    // Tap undo straight away: the message closes by itself after a few
+    // seconds, and a screenshot on the virtual phone can take that long.
     await pumpUntil(tester, find.text('Amal oʻchirildi'));
-    await binding.takeScreenshot('5-ochirildi');
+    await tester.pumpAndSettle();
+    expect(find.text('Ish haqi').hitTestable(), findsNothing);
     await tester.tap(find.text('Qaytarish'));
+    await tester.pump();
+    expect(
+      (await db.watchEntries().first).length,
+      1,
+      reason: 'undo should bring the entry back in the database',
+    );
     await pumpUntil(tester, find.text('Ish haqi').hitTestable());
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('5-qaytarildi');
 
     await db.close();
   });
