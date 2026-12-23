@@ -79,3 +79,11 @@ jobs:
             fi
             # Keep the last 5 images for roll back.
             docker images oila-moliya-server --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' | sort -k2 -r | tail -n +6 | awk '{print $1}' | grep -v "$NEW_IMAGE" | xargs -r docker rmi || true
+      - name: Check the public address
+        run: |
+          for i in $(seq 1 10); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' https://pul.en-ersi.uz/status/check || true)
+            [ "$CODE" = "200" ] && break; sleep 3
+          done
+          echo "https://pul.en-ersi.uz status check answered HTTP $CODE"
+          [ "$CODE" = "200" ]

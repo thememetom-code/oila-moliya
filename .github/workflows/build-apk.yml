@@ -73,3 +73,8 @@ jobs:
           source: "out/oila-moliyasi.apk,out/version.json"
           target: /srv/oila-moliya/download
           strip_components: 1
+      - name: Check the download
+        if: ${{ inputs.publish }}
+        run: |
+          curl -fsS https://pul.en-ersi.uz/yuklab-olish/version.json
+          curl -fsS -o /dev/null -w "install file: HTTP %{http_code}, %{size_download} bytes\n" https://pul.en-ersi.uz/yuklab-olish/oila-moliyasi.apk
