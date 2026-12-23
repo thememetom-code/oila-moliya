@@ -39,6 +39,11 @@ Future<void> showEntrySheet(
   }
 }
 
+final _restored = <String, int>{};
+
+/// How many times the entry was brought back with undo since the app opened.
+int restoreCount(String entryId) => _restored[entryId] ?? 0;
+
 /// Deletes [entry] and offers to undo it.
 Future<void> deleteEntryWithUndo(BuildContext context, Entry entry) async {
   final db = Catalog.of(context).db;
@@ -51,7 +56,10 @@ Future<void> deleteEntryWithUndo(BuildContext context, Entry entry) async {
         content: const Text('Amal oʻchirildi'),
         action: SnackBarAction(
           label: 'Qaytarish',
-          onPressed: () => db.deleteEntry(entry.id, deleted: false),
+          onPressed: () {
+            _restored[entry.id] = restoreCount(entry.id) + 1;
+            db.deleteEntry(entry.id, deleted: false);
+          },
         ),
       ),
     );

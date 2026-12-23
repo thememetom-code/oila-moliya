@@ -64,7 +64,9 @@ class EntryTile extends StatelessWidget {
     }
 
     return Dismissible(
-      key: ValueKey('entry-${entry.id}'),
+      // An entry brought back with undo gets a fresh tile, since the old one
+      // was swiped away.
+      key: ValueKey('entry-${entry.id}-${restoreCount(entry.id)}'),
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,

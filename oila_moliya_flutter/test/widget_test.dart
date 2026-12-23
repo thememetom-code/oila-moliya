@@ -107,6 +107,19 @@ void main() {
     await tester.tap(find.text('Qaytarish'));
     await tester.pumpAndSettle();
     expect(find.text('Oziq-ovqat'), findsOneWidget);
+
+    // Swipe it away in Amallar, then bring it back.
+    await tester.tap(find.text('Amallar').last);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.text('Oziq-ovqat').hitTestable(),
+      const Offset(-600, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Oziq-ovqat').hitTestable(), findsNothing);
+    await tester.tap(find.text('Qaytarish'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oziq-ovqat').hitTestable(), findsOneWidget);
   });
 
   testWidgets('a new card account can be added from Home', (tester) async {
