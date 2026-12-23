@@ -1,0 +1,41 @@
+name: backup-join
+# One-time: adds the finance database to the server's nightly database backup, in the same
+# form as ENERSI's line. Saves a dated copy of the script first, checks the result with
+# bash -n and puts the copy back if anything is wrong. Prints no part of the script.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add the finance database
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -eu
+            B=/usr/local/sbin/docker-db-backup
+            ANCHOR='backup enersi-v2 enersi_owner enersi ||'
+            NEW='backup oila-moliya oila_moliya oila_moliya || { echo "BACKUP FAILED: oila-moliya" >&2; failed=1; }'
+            [ -f "$B" ] || { echo "STOP: backup script not found"; exit 1; }
+            if grep -qF 'backup oila-moliya ' "$B"; then echo "already in the backup; nothing changed"; exit 0; fi
+            [ "$(grep -cF "$ANCHOR" "$B")" = "1" ] || { echo "STOP: the ENERSI line was not found exactly once; nothing changed"; exit 1; }
+            COPY="$B.before-oila-moliya.$(date +%Y%m%d%H%M%S)"
+            cp -p "$B" "$COPY"
+            LINE=$(grep -nF "$ANCHOR" "$B" | cut -d: -f1)
+            INDENT=$(sed -n "${LINE}p" "$B" | sed -E 's/^([[:space:]]*).*/\1/')
+            awk -v n="$LINE" -v add="$INDENT$NEW" '{print} NR==n {print add}' "$COPY" > "$B.tmp"
+            chmod --reference="$COPY" "$B.tmp"; chown --reference="$COPY" "$B.tmp"
+            if bash -n "$B.tmp" && [ "$(wc -l < "$B.tmp")" = "$(( $(wc -l < "$COPY") + 1 ))" ]; then
+              mv "$B.tmp" "$B"
+              echo "added after line $LINE; copy of the old script kept beside it"
+            else
+              rm -f "$B.tmp"; echo "STOP: the changed script did not pass its check; nothing changed"; exit 1
+            fi
+            echo "finance database container running: $(docker ps -q --filter name=oila-moliya-db-1 | grep -q . && echo yes || echo no)"
