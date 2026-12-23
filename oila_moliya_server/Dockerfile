@@ -20,7 +20,6 @@ RUN dart pub get
 # Compile the server executable.
 WORKDIR /app/oila_moliya_server
 RUN dart build cli --target bin/main.dart --output build
-RUN mv build/bundle/bin/main build/bundle/bin/server
 
 # Add a fallback for the copy of possibly missing directories.
 RUN mkdir -p config web migrations
@@ -53,4 +52,4 @@ COPY --from=build /app/oila_moliya_server/lib/src/generated/protocol.yaml lib/sr
 EXPOSE 8080
 
 # Define the entrypoint command
-ENTRYPOINT ./bin/server --mode=$runmode --server-id=$serverid --logging=$logging --role=$role --apply-migrations
+ENTRYPOINT ./bin/main --mode=$runmode --server-id=$serverid --logging=$logging --role=$role --apply-migrations
