@@ -46,7 +46,7 @@ jobs:
             -keyalg RSA -keysize 4096 -validity 36500 \
             -dname "CN=Oila moliyasi, C=UZ" \
             -storepass:env PW -keypass:env PW
-          ssh server "install -m 700 -d /srv/oila-moliya /srv/oila-moliya/signing && umask 077 && cat > $KEY_FILE.tmp && mv $KEY_FILE.tmp $KEY_FILE && chmod 600 $KEY_FILE" < "$K"
+          ssh server "install -m 711 -d /srv/oila-moliya && install -m 700 -d /srv/oila-moliya/signing && umask 077 && cat > $KEY_FILE.tmp && mv $KEY_FILE.tmp $KEY_FILE && chmod 600 $KEY_FILE" < "$K"
           echo "Stored on the server: $KEY_FILE"
           echo "Key fingerprints (needed for the Google Cloud project; not secret):"
           keytool -list -v -keystore "$K" -storepass:env PW -alias "$KEY_ALIAS" | grep -E 'SHA1:|SHA256:'

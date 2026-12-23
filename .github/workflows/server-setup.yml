@@ -42,7 +42,7 @@ jobs:
             set -euo pipefail
             D=/srv/oila-moliya
             DOMAIN=pul.en-ersi.uz
-            mkdir -p $D/download; chmod 700 $D; chmod 755 $D/download
+            mkdir -p $D/download; chmod 711 $D; chmod 755 $D/download; [ ! -d $D/signing ] || chmod 700 $D/signing; [ ! -f $D/.env ] || chmod 600 $D/.env
 
             echo "== checks"
             echo "$APP_PORT" | grep -qE '^[0-9]{4,5}$' || { echo "STOP: port must be a number"; exit 1; }
