@@ -11,6 +11,24 @@ import 'package:oila_moliya/ui/shell.dart';
 /// Runs on a virtual Android phone (the ui-check job): opens the app with
 /// its real phone database, adds, changes and deletes an entry, and takes
 /// screenshots. Google sign-in is skipped, because it needs a real account.
+/// On a phone the database works in the background, so wait until the
+/// screen shows what was saved.
+Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 100; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  final problem = find.byKey(const Key('entry-problem')).evaluate();
+  final shown = problem.isEmpty
+      ? ''
+      : ' (sheet says: ${(problem.first.widget as Text).data})';
+  throw TestFailure('Did not appear in 10 seconds: $finder$shown');
+}
+
+Finder total(String text) => find.byWidgetPredicate(
+  (w) => w is Text && w.key == const Key('home-total') && w.data == text,
+);
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -19,6 +37,7 @@ void main() {
     await initializeDateFormatting('uz');
     final db = AppDatabase.onPhone(currentUser: () => 'ui-check');
     await tester.pumpWidget(OilaMoliyaApp(db: db, home: const AppShell()));
+    await pumpUntil(tester, find.text('Jami pul'));
     await tester.pumpAndSettle();
     await binding.convertFlutterSurfaceToImage();
     await tester.pumpAndSettle();
@@ -30,15 +49,12 @@ void main() {
       await tester.tap(find.byKey(Key('key-$k')));
       await tester.pump();
     }
-    await tester.tap(find.text('Bozor'));
+    await tester.tap(find.text('Bozor'), warnIfMissed: false);
     await tester.pumpAndSettle();
     await binding.takeScreenshot('2-yangi-amal');
     await tester.tap(find.byKey(const Key('entry-save')));
+    await pumpUntil(tester, total('−45\u00A0000\u00A0soʻm'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<Text>(find.byKey(const Key('home-total'))).data,
-      '−45\u00A0000\u00A0soʻm',
-    );
     await binding.takeScreenshot('3-saqlandi');
 
     // Change it to an income of 1 000 000.
@@ -58,13 +74,11 @@ void main() {
       await tester.tap(find.byKey(Key('key-$k')));
     }
     await tester.tap(find.byKey(const Key('entry-save')));
+    await pumpUntil(tester, total('1\u00A0000\u00A0000\u00A0soʻm'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<Text>(find.byKey(const Key('home-total'))).data,
-      '1\u00A0000\u00A0000\u00A0soʻm',
-    );
 
     await tester.tap(find.text('Amallar').last);
+    await pumpUntil(tester, find.text('Ish haqi').hitTestable());
     await tester.pumpAndSettle();
     await binding.takeScreenshot('4-amallar');
 
@@ -73,12 +87,10 @@ void main() {
       find.text('Ish haqi').hitTestable(),
       const Offset(-500, 0),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('Amal oʻchirildi'), findsOneWidget);
+    await pumpUntil(tester, find.text('Amal oʻchirildi'));
     await binding.takeScreenshot('5-ochirildi');
     await tester.tap(find.text('Qaytarish'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ish haqi').hitTestable(), findsOneWidget);
+    await pumpUntil(tester, find.text('Ish haqi').hitTestable());
 
     await db.close();
   });
