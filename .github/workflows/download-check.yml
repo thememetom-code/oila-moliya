@@ -1,0 +1,23 @@
+name: download-check
+# Read-only: looks at how https://pul.en-ersi.uz serves the install file (headers,
+# a byte-range request, HTTP/1.1 and HTTP/2), from outside the server.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          U=https://pul.en-ersi.uz/yuklab-olish/oila-moliyasi.apk
+          echo "== HEAD (HTTP/2)"; curl -sSI --http2 $U
+          echo "== HEAD (HTTP/1.1)"; curl -sSI --http1.1 $U
+          echo "== range 0-99"; curl -sS -o /dev/null -D - -r 0-99 $U
+          echo "== last 100 bytes"; curl -sS -o /dev/null -D - -r -100 $U
+          echo "== full GET HTTP/1.1"; curl -sS --http1.1 -o /tmp/a.apk -w "code %{http_code}, %{size_download} bytes, %{time_total}s\n" $U
+          echo "== full GET HTTP/2"; curl -sS --http2 -o /tmp/b.apk -w "code %{http_code}, %{size_download} bytes, %{time_total}s\n" $U
+          cmp /tmp/a.apk /tmp/b.apk && echo same
+          echo "== Android-like GET"; curl -sS -o /dev/null -H 'User-Agent: Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile Safari/537.36' -w "code %{http_code}, %{size_download} bytes\n" $U
