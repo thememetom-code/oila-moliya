@@ -1,0 +1,137 @@
+import 'dart:async';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../data/database.dart';
+
+/// The phone's currencies, accounts (with balances) and categories, kept up
+/// to date from the local database and shared with every screen.
+class Catalog {
+  Catalog({
+    required this.db,
+    required this.currencies,
+    required this.accounts,
+    required this.categories,
+    required this.mainCurrencyId,
+  });
+
+  final AppDatabase db;
+  final List<Currency> currencies;
+  final List<AccountBalance> accounts;
+  final List<Category> categories;
+  final String? mainCurrencyId;
+
+  late final Map<String, Currency> _currencyById = {
+    for (final c in currencies) c.id: c,
+  };
+  late final Map<String, AccountBalance> _accountById = {
+    for (final a in accounts) a.account.id: a,
+  };
+  late final Map<String, Category> _categoryById = {
+    for (final c in categories) c.id: c,
+  };
+
+  Currency? currency(String id) => _currencyById[id];
+  AccountBalance? account(String id) => _accountById[id];
+  Category? category(String? id) => id == null ? null : _categoryById[id];
+
+  Currency? get mainCurrency =>
+      (mainCurrencyId == null ? null : _currencyById[mainCurrencyId]) ??
+      (currencies.isEmpty ? null : currencies.first);
+
+  List<AccountBalance> get activeAccounts =>
+      accounts.where((a) => !a.account.archived).toList();
+
+  List<Category> categoriesFor(EntryType kind) => categories
+      .where((c) => c.kind == kind.name && !c.hidden)
+      .toList(growable: false);
+
+  static Catalog of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CatalogInherited>()!.catalog;
+}
+
+class _CatalogInherited extends InheritedWidget {
+  const _CatalogInherited({required this.catalog, required super.child});
+  final Catalog catalog;
+
+  @override
+  bool updateShouldNotify(_CatalogInherited old) => old.catalog != catalog;
+}
+
+/// Listens to the database and rebuilds the screens below it when the
+/// catalog changes.
+class CatalogScope extends StatefulWidget {
+  const CatalogScope({super.key, required this.db, required this.child});
+  final AppDatabase db;
+  final Widget child;
+
+  @override
+  State<CatalogScope> createState() => _CatalogScopeState();
+}
+
+class _CatalogScopeState extends State<CatalogScope> {
+  List<Currency>? _currencies;
+  List<AccountBalance>? _accounts;
+  List<Category>? _categories;
+  String? _main;
+  bool _mainLoaded = false;
+  Catalog? _catalog;
+  final _subs = <StreamSubscription<Object?>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    final db = widget.db;
+    _subs
+      ..add(db.watchCurrencies().listen((v) => _set(() => _currencies = v)))
+      ..add(db.watchAccountBalances().listen((v) => _set(() => _accounts = v)))
+      ..add(db.watchCategories().listen((v) => _set(() => _categories = v)))
+      ..add(
+        db
+            .watchSetting(settingMainCurrency)
+            .listen(
+              (v) => _set(() {
+                _main = v;
+                _mainLoaded = true;
+              }),
+            ),
+      );
+  }
+
+  void _set(VoidCallback change) {
+    if (!mounted) return;
+    setState(() {
+      change();
+      if (_currencies != null &&
+          _accounts != null &&
+          _categories != null &&
+          _mainLoaded) {
+        _catalog = Catalog(
+          db: widget.db,
+          currencies: _currencies!,
+          accounts: _accounts!,
+          categories: _categories!,
+          mainCurrencyId: _main,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = _catalog;
+    if (catalog == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return _CatalogInherited(catalog: catalog, child: widget.child);
+  }
+}

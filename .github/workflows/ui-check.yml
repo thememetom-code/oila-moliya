@@ -1,0 +1,53 @@
+name: UI check
+# Runs the app on a virtual Android phone: adds, changes and deletes an entry and
+# takes screenshots (kept as a download of this run for 14 days). Runs on every push,
+# by hand, and before build-apk makes an install file. Google sign-in is skipped.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Let the virtual phone use the computer's processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+      - name: Get packages
+        working-directory: oila_moliya_flutter
+        run: flutter pub get
+      - name: Run the app test on a virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: oila_moliya_flutter
+          script: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart --no-pub
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-check-screenshots
+          path: oila_moliya_flutter/build/screenshots/
+          retention-days: 14
+          if-no-files-found: ignore

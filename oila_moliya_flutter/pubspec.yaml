@@ -15,7 +15,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 1.0.0+1
+version: 0.2.0+1
 
 environment:
   sdk: '^3.12.2'
@@ -27,6 +27,8 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.5
+  drift: ">=2.35.0 <2.36.0"
+  drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -36,13 +38,19 @@ dependencies:
     path: ../oila_moliya_client
   serverpod_auth_idp_flutter: 4.2.0
   serverpod_flutter: 4.2.0
+  uuid: ^4.7.0
 
 dev_dependencies:
   # Used for agents to drive the app through the Dart MCP
+  build_runner: ^2.17.2
+  drift_dev: ">=2.35.3 <2.36.0"
   flutter_driver:
     sdk: flutter
   flutter_lints: '>=3.0.0 <7.0.0'
   flutter_test:
+    sdk: flutter
+  # Runs the app on a virtual Android phone on GitHub (ui-check job).
+  integration_test:
     sdk: flutter
 
 dependency_overrides:

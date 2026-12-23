@@ -10,7 +10,9 @@ import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 
 import 'client.dart';
 import 'config.dart';
+import 'data/database.dart';
 import 'theme.dart';
+import 'ui/catalog.dart';
 import 'ui/shell.dart';
 import 'ui/sign_in_screen.dart';
 
@@ -25,11 +27,20 @@ void main() async {
       serverClientId: googleServerClientId,
     );
   }
-  runApp(const OilaMoliyaApp());
+  // Entries are kept in a database on the phone, so the app works offline.
+  final db = AppDatabase.onPhone(
+    currentUser: () => client.auth.authInfo?.authUserId.toString() ?? '',
+  );
+  runApp(OilaMoliyaApp(db: db));
 }
 
 class OilaMoliyaApp extends StatelessWidget {
-  const OilaMoliyaApp({super.key});
+  const OilaMoliyaApp({super.key, required this.db, this.home});
+
+  final AppDatabase db;
+
+  /// Only for tests: a screen to open in place of sign-in.
+  final Widget? home;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +58,10 @@ class OilaMoliyaApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const AuthGate(),
+      // Every screen, sheets included, reads the phone's accounts and
+      // categories from here.
+      builder: (context, child) => CatalogScope(db: db, child: child!),
+      home: home ?? const AuthGate(),
     );
   }
 }

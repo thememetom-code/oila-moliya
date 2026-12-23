@@ -48,4 +48,12 @@ If the user asks you to test the app:
 
 The app is launched from `oila_moliya_flutter/lib/driver.dart`, which starts the Flutter driver extension with text entry emulation turned off so the app stays usable by hand. To let the driver type, set `enableTextEntryEmulation: true` there and `hot_restart` the app.
 
-IMPORTANT: After building the first version of the app, update this AGENTS.md file with information about the app we're building. KEEP the info about the MCP server and the checklist. Remove this paragraph.
+## About this app
+
+Oila moliyasi: a family finance app for Android, Uzbek (Latin) only, main currency soʻm. See
+README.md for the stages. Since stage 2 the app keeps currencies, accounts, categories and
+entries in a local Drift database (`oila_moliya_flutter/lib/data/database.dart`; ids are UUIDs
+made on the phone, records carry `updatedAt` and a `deleted` mark for the stage 3 sync).
+Amounts are whole numbers in each currency's smallest unit. Regenerate Drift code with
+`dart run build_runner build` in `oila_moliya_flutter`; Drift stays on 2.35.x while Serverpod
+4.2 pins sqlparser 0.45. The repository is public: never commit secrets or server details.

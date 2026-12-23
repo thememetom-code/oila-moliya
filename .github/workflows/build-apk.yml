@@ -16,7 +16,12 @@ env:
   KEY_ALIAS: oila-moliya
 
 jobs:
+  # The app is tried on a virtual phone first; no install file is made if it fails.
+  ui-check:
+    uses: ./.github/workflows/ui-check.yml
+
   build:
+    needs: ui-check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

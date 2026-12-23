@@ -1,0 +1,95 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../data/database.dart';
+import '../money.dart';
+import 'catalog.dart';
+import 'entry_sheet.dart';
+import 'icons.dart';
+
+/// One entry in a list: tap to change it, swipe to delete it.
+class EntryTile extends StatelessWidget {
+  const EntryTile({super.key, required this.entry, this.showDate = false});
+
+  final Entry entry;
+  final bool showDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = Catalog.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final type = EntryType.values.byName(entry.type);
+    final currency = catalog.currency(entry.currencyId);
+    final account = catalog.account(entry.accountId)?.account;
+    final category = catalog.category(entry.categoryId);
+
+    final String title;
+    final Widget badge;
+    final String amountText;
+    final Color amountColor;
+    String subtitle;
+    switch (type) {
+      case EntryType.transfer:
+        final to = catalog.account(entry.toAccountId ?? '')?.account;
+        title = 'Oʻtkazma';
+        badge = IconBadge(
+          icon: Icons.swap_horiz_rounded,
+          color: scheme.tertiary,
+        );
+        subtitle = '${account?.name ?? '—'} → ${to?.name ?? '—'}';
+        amountText = currency == null
+            ? ''
+            : formatMoney(entry.amount, currency);
+        amountColor = scheme.onSurfaceVariant;
+      case EntryType.income:
+      case EntryType.expense:
+        title = category?.name ?? 'Toifasiz';
+        badge = IconBadge(
+          icon: categoryIcon(category?.icon ?? 'other'),
+          color: Color(category?.color ?? 0xFF6B7A89),
+        );
+        subtitle = account?.name ?? '—';
+        final sign = type == EntryType.income ? entry.amount : -entry.amount;
+        amountText = currency == null
+            ? ''
+            : formatMoney(sign, currency, withSign: true);
+        amountColor = type == EntryType.income
+            ? scheme.primary
+            : scheme.onSurface;
+    }
+    if (entry.note.isNotEmpty) subtitle = '$subtitle · ${entry.note}';
+    if (showDate) {
+      subtitle = '${DateFormat('d-MMM', 'uz').format(entry.date)} · $subtitle';
+    }
+
+    return Dismissible(
+      key: ValueKey('entry-${entry.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 24),
+        color: scheme.errorContainer,
+        child: Icon(
+          Icons.delete_outline_rounded,
+          color: scheme.onErrorContainer,
+        ),
+      ),
+      onDismissed: (_) => deleteEntryWithUndo(context, entry),
+      child: ListTile(
+        leading: badge,
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: Text(
+          amountText,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            color: amountColor,
+          ),
+        ),
+        onTap: () => showEntrySheet(context, entry: entry),
+      ),
+    );
+  }
+}
