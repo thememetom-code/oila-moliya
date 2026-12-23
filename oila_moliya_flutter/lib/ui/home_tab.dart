@@ -101,6 +101,36 @@ class _HomeTabState extends State<HomeTab> {
             ),
           ),
         ),
+        for (final a in catalog.activeAccounts.where((a) => a.balance < 0))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Card(
+              color: const Color(0xFFF29D38).withValues(alpha: 0.18),
+              child: ListTile(
+                key: ValueKey('negative-${a.account.id}'),
+                leading: const Icon(
+                  Icons.info_outline_rounded,
+                  color: Color(0xFFF29D38),
+                ),
+                title: Text(
+                  '“${a.account.name}” minusda koʻrinyapti',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Hisobda oldindan bor pulni “Boshlangʻich qoldiq”ga kiriting',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AccountEditScreen(account: a.account),
+                  ),
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: 16),
         StreamBuilder<List<Entry>>(
           stream: _month,

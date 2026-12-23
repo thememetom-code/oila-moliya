@@ -80,8 +80,12 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('−12\u00A0000\u00A0soʻm'), findsWidgets);
+    // A minus balance gets a hint to enter the starting money.
+    expect(find.text('“Naqd pul” minusda koʻrinyapti'), findsOneWidget);
 
     // Change 12 000 to 15 000.
+    await tester.ensureVisible(find.text('Oziq-ovqat'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Oziq-ovqat'));
     await tester.pumpAndSettle();
     expect(find.text('Amalni oʻzgartirish'), findsOneWidget);
@@ -96,6 +100,8 @@ void main() {
     expect(find.text('−15\u00A0000\u00A0soʻm'), findsWidgets);
 
     // Delete from the sheet, then undo.
+    await tester.ensureVisible(find.text('Oziq-ovqat'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Oziq-ovqat'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Oʻchirish'));

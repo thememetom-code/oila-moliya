@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:oila_moliya/data/database.dart';
 import 'package:oila_moliya/main.dart';
+import 'package:oila_moliya/ui/home_tab.dart';
 import 'package:oila_moliya/ui/shell.dart';
 
 /// Runs on a virtual Android phone (the ui-check job): opens the app with
@@ -58,7 +59,13 @@ void main() {
     await binding.takeScreenshot('3-saqlandi');
 
     // Change it to an income of 1 000 000.
-    await tester.tap(find.text('Bozor').hitTestable());
+    final onHome = find.descendant(
+      of: find.byType(HomeTab),
+      matching: find.text('Bozor'),
+    );
+    await tester.ensureVisible(onHome);
+    await tester.pumpAndSettle();
+    await tester.tap(onHome);
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
