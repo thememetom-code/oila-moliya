@@ -1,0 +1,53 @@
+name: google-signin-setup
+# Gives the server the Google sign-in client (ID from the input, secret from the
+# repository secret GOOGLE_CLIENT_SECRET) and restarts only the finance server.
+# The secret goes straight into /srv/oila-moliya/.env and is never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      client_id:
+        description: "Web client ID (ends in .apps.googleusercontent.com)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check
+        env:
+          CID: ${{ inputs.client_id }}
+          CSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          echo "$CID" | grep -qE '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$' || { echo "STOP: that does not look like a web client ID"; exit 1; }
+          echo "$CSECRET" | grep -qE '^[A-Za-z0-9_-]{16,}$' || { echo "STOP: GOOGLE_CLIENT_SECRET is missing or not in the usual form"; exit 1; }
+      - name: Write to the server and restart the finance server
+        uses: appleboy/ssh-action@v1
+        env:
+          CID: ${{ inputs.client_id }}
+          CSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: CID,CSECRET
+          script: |
+            set -eu
+            D=/srv/oila-moliya
+            [ -f $D/.env ] || { echo "STOP: run server-setup first"; exit 1; }
+            umask 077
+            grep -v '^GOOGLE_CLIENT_SECRET_JSON=' $D/.env > $D/.env.new || true
+            printf "GOOGLE_CLIENT_SECRET_JSON='{\"web\":{\"client_id\":\"%s\",\"client_secret\":\"%s\"}}'\n" "$CID" "$CSECRET" >> $D/.env.new
+            chmod 600 $D/.env.new; mv $D/.env.new $D/.env
+            echo "Google sign-in settings saved"
+            cd $D
+            docker compose --env-file .env -f compose.yml up -d server
+            PORT=$(grep -E '^APP_PORT=' .env | cut -d= -f2)
+            for i in $(seq 1 30); do
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:$PORT/status/check || true)
+              [ "$CODE" = "200" ] && break; sleep 2
+            done
+            echo "status check answered HTTP $CODE"
+            [ "$CODE" = "200" ]

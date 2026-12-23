@@ -1,4 +1,5 @@
 import 'package:serverpod_auth_idp_server/core.dart';
+import 'package:serverpod_auth_idp_server/providers/google.dart';
 
 import 'src/generated/serverpod.dart';
 
@@ -6,10 +7,16 @@ import 'src/generated/serverpod.dart';
 void run(List<String> args) async {
   final pod = Serverpod(args);
 
-  // Sign-in tokens. Google sign-in is added once the Google Cloud project exists.
+  // Google sign-in is switched on once the server has the Google client secret
+  // (SERVERPOD_PASSWORD_googleClientSecret, written by the google-signin-setup job).
+  final googleSecret = pod.getPassword('googleClientSecret');
+  final hasGoogle = googleSecret != null && googleSecret.trim().isNotEmpty;
+
   pod.initializeAuthServices(
     tokenManagerBuilders: [JwtConfigFromPasswords()],
-    identityProviderBuilders: [],
+    identityProviderBuilders: [
+      if (hasGoogle) GoogleIdpConfigFromPasswords(),
+    ],
   );
 
   await pod.start();

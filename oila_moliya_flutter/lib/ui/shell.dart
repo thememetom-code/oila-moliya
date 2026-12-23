@@ -1,6 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
+
+import '../client.dart';
+import '../config.dart';
 import 'add_sheet.dart';
 import 'budget_tab.dart';
 import 'home_tab.dart';
@@ -23,7 +27,17 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_index])),
+      appBar: AppBar(
+        title: Text(_titles[_index]),
+        actions: [
+          if (googleServerClientId.isNotEmpty)
+            IconButton(
+              tooltip: 'Chiqish',
+              icon: const Icon(Icons.logout_rounded),
+              onPressed: () => client.auth.signOutDevice(),
+            ),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: IndexedStack(

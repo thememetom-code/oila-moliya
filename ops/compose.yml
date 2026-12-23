@@ -30,6 +30,7 @@ services:
       SERVERPOD_PASSWORD_jwtHmacSha512PrivateKey: ${JWT_KEY:?}
       SERVERPOD_PASSWORD_jwtRefreshTokenHashPepper: ${JWT_PEPPER:?}
       SERVERPOD_PASSWORD_emailSecretHashPepper: ${EMAIL_PEPPER:?}
+      SERVERPOD_PASSWORD_googleClientSecret: ${GOOGLE_CLIENT_SECRET_JSON:-}
     # Only reachable on the server itself; nginx sends pul.en-ersi.uz here.
     ports: ["127.0.0.1:${APP_PORT:?}:8080"]
     depends_on:
