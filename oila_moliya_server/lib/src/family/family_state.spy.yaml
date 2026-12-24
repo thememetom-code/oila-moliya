@@ -1,0 +1,13 @@
+### What a phone needs to know about its family.
+class: FamilyState
+fields:
+  familyId: int
+  name: String
+  mainCurrencyId: String?
+  ownerUserId: UuidValue
+  ### Only for members who may manage members.
+  inviteCode: String?
+  me: FamilyMember
+  members: List<FamilyMember>
+  ### Access set by hand: the caller's own, or everyone's for managers.
+  access: List<AccountAccess>

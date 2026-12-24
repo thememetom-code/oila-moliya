@@ -12,8 +12,18 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'package:http/http.dart' as _i85jenna;
+import 'package:oila_moliya_client/src/protocol/family/family_member.dart'
+    as _itg69e2v;
+import 'package:oila_moliya_client/src/protocol/family/family_state.dart'
+    as _i9atofx2;
 import 'package:oila_moliya_client/src/protocol/status/server_status.dart'
     as _ieanh19e;
+import 'package:oila_moliya_client/src/protocol/sync/pull_result.dart'
+    as _ii47kbgf;
+import 'package:oila_moliya_client/src/protocol/sync/push_result.dart'
+    as _iw6ba5aw;
+import 'package:oila_moliya_client/src/protocol/sync/sync_change.dart'
+    as _i3nm42wy;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
@@ -119,6 +129,115 @@ class EndpointJwtRefresh extends _iacc.EndpointRefreshJwtTokens {
       );
 }
 
+/// Making a family, joining one with a code, and the owner's settings for
+/// each member.
+/// {@category Endpoint}
+class EndpointFamily extends _isc.EndpointRef {
+  EndpointFamily(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'family';
+
+  /// The caller's family, or null when they are not in one yet.
+  _ida.Future<_i9atofx2.FamilyState?> mine() =>
+      caller.callServerEndpoint<_i9atofx2.FamilyState?>(
+        'family',
+        'mine',
+        {},
+      );
+
+  /// Makes a new family with the caller as owner.
+  _ida.Future<_i9atofx2.FamilyState> create(
+    String familyName,
+    String displayName,
+    String? mainCurrencyId,
+  ) => caller.callServerEndpoint<_i9atofx2.FamilyState>(
+    'family',
+    'create',
+    {
+      'familyName': familyName,
+      'displayName': displayName,
+      'mainCurrencyId': mainCurrencyId,
+    },
+  );
+
+  /// Joins the family whose invite code is [code].
+  _ida.Future<_i9atofx2.FamilyState> join(
+    String code,
+    String displayName,
+  ) => caller.callServerEndpoint<_i9atofx2.FamilyState>(
+    'family',
+    'join',
+    {
+      'code': code,
+      'displayName': displayName,
+    },
+  );
+
+  /// Makes a new invite code; the old one stops working.
+  _ida.Future<_i9atofx2.FamilyState> renewInviteCode() =>
+      caller.callServerEndpoint<_i9atofx2.FamilyState>(
+        'family',
+        'renewInviteCode',
+        {},
+      );
+
+  /// Renames the family or changes the main currency.
+  _ida.Future<_i9atofx2.FamilyState> updateFamily(
+    String name,
+    String? mainCurrencyId,
+  ) => caller.callServerEndpoint<_i9atofx2.FamilyState>(
+    'family',
+    'updateFamily',
+    {
+      'name': name,
+      'mainCurrencyId': mainCurrencyId,
+    },
+  );
+
+  /// Changes a member's name, preset or switches. Giving a preset fills
+  /// every switch from it; otherwise the switches are taken as sent and the
+  /// member becomes "custom" if they differ from their preset.
+  _ida.Future<_i9atofx2.FamilyState> updateMember(
+    _itg69e2v.FamilyMember changes,
+  ) => caller.callServerEndpoint<_i9atofx2.FamilyState>(
+    'family',
+    'updateMember',
+    {'changes': changes},
+  );
+
+  /// Sets what [memberId] may do with one account: none, view or add, or
+  /// "default" to go back to what their preset gives.
+  _ida.Future<_i9atofx2.FamilyState> setAccountAccess(
+    int memberId,
+    String accountId,
+    String level,
+  ) => caller.callServerEndpoint<_i9atofx2.FamilyState>(
+    'family',
+    'setAccountAccess',
+    {
+      'memberId': memberId,
+      'accountId': accountId,
+      'level': level,
+    },
+  );
+
+  /// Takes a member out of the family. Their entries stay.
+  _ida.Future<_i9atofx2.FamilyState> removeMember(int memberId) =>
+      caller.callServerEndpoint<_i9atofx2.FamilyState>(
+        'family',
+        'removeMember',
+        {'memberId': memberId},
+      );
+
+  /// Leaves the family. The owner cannot leave.
+  _ida.Future<void> leave() => caller.callServerEndpoint<void>(
+    'family',
+    'leave',
+    {},
+  );
+}
+
 /// Lets the app check that the server and its database answer.
 /// {@category Endpoint}
 class EndpointStatus extends _isc.EndpointRef {
@@ -133,6 +252,43 @@ class EndpointStatus extends _isc.EndpointRef {
         'check',
         {},
       );
+}
+
+/// Phones send their new and changed records here, and fetch what changed
+/// on the server since their last sync. The permission checks decide what
+/// each member may save and what they receive.
+/// {@category Endpoint}
+class EndpointSync extends _isc.EndpointRef {
+  EndpointSync(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'sync';
+
+  /// Saves the phone's records. Setup (currencies, accounts, categories) is
+  /// saved before entries, so an entry can use an account sent with it.
+  /// When the server already has a later change of a record, the server's
+  /// copy is kept and sent back to the phone on its next fetch.
+  _ida.Future<_iw6ba5aw.PushResult> push(List<_i3nm42wy.SyncChange> changes) =>
+      caller.callServerEndpoint<_iw6ba5aw.PushResult>(
+        'sync',
+        'push',
+        {'changes': changes},
+      );
+
+  /// Records changed since [since] that the caller may see, with their
+  /// family. When [knownPermissionsVersion] is not the caller's current one,
+  /// nothing is sent and the phone is told to fetch everything again.
+  _ida.Future<_ii47kbgf.PullResult> pull(
+    int since,
+    int knownPermissionsVersion,
+  ) => caller.callServerEndpoint<_ii47kbgf.PullResult>(
+    'sync',
+    'pull',
+    {
+      'since': since,
+      'knownPermissionsVersion': knownPermissionsVersion,
+    },
+  );
 }
 
 class Modules {
@@ -177,7 +333,11 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointJwtRefresh jwtRefresh = EndpointJwtRefresh(this);
 
+  late final EndpointFamily family = EndpointFamily(this);
+
   late final EndpointStatus status = EndpointStatus(this);
+
+  late final EndpointSync sync = EndpointSync(this);
 
   late final Modules modules = Modules(this);
 
@@ -185,7 +345,9 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'googleIdp': googleIdp,
     'jwtRefresh': jwtRefresh,
+    'family': family,
     'status': status,
+    'sync': sync,
   };
 
   @override

@@ -1,0 +1,5 @@
+### Which sent records were saved and which were refused.
+class: PushResult
+fields:
+  accepted: List<String>
+  rejected: List<String>

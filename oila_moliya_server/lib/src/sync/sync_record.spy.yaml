@@ -1,0 +1,30 @@
+### The server's copy of one record made on a phone: a currency, account,
+### category or entry. The record itself is kept as JSON; the fields the
+### permission checks need are kept beside it.
+class: SyncRecord
+table: sync_record
+fields:
+  familyId: int
+  ### currency, account, category or entry.
+  kind: String
+  recordId: String
+  data: String
+  ### The family's change number when this was last saved.
+  seq: int
+  deleted: bool
+  ### Auth user id of whoever made it.
+  createdBy: String
+  ### Entries: the account the money left or entered, and for transfers the
+  ### receiving account.
+  accountId: String?
+  toAccountId: String?
+  ### Accounts: the member it belongs to (auth user id), empty when shared.
+  ownerUserId: String?
+  ### When it was last changed on a phone; the later change wins.
+  updatedAt: DateTime
+indexes:
+  sync_record_key_idx:
+    fields: familyId, kind, recordId
+    unique: true
+  sync_record_seq_idx:
+    fields: familyId, seq

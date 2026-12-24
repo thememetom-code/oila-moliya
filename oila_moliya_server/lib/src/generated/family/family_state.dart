@@ -1,0 +1,181 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:oila_moliya_server/src/generated/protocol.dart' as _ibe2g88r;
+import 'package:serverpod/serverpod.dart' as _is;
+import '../family/account_access.dart' as _ic3ohjdk;
+import '../family/family_member.dart' as _i3w7muzv;
+
+/// What a phone needs to know about its family.
+abstract class FamilyState
+    implements _is.SerializableModel, _is.ProtocolSerialization {
+  FamilyState._({
+    required this.familyId,
+    required this.name,
+    this.mainCurrencyId,
+    required this.ownerUserId,
+    this.inviteCode,
+    required this.me,
+    required this.members,
+    required this.access,
+  });
+
+  factory FamilyState({
+    required int familyId,
+    required String name,
+    String? mainCurrencyId,
+    required _is.UuidValue ownerUserId,
+    String? inviteCode,
+    required _i3w7muzv.FamilyMember me,
+    required List<_i3w7muzv.FamilyMember> members,
+    required List<_ic3ohjdk.AccountAccess> access,
+  }) = _FamilyStateImpl;
+
+  factory FamilyState.fromJson(Map<String, dynamic> jsonSerialization) {
+    return FamilyState(
+      familyId: jsonSerialization['familyId'] as int,
+      name: jsonSerialization['name'] as String,
+      mainCurrencyId: jsonSerialization['mainCurrencyId'] as String?,
+      ownerUserId: _is.UuidValueJsonExtension.fromJson(
+        jsonSerialization['ownerUserId'],
+      ),
+      inviteCode: jsonSerialization['inviteCode'] as String?,
+      me: _ibe2g88r.Protocol().deserialize<_i3w7muzv.FamilyMember>(
+        jsonSerialization['me'],
+      ),
+      members: _ibe2g88r.Protocol().deserialize<List<_i3w7muzv.FamilyMember>>(
+        jsonSerialization['members'],
+      ),
+      access: _ibe2g88r.Protocol().deserialize<List<_ic3ohjdk.AccountAccess>>(
+        jsonSerialization['access'],
+      ),
+    );
+  }
+
+  int familyId;
+
+  String name;
+
+  String? mainCurrencyId;
+
+  _is.UuidValue ownerUserId;
+
+  /// Only for members who may manage members.
+  String? inviteCode;
+
+  _i3w7muzv.FamilyMember me;
+
+  List<_i3w7muzv.FamilyMember> members;
+
+  /// Access set by hand: the caller's own, or everyone's for managers.
+  List<_ic3ohjdk.AccountAccess> access;
+
+  /// Returns a shallow copy of this [FamilyState]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  FamilyState copyWith({
+    int? familyId,
+    String? name,
+    String? mainCurrencyId,
+    _is.UuidValue? ownerUserId,
+    String? inviteCode,
+    _i3w7muzv.FamilyMember? me,
+    List<_i3w7muzv.FamilyMember>? members,
+    List<_ic3ohjdk.AccountAccess>? access,
+  });
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'FamilyState',
+      'familyId': familyId,
+      'name': name,
+      if (mainCurrencyId != null) 'mainCurrencyId': mainCurrencyId,
+      'ownerUserId': ownerUserId.toJson(),
+      if (inviteCode != null) 'inviteCode': inviteCode,
+      'me': me.toJson(),
+      'members': members.toJson(valueToJson: (v) => v.toJson()),
+      'access': access.toJson(valueToJson: (v) => v.toJson()),
+    };
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'FamilyState',
+      'familyId': familyId,
+      'name': name,
+      if (mainCurrencyId != null) 'mainCurrencyId': mainCurrencyId,
+      'ownerUserId': ownerUserId.toJson(),
+      if (inviteCode != null) 'inviteCode': inviteCode,
+      'me': me.toJsonForProtocol(),
+      'members': members.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      'access': access.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+    };
+  }
+
+  @override
+  String toString() {
+    return _is.SerializationManager.encode(this);
+  }
+}
+
+class _Undefined {}
+
+class _FamilyStateImpl extends FamilyState {
+  _FamilyStateImpl({
+    required int familyId,
+    required String name,
+    String? mainCurrencyId,
+    required _is.UuidValue ownerUserId,
+    String? inviteCode,
+    required _i3w7muzv.FamilyMember me,
+    required List<_i3w7muzv.FamilyMember> members,
+    required List<_ic3ohjdk.AccountAccess> access,
+  }) : super._(
+         familyId: familyId,
+         name: name,
+         mainCurrencyId: mainCurrencyId,
+         ownerUserId: ownerUserId,
+         inviteCode: inviteCode,
+         me: me,
+         members: members,
+         access: access,
+       );
+
+  /// Returns a shallow copy of this [FamilyState]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  @override
+  FamilyState copyWith({
+    int? familyId,
+    String? name,
+    Object? mainCurrencyId = _Undefined,
+    _is.UuidValue? ownerUserId,
+    Object? inviteCode = _Undefined,
+    _i3w7muzv.FamilyMember? me,
+    List<_i3w7muzv.FamilyMember>? members,
+    List<_ic3ohjdk.AccountAccess>? access,
+  }) {
+    return FamilyState(
+      familyId: familyId ?? this.familyId,
+      name: name ?? this.name,
+      mainCurrencyId: mainCurrencyId is String?
+          ? mainCurrencyId
+          : this.mainCurrencyId,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
+      inviteCode: inviteCode is String? ? inviteCode : this.inviteCode,
+      me: me ?? this.me.copyWith(),
+      members: members ?? this.members.map((e0) => e0.copyWith()).toList(),
+      access: access ?? this.access.map((e0) => e0.copyWith()).toList(),
+    );
+  }
+}

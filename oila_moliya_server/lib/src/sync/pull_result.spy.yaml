@@ -1,0 +1,9 @@
+### What changed on the server since the phone's last sync.
+class: PullResult
+fields:
+  ### What the person may see changed: drop the synced copies and fetch all.
+  resetRequired: bool
+  records: List<SyncChange>
+  nextSince: int
+  hasMore: bool
+  state: FamilyState

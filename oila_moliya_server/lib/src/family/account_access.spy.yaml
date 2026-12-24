@@ -1,0 +1,13 @@
+### What one member may do with one account, set by hand: none, view or add.
+class: AccountAccess
+table: account_access
+fields:
+  familyId: int
+  memberId: int
+  ### The account's id, made on the phone that created it.
+  accountId: String
+  level: String
+indexes:
+  account_access_member_account_idx:
+    fields: memberId, accountId
+    unique: true

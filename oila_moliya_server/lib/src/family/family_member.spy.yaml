@@ -1,0 +1,32 @@
+### One person in a family, with what they may see and do.
+class: FamilyMember
+table: family_member
+fields:
+  familyId: int
+  ### The signed-in person (auth user id).
+  userId: UuidValue
+  displayName: String
+  ### owner, admin, member, child or custom (switches changed by hand).
+  preset: String
+  ### Sees (and may add to) every account, personal ones included.
+  seesAllAccounts: bool
+  ### What they get on shared accounts with no setting of their own:
+  ### none, view or add.
+  sharedAccountsLevel: String
+  canAddEntries: bool
+  canEditOthers: bool
+  ### May add and change accounts, categories and currencies.
+  canManageSetup: bool
+  canManageMembers: bool
+  canManageBudgets: bool
+  canSeeFullReport: bool
+  ### Goes up whenever what they may see changes, so their phone fetches
+  ### everything again.
+  permissionsVersion: int, default=1
+  joinedAt: DateTime, default=now
+indexes:
+  family_member_user_idx:
+    fields: userId
+    unique: true
+  family_member_family_idx:
+    fields: familyId

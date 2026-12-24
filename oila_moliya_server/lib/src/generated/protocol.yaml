@@ -4,5 +4,18 @@ googleIdp:
   - hasAccount:
 jwtRefresh:
   - refreshAccessToken:
+family:
+  - mine:
+  - create:
+  - join:
+  - renewInviteCode:
+  - updateFamily:
+  - updateMember:
+  - setAccountAccess:
+  - removeMember:
+  - leave:
 status:
   - check:
+sync:
+  - push:
+  - pull:

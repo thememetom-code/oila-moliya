@@ -1,0 +1,9 @@
+### One record sent between a phone and the server.
+class: SyncChange
+fields:
+  kind: String
+  recordId: String
+  data: String
+  deleted: bool
+  updatedAt: DateTime
+  createdBy: String?

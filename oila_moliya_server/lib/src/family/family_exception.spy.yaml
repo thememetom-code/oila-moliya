@@ -1,0 +1,6 @@
+### A refusal the app shows to the person, in Uzbek.
+exception: FamilyException
+fields:
+  ### Short machine-readable reason, such as not_in_family or bad_code.
+  reason: String
+  message: String

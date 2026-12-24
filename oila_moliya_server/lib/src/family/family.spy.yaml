@@ -1,0 +1,19 @@
+### A family: everyone in it shares one money book.
+class: Family
+table: family
+fields:
+  name: String
+  ### The person who created the family. They always see and may do everything.
+  ownerUserId: UuidValue
+  ### The code others type to join. The owner can make a new one.
+  inviteCode: String
+  ### The id (made on the owner's phone) of the currency reports are shown in.
+  mainCurrencyId: String?
+  ### Counts saved changes. Each saved record gets the next number, so a phone
+  ### fetches only what changed since its last sync.
+  changeCounter: int, default=0
+  createdAt: DateTime, default=now
+indexes:
+  family_invite_code_idx:
+    fields: inviteCode
+    unique: true

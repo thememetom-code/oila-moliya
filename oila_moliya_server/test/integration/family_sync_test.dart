@@ -1,0 +1,327 @@
+import 'dart:convert';
+
+import 'package:oila_moliya_server/src/generated/protocol.dart';
+import 'package:serverpod/serverpod.dart';
+import 'package:test/test.dart';
+
+import 'test_tools/serverpod_test_tools.dart';
+
+/// The permission checks for each preset, run before real family money goes
+/// in: what each member may see, add and change, and how sync settles two
+/// changes of one record.
+void main() {
+  withServerpod(
+    'Given a family with an owner, a child, a member and an admin',
+    (
+      sessionBuilder,
+      endpoints,
+    ) {
+      final ownerId = const Uuid().v4obj();
+      final childId = const Uuid().v4obj();
+      final memberId = const Uuid().v4obj();
+      final adminId = const Uuid().v4obj();
+      final strangerId = const Uuid().v4obj();
+
+      TestSessionBuilder as(UuidValue id) => sessionBuilder.copyWith(
+        authentication: AuthenticationOverride.authenticationInfo(
+          id.toString(),
+          {},
+        ),
+      );
+
+      final t0 = DateTime.utc(2026, 12, 24, 10);
+
+      SyncChange rec(
+        String kind,
+        Map<String, dynamic> data, {
+        DateTime? at,
+        bool deleted = false,
+      }) => SyncChange(
+        kind: kind,
+        recordId: data['id'] as String,
+        data: jsonEncode(data),
+        deleted: deleted,
+        updatedAt: at ?? t0,
+      );
+
+      Map<String, dynamic> account(String id, {String? owner}) => {
+        'id': id,
+        'name': id,
+        'type': 'cash',
+        'currencyId': 'uzs',
+        'openingBalance': 0,
+        'ownerUserId': owner,
+      };
+
+      Map<String, dynamic> entry(
+        String id,
+        String accountId, {
+        int amount = 1000,
+        String? to,
+      }) => {
+        'id': id,
+        'type': to == null ? 'expense' : 'transfer',
+        'amount': amount,
+        'currencyId': 'uzs',
+        'accountId': accountId,
+        'categoryId': to == null ? 'food' : null,
+        'toAccountId': to,
+        'toAmount': to == null ? null : amount,
+        'note': '',
+      };
+
+      /// Everything [id] may see now, fetched from scratch.
+      Future<Map<String, SyncChange>> seen(UuidValue id) async {
+        var r = await endpoints.sync.pull(as(id), 0, 0);
+        final version = r.state.me.permissionsVersion;
+        final all = <String, SyncChange>{};
+        var since = 0;
+        do {
+          r = await endpoints.sync.pull(as(id), since, version);
+          expect(r.resetRequired, isFalse);
+          for (final c in r.records) {
+            all[c.recordId] = c;
+          }
+          since = r.nextSince;
+        } while (r.hasMore);
+        return all;
+      }
+
+      late FamilyState ownerState;
+
+      setUp(() async {
+        ownerState = await endpoints.family.create(
+          as(ownerId),
+          'Bizning oila',
+          'Tom',
+          'uzs',
+        );
+        final pushed = await endpoints.sync.push(as(ownerId), [
+          rec('entry', entry('e-shared', 'acc-shared')),
+          rec('entry', entry('e-personal', 'acc-owner')),
+          rec('currency', {
+            'id': 'uzs',
+            'code': 'UZS',
+            'name': 'soʻm',
+            'symbol': 'soʻm',
+            'decimals': 0,
+          }),
+          rec('account', account('acc-shared')),
+          rec('account', account('acc-owner', owner: ownerId.toString())),
+          rec('category', {
+            'id': 'food',
+            'name': 'Oziq-ovqat',
+            'kind': 'expense',
+          }),
+        ]);
+        expect(pushed.rejected, isEmpty);
+        final code = ownerState.inviteCode!;
+        await endpoints.family.join(as(childId), code.toLowerCase(), 'Muslima');
+        final m = await endpoints.family.join(as(memberId), code, 'Soliha');
+        final a = await endpoints.family.join(as(adminId), code, 'Zilola');
+        await endpoints.family.updateMember(
+          as(ownerId),
+          m.me.copyWith(preset: 'member'),
+        );
+        await endpoints.family.updateMember(
+          as(ownerId),
+          a.me.copyWith(preset: 'admin'),
+        );
+      });
+
+      test('the owner sees everything they sent', () async {
+        final s = await seen(ownerId);
+        expect(
+          s.keys,
+          containsAll(['uzs', 'food', 'acc-shared', 'acc-owner', 'e-shared']),
+        );
+        expect(s['e-shared']!.createdBy, ownerId.toString());
+      });
+
+      test('someone who joins with the code starts as a child and sees '
+          'no accounts or entries', () async {
+        final mine = await endpoints.family.mine(as(childId));
+        expect(mine!.me.preset, 'child');
+        expect(mine.inviteCode, isNull);
+        final s = await seen(childId);
+        expect(s.keys, containsAll(['uzs', 'food']));
+        expect(s.keys, isNot(contains('acc-shared')));
+        expect(s.keys, isNot(contains('e-shared')));
+        final r = await endpoints.sync.push(as(childId), [
+          rec('entry', entry('e-child', 'acc-shared')),
+        ]);
+        expect(r.rejected, ['e-child']);
+      });
+
+      test('a child given one account sees and adds only there', () async {
+        final child = (await endpoints.family.mine(as(childId)))!.me;
+        await endpoints.family.setAccountAccess(
+          as(ownerId),
+          child.id!,
+          'acc-shared',
+          'add',
+        );
+        // Their old permissions version is now stale, so the phone resets.
+        final stale = await endpoints.sync.pull(
+          as(childId),
+          0,
+          child.permissionsVersion,
+        );
+        expect(stale.resetRequired, isTrue);
+
+        final s = await seen(childId);
+        expect(s.keys, containsAll(['acc-shared', 'e-shared']));
+        expect(s.keys, isNot(contains('acc-owner')));
+        expect(s.keys, isNot(contains('e-personal')));
+
+        final added = await endpoints.sync.push(as(childId), [
+          rec('entry', entry('e-child', 'acc-shared')),
+          rec('entry', entry('e-child-2', 'acc-owner')),
+        ]);
+        expect(added.accepted, ['e-child']);
+        expect(added.rejected, ['e-child-2']);
+
+        // Not their own entry: refused.
+        final edit = await endpoints.sync.push(as(childId), [
+          rec(
+            'entry',
+            entry('e-shared', 'acc-shared', amount: 5),
+            at: t0.add(const Duration(hours: 1)),
+          ),
+        ]);
+        expect(edit.rejected, ['e-shared']);
+
+        final ownerSees = await seen(ownerId);
+        expect(ownerSees['e-child']!.createdBy, childId.toString());
+      });
+
+      test('a member sees shared and own accounts, adds there, and changes '
+          'only their own entries', () async {
+        final s = await seen(memberId);
+        expect(s.keys, containsAll(['acc-shared', 'e-shared']));
+        expect(s.keys, isNot(contains('acc-owner')));
+
+        final r = await endpoints.sync.push(as(memberId), [
+          rec('account', account('acc-member', owner: memberId.toString())),
+          rec('entry', entry('e-member', 'acc-shared')),
+          rec(
+            'entry',
+            entry('e-shared', 'acc-shared', amount: 5),
+            at: t0.add(const Duration(hours: 1)),
+          ),
+        ]);
+        // Accounts are setup, which members don't manage.
+        expect(r.accepted, ['e-member']);
+        expect(r.rejected, containsAll(['acc-member', 'e-shared']));
+
+        final later = await endpoints.sync.push(as(memberId), [
+          rec(
+            'entry',
+            entry('e-member', 'acc-shared', amount: 2500),
+            at: t0.add(const Duration(hours: 2)),
+          ),
+        ]);
+        expect(later.accepted, ['e-member']);
+      });
+
+      test('an admin sees personal accounts, changes anyone\'s entries and '
+          'manages setup', () async {
+        final s = await seen(adminId);
+        expect(s.keys, containsAll(['acc-owner', 'e-personal']));
+        final r = await endpoints.sync.push(as(adminId), [
+          rec('category', {'id': 'bozor', 'name': 'Bozor', 'kind': 'expense'}),
+          rec(
+            'entry',
+            entry('e-personal', 'acc-owner', amount: 7000),
+            at: t0.add(const Duration(hours: 1)),
+          ),
+        ]);
+        expect(r.rejected, isEmpty);
+        final changed = (await seen(ownerId))['e-personal']!;
+        expect(jsonDecode(changed.data)['amount'], 7000);
+        // Who made it does not change when someone else edits it.
+        expect(changed.createdBy, ownerId.toString());
+      });
+
+      test(
+        'an account made personal disappears for members who saw it',
+        () async {
+          expect((await seen(memberId)).keys, contains('acc-shared'));
+          await endpoints.sync.push(as(ownerId), [
+            rec(
+              'account',
+              account('acc-shared', owner: ownerId.toString()),
+              at: t0.add(const Duration(hours: 1)),
+            ),
+          ]);
+          final s = await seen(memberId);
+          expect(s.keys, isNot(contains('acc-shared')));
+          expect(s.keys, isNot(contains('e-shared')));
+        },
+      );
+
+      test(
+        'when two phones change one record, the later change wins',
+        () async {
+          await endpoints.sync.push(as(adminId), [
+            rec(
+              'entry',
+              entry('e-shared', 'acc-shared', amount: 9000),
+              at: t0.add(const Duration(hours: 3)),
+            ),
+          ]);
+          final before = (await seen(ownerId))['e-shared']!;
+          final r = await endpoints.sync.push(as(ownerId), [
+            rec(
+              'entry',
+              entry('e-shared', 'acc-shared', amount: 1),
+              at: t0.add(const Duration(hours: 2)),
+            ),
+          ]);
+          expect(r.accepted, ['e-shared']);
+          final after = (await seen(ownerId))['e-shared']!;
+          expect(jsonDecode(after.data)['amount'], 9000);
+          expect(after.updatedAt, before.updatedAt);
+        },
+      );
+
+      test('only managers change members, and nobody else\'s family is '
+          'reachable', () async {
+        final child = (await endpoints.family.mine(as(childId)))!.me;
+        await expectLater(
+          endpoints.family.updateMember(
+            as(memberId),
+            child.copyWith(preset: 'admin'),
+          ),
+          throwsA(isA<FamilyException>()),
+        );
+        await expectLater(
+          endpoints.family.join(as(strangerId), 'WRONG1', 'X'),
+          throwsA(isA<FamilyException>()),
+        );
+        await expectLater(
+          endpoints.sync.pull(as(strangerId), 0, 0),
+          throwsA(isA<FamilyException>()),
+        );
+        final other = await endpoints.family.create(
+          as(strangerId),
+          'Boshqa oila',
+          'X',
+          null,
+        );
+        expect(other.familyId, isNot(ownerState.familyId));
+        expect((await seen(strangerId)), isEmpty);
+      });
+
+      test('a removed member can no longer fetch anything', () async {
+        final child = (await endpoints.family.mine(as(childId)))!.me;
+        await endpoints.family.removeMember(as(ownerId), child.id!);
+        expect(await endpoints.family.mine(as(childId)), isNull);
+        await expectLater(
+          endpoints.sync.pull(as(childId), 0, 0),
+          throwsA(isA<FamilyException>()),
+        );
+      });
+    },
+  );
+}

@@ -11,14 +11,34 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:oila_moliya_server/src/generated/sync/sync_change.dart'
+    as _ivc8oj7k;
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'family/account_access.dart' as _i9qlrgss;
+import 'family/family.dart' as _iptkoovr;
+import 'family/family_exception.dart' as _i0x6ayrc;
+import 'family/family_member.dart' as _ise9ctz2;
+import 'family/family_state.dart' as _i6qs6pdr;
 import 'status/server_status.dart' as _i3ego6bv;
+import 'sync/pull_result.dart' as _i2duglvw;
+import 'sync/push_result.dart' as _ipo6ddpn;
+import 'sync/sync_change.dart' as _ieydannz;
+import 'sync/sync_record.dart' as _iaziycyd;
+export 'family/account_access.dart';
+export 'family/family.dart';
+export 'family/family_exception.dart';
+export 'family/family_member.dart';
+export 'family/family_state.dart';
 export 'status/server_status.dart';
+export 'sync/pull_result.dart';
+export 'sync/push_result.dart';
+export 'sync/sync_change.dart';
+export 'sync/sync_record.dart';
 
 class Protocol extends _is.DatabaseSerializationManager
     implements _is.DatabaseProtocolDeserializationProvider {
@@ -33,15 +53,49 @@ class Protocol extends _is.DatabaseSerializationManager
       _is.ProtocolDeserialization.cached(
         this,
         types: const [
+          _is.getType<_i9qlrgss.AccountAccess>,
+          _is.getType<_iptkoovr.Family>,
+          _is.getType<_i0x6ayrc.FamilyException>,
+          _is.getType<_ise9ctz2.FamilyMember>,
+          _is.getType<_i6qs6pdr.FamilyState>,
           _is.getType<_i3ego6bv.ServerStatus>,
+          _is.getType<_i2duglvw.PullResult>,
+          _is.getType<_ipo6ddpn.PushResult>,
+          _is.getType<_ieydannz.SyncChange>,
+          _is.getType<_iaziycyd.SyncRecord>,
+          _is.getType<_i9qlrgss.AccountAccess?>,
+          _is.getType<_iptkoovr.Family?>,
+          _is.getType<_i0x6ayrc.FamilyException?>,
+          _is.getType<_ise9ctz2.FamilyMember?>,
+          _is.getType<_i6qs6pdr.FamilyState?>,
           _is.getType<_i3ego6bv.ServerStatus?>,
+          _is.getType<_i2duglvw.PullResult?>,
+          _is.getType<_ipo6ddpn.PushResult?>,
+          _is.getType<_ieydannz.SyncChange?>,
+          _is.getType<_iaziycyd.SyncRecord?>,
+          _is.getType<List<_ise9ctz2.FamilyMember>>,
+          _is.getType<List<_i9qlrgss.AccountAccess>>,
+          _is.getType<List<_ieydannz.SyncChange>>,
+          _is.getType<List<String>>,
+          _is.getType<List<_ivc8oj7k.SyncChange>>,
         ],
         modules: const [
           _iais.Protocol.new,
           _iacs.Protocol.new,
           _isp.Protocol.new,
         ],
-        classNames: const ['ServerStatus'],
+        classNames: const [
+          'AccountAccess',
+          'Family',
+          'FamilyException',
+          'FamilyMember',
+          'FamilyState',
+          'ServerStatus',
+          'PullResult',
+          'PushResult',
+          'SyncChange',
+          'SyncRecord',
+        ],
       );
 
   static List<_isp.TableDefinition> get targetTableDefinitions => [
@@ -51,7 +105,392 @@ class Protocol extends _is.DatabaseSerializationManager
     ..._isp.Protocol.targetTableDefinitions,
   ];
 
-  static List<_isp.TableDefinition> get _ownTableDefinitions => [];
+  static List<_isp.TableDefinition> get _ownTableDefinitions => [
+    _isp.TableDefinition(
+      name: 'account_access',
+      dartName: 'AccountAccess',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'familyId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'memberId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'level',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'account_access_member_account_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'memberId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'family',
+      dartName: 'Family',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'ownerUserId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'inviteCode',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'mainCurrencyId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'changeCounter',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'family_invite_code_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'inviteCode',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'family_member',
+      dartName: 'FamilyMember',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'familyId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'displayName',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'preset',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'seesAllAccounts',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sharedAccountsLevel',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'canAddEntries',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'canEditOthers',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'canManageSetup',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'canManageMembers',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'canManageBudgets',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'canSeeFullReport',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'permissionsVersion',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '1',
+        ),
+        _isp.ColumnDefinition(
+          name: 'joinedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'family_member_user_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'userId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'family_member_family_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'familyId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'sync_record',
+      dartName: 'SyncRecord',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'familyId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'recordId',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'data',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'seq',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deleted',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdBy',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'toAccountId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'ownerUserId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updatedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'sync_record_key_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'familyId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'kind',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'recordId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'sync_record_seq_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'familyId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'seq',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+  ];
 
   static String? getClassNameFromObjectJson(dynamic data) =>
       _is.ProtocolDeserialization.readClassName(data);
@@ -77,11 +516,94 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
 
+    if (t == _i9qlrgss.AccountAccess) {
+      return _i9qlrgss.AccountAccess.fromJson(data) as T;
+    }
+    if (t == _iptkoovr.Family) {
+      return _iptkoovr.Family.fromJson(data) as T;
+    }
+    if (t == _i0x6ayrc.FamilyException) {
+      return _i0x6ayrc.FamilyException.fromJson(data) as T;
+    }
+    if (t == _ise9ctz2.FamilyMember) {
+      return _ise9ctz2.FamilyMember.fromJson(data) as T;
+    }
+    if (t == _i6qs6pdr.FamilyState) {
+      return _i6qs6pdr.FamilyState.fromJson(data) as T;
+    }
     if (t == _i3ego6bv.ServerStatus) {
       return _i3ego6bv.ServerStatus.fromJson(data) as T;
     }
+    if (t == _i2duglvw.PullResult) {
+      return _i2duglvw.PullResult.fromJson(data) as T;
+    }
+    if (t == _ipo6ddpn.PushResult) {
+      return _ipo6ddpn.PushResult.fromJson(data) as T;
+    }
+    if (t == _ieydannz.SyncChange) {
+      return _ieydannz.SyncChange.fromJson(data) as T;
+    }
+    if (t == _iaziycyd.SyncRecord) {
+      return _iaziycyd.SyncRecord.fromJson(data) as T;
+    }
+    if (t == _is.getType<_i9qlrgss.AccountAccess?>()) {
+      return (data != null ? _i9qlrgss.AccountAccess.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iptkoovr.Family?>()) {
+      return (data != null ? _iptkoovr.Family.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i0x6ayrc.FamilyException?>()) {
+      return (data != null ? _i0x6ayrc.FamilyException.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ise9ctz2.FamilyMember?>()) {
+      return (data != null ? _ise9ctz2.FamilyMember.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i6qs6pdr.FamilyState?>()) {
+      return (data != null ? _i6qs6pdr.FamilyState.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_i3ego6bv.ServerStatus?>()) {
       return (data != null ? _i3ego6bv.ServerStatus.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i2duglvw.PullResult?>()) {
+      return (data != null ? _i2duglvw.PullResult.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ipo6ddpn.PushResult?>()) {
+      return (data != null ? _ipo6ddpn.PushResult.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ieydannz.SyncChange?>()) {
+      return (data != null ? _ieydannz.SyncChange.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iaziycyd.SyncRecord?>()) {
+      return (data != null ? _iaziycyd.SyncRecord.fromJson(data) : null) as T;
+    }
+    if (t == List<_ise9ctz2.FamilyMember>) {
+      return (data as List)
+              .map((e) => deserialize<_ise9ctz2.FamilyMember>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i9qlrgss.AccountAccess>) {
+      return (data as List)
+              .map((e) => deserialize<_i9qlrgss.AccountAccess>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ieydannz.SyncChange>) {
+      return (data as List)
+              .map((e) => deserialize<_ieydannz.SyncChange>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_ivc8oj7k.SyncChange>) {
+      return (data as List)
+              .map((e) => deserialize<_ivc8oj7k.SyncChange>(e))
+              .toList()
+          as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -98,7 +620,16 @@ class Protocol extends _is.DatabaseSerializationManager
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _i9qlrgss.AccountAccess => 'AccountAccess',
+      _iptkoovr.Family => 'Family',
+      _i0x6ayrc.FamilyException => 'FamilyException',
+      _ise9ctz2.FamilyMember => 'FamilyMember',
+      _i6qs6pdr.FamilyState => 'FamilyState',
       _i3ego6bv.ServerStatus => 'ServerStatus',
+      _i2duglvw.PullResult => 'PullResult',
+      _ipo6ddpn.PushResult => 'PushResult',
+      _ieydannz.SyncChange => 'SyncChange',
+      _iaziycyd.SyncRecord => 'SyncRecord',
       _ => null,
     };
   }
@@ -113,8 +644,26 @@ class Protocol extends _is.DatabaseSerializationManager
     }
 
     switch (data) {
+      case _i9qlrgss.AccountAccess():
+        return 'AccountAccess';
+      case _iptkoovr.Family():
+        return 'Family';
+      case _i0x6ayrc.FamilyException():
+        return 'FamilyException';
+      case _ise9ctz2.FamilyMember():
+        return 'FamilyMember';
+      case _i6qs6pdr.FamilyState():
+        return 'FamilyState';
       case _i3ego6bv.ServerStatus():
         return 'ServerStatus';
+      case _i2duglvw.PullResult():
+        return 'PullResult';
+      case _ipo6ddpn.PushResult():
+        return 'PushResult';
+      case _ieydannz.SyncChange():
+        return 'SyncChange';
+      case _iaziycyd.SyncRecord():
+        return 'SyncRecord';
     }
     className = _iais.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -141,8 +690,35 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'AccountAccess') {
+      return deserialize<_i9qlrgss.AccountAccess>(data['data']);
+    }
+    if (dataClassName == 'Family') {
+      return deserialize<_iptkoovr.Family>(data['data']);
+    }
+    if (dataClassName == 'FamilyException') {
+      return deserialize<_i0x6ayrc.FamilyException>(data['data']);
+    }
+    if (dataClassName == 'FamilyMember') {
+      return deserialize<_ise9ctz2.FamilyMember>(data['data']);
+    }
+    if (dataClassName == 'FamilyState') {
+      return deserialize<_i6qs6pdr.FamilyState>(data['data']);
+    }
     if (dataClassName == 'ServerStatus') {
       return deserialize<_i3ego6bv.ServerStatus>(data['data']);
+    }
+    if (dataClassName == 'PullResult') {
+      return deserialize<_i2duglvw.PullResult>(data['data']);
+    }
+    if (dataClassName == 'PushResult') {
+      return deserialize<_ipo6ddpn.PushResult>(data['data']);
+    }
+    if (dataClassName == 'SyncChange') {
+      return deserialize<_ieydannz.SyncChange>(data['data']);
+    }
+    if (dataClassName == 'SyncRecord') {
+      return deserialize<_iaziycyd.SyncRecord>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iais.Protocol().deserializeByClassName({
@@ -189,6 +765,16 @@ class Protocol extends _is.DatabaseSerializationManager
       if (table != null) {
         return table;
       }
+    }
+    switch (t) {
+      case _i9qlrgss.AccountAccess:
+        return _i9qlrgss.AccountAccess.t;
+      case _iptkoovr.Family:
+        return _iptkoovr.Family.t;
+      case _ise9ctz2.FamilyMember:
+        return _ise9ctz2.FamilyMember.t;
+      case _iaziycyd.SyncRecord:
+        return _iaziycyd.SyncRecord.t;
     }
     return null;
   }

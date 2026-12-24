@@ -1,0 +1,261 @@
+import 'dart:convert';
+
+import 'package:serverpod/serverpod.dart';
+
+import '../family/family_service.dart';
+import '../family/permissions.dart';
+import '../generated/protocol.dart';
+
+/// Phones send their new and changed records here, and fetch what changed
+/// on the server since their last sync. The permission checks decide what
+/// each member may save and what they receive.
+class SyncEndpoint extends Endpoint {
+  @override
+  bool get requireLogin => true;
+
+  /// The most records sent or fetched in one call.
+  static const batchSize = 500;
+
+  /// Saves the phone's records. Setup (currencies, accounts, categories) is
+  /// saved before entries, so an entry can use an account sent with it.
+  /// When the server already has a later change of a record, the server's
+  /// copy is kept and sent back to the phone on its next fetch.
+  Future<PushResult> push(Session session, List<SyncChange> changes) async {
+    if (changes.length > batchSize) {
+      throw familyError('too_many', 'Bir martada juda koʻp yozuv yuborildi.');
+    }
+    final userId = currentUser(session).toString();
+    return session.db.transaction((tx) async {
+      final ctx = await loadContext(session, transaction: tx);
+      // Lock the family row, so two phones get different change numbers.
+      final family = (await Family.db.findById(
+        session,
+        ctx.family.id!,
+        transaction: tx,
+        lockMode: LockMode.forUpdate,
+      ))!;
+      var counter = family.changeCounter;
+      final accepted = <String>[];
+      final rejected = <String>[];
+      var ownersChanged = false;
+      final accountOwners = await _accountOwners(
+        session,
+        family.id!,
+        transaction: tx,
+      );
+
+      final sorted = [...changes]
+        ..sort(
+          (a, b) =>
+              syncKinds.indexOf(a.kind).compareTo(syncKinds.indexOf(b.kind)),
+        );
+      for (final c in sorted) {
+        final data = _parse(c);
+        if (data == null) {
+          rejected.add(c.recordId);
+          continue;
+        }
+        final existing = await SyncRecord.db.findFirstRow(
+          session,
+          where: (r) =>
+              r.familyId.equals(family.id!) &
+              r.kind.equals(c.kind) &
+              r.recordId.equals(c.recordId),
+          transaction: tx,
+        );
+        if (!_allowed(ctx, c, data, existing, userId, accountOwners)) {
+          rejected.add(c.recordId);
+          continue;
+        }
+        counter++;
+        if (existing != null && existing.updatedAt.isAfter(c.updatedAt)) {
+          // The server has a later change: keep it, and send it again.
+          await SyncRecord.db.updateRow(
+            session,
+            existing.copyWith(seq: counter),
+            transaction: tx,
+          );
+          accepted.add(c.recordId);
+          continue;
+        }
+        final isEntry = c.kind == kindEntry;
+        final createdBy = existing?.createdBy ?? userId;
+        if (isEntry) data['createdBy'] = createdBy;
+        final owner = c.kind == kindAccount
+            ? _nonEmpty(data['ownerUserId'])
+            : null;
+        final record = SyncRecord(
+          id: existing?.id,
+          familyId: family.id!,
+          kind: c.kind,
+          recordId: c.recordId,
+          data: jsonEncode(data),
+          seq: counter,
+          deleted: c.deleted,
+          createdBy: createdBy,
+          accountId: isEntry ? data['accountId'] as String : null,
+          toAccountId: isEntry ? _nonEmpty(data['toAccountId']) : null,
+          ownerUserId: owner,
+          updatedAt: c.updatedAt,
+        );
+        if (existing == null) {
+          await SyncRecord.db.insertRow(session, record, transaction: tx);
+        } else {
+          await SyncRecord.db.updateRow(session, record, transaction: tx);
+        }
+        if (c.kind == kindAccount) {
+          if (existing != null && existing.ownerUserId != owner) {
+            ownersChanged = true;
+          }
+          accountOwners[c.recordId] = owner;
+        }
+        accepted.add(c.recordId);
+      }
+      await Family.db.updateRow(
+        session,
+        family.copyWith(changeCounter: counter),
+        transaction: tx,
+      );
+      // An account that became personal (or shared) changes who sees it.
+      if (ownersChanged) {
+        await bumpAllPermissions(session, family.id!, transaction: tx);
+      }
+      return PushResult(accepted: accepted, rejected: rejected);
+    });
+  }
+
+  /// Records changed since [since] that the caller may see, with their
+  /// family. When [knownPermissionsVersion] is not the caller's current one,
+  /// nothing is sent and the phone is told to fetch everything again.
+  Future<PullResult> pull(
+    Session session,
+    int since,
+    int knownPermissionsVersion,
+  ) async {
+    final ctx = await loadContext(session);
+    final state = await buildState(session, ctx);
+    if (knownPermissionsVersion != ctx.me.permissionsVersion) {
+      return PullResult(
+        resetRequired: true,
+        records: [],
+        nextSince: 0,
+        hasMore: true,
+        state: state,
+      );
+    }
+    final rows = await SyncRecord.db.find(
+      session,
+      where: (r) => r.familyId.equals(ctx.family.id!) & (r.seq > since),
+      orderBy: (r) => r.seq,
+      limit: batchSize,
+    );
+    final owners = await _accountOwners(session, ctx.family.id!);
+    Level level(String? accountId) => accountId == null
+        ? Level.none
+        : accountLevel(
+            ctx.me,
+            accountId: accountId,
+            accountOwner: owners[accountId],
+            overrides: ctx.overrides,
+          );
+    final visible = [
+      for (final r in rows)
+        if (switch (r.kind) {
+          kindAccount => level(r.recordId) != Level.none,
+          kindEntry =>
+            level(r.accountId) != Level.none ||
+                level(r.toAccountId) != Level.none,
+          _ => true,
+        })
+          SyncChange(
+            kind: r.kind,
+            recordId: r.recordId,
+            data: r.data,
+            deleted: r.deleted,
+            updatedAt: r.updatedAt,
+            createdBy: r.createdBy,
+          ),
+    ];
+    return PullResult(
+      resetRequired: false,
+      records: visible,
+      nextSince: rows.isEmpty ? since : rows.last.seq,
+      hasMore: rows.length == batchSize,
+      state: state,
+    );
+  }
+
+  /// Each account's personal owner (null when shared), by account id.
+  Future<Map<String, String?>> _accountOwners(
+    Session session,
+    int familyId, {
+    Transaction? transaction,
+  }) async {
+    final rows = await SyncRecord.db.find(
+      session,
+      where: (r) => r.familyId.equals(familyId) & r.kind.equals(kindAccount),
+      transaction: transaction,
+    );
+    return {for (final r in rows) r.recordId: r.ownerUserId};
+  }
+
+  /// The record's fields, or null when they are not what its kind needs.
+  Map<String, dynamic>? _parse(SyncChange c) {
+    if (!syncKinds.contains(c.kind) || c.data.length > 20000) return null;
+    Object? decoded;
+    try {
+      decoded = jsonDecode(c.data);
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! Map<String, dynamic>) return null;
+    if (decoded['id'] != c.recordId) return null;
+    bool isText(String k) => decoded is Map && decoded[k] is String;
+    bool isInt(String k) => decoded is Map && decoded[k] is int;
+    final ok = switch (c.kind) {
+      kindCurrency => isText('code') && isText('symbol') && isInt('decimals'),
+      kindAccount => isText('name') && isText('currencyId'),
+      kindCategory => isText('name') && isText('kind'),
+      kindEntry =>
+        isText('type') &&
+            isInt('amount') &&
+            isText('accountId') &&
+            isText('currencyId') &&
+            (decoded['type'] != 'transfer' ||
+                (isText('toAccountId') && isInt('toAmount'))),
+      _ => false,
+    };
+    return ok ? decoded : null;
+  }
+
+  bool _allowed(
+    MemberContext ctx,
+    SyncChange c,
+    Map<String, dynamic> data,
+    SyncRecord? existing,
+    String userId,
+    Map<String, String?> owners,
+  ) {
+    if (isSetupKind(c.kind)) return ctx.canManageSetup;
+    Level level(String? accountId) =>
+        accountId == null || !owners.containsKey(accountId)
+        ? Level.none
+        : accountLevel(
+            ctx.me,
+            accountId: accountId,
+            accountOwner: owners[accountId],
+            overrides: ctx.overrides,
+          );
+    final accounts = {
+      data['accountId'] as String,
+      ?_nonEmpty(data['toAccountId']),
+      ?existing?.accountId,
+      ?existing?.toAccountId,
+    };
+    if (!accounts.every((a) => level(a) == Level.add)) return false;
+    final mine = existing == null || existing.createdBy == userId;
+    return mine || isOwner(ctx.me) || ctx.me.canEditOthers;
+  }
+
+  static String? _nonEmpty(Object? v) => v is String && v.isNotEmpty ? v : null;
+}

@@ -10,6 +10,10 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:oila_moliya_server/src/generated/family/family_member.dart'
+    as _if6pvika;
+import 'package:oila_moliya_server/src/generated/sync/sync_change.dart'
+    as _ivc8oj7k;
 import 'package:serverpod/serverpod.dart' as _is;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
@@ -17,7 +21,9 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import '../auth/google_idp_endpoint.dart' as _i71axiz0;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
+import '../family/family_endpoint.dart' as _ik8jc919;
 import '../status/status_endpoint.dart' as _idnqauy1;
+import '../sync/sync_endpoint.dart' as _imb49tzk;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -44,10 +50,22 @@ class Endpoints extends _is.EndpointDispatch {
           'jwtRefresh',
           null,
         ),
+      'family': _ik8jc919.FamilyEndpoint()
+        ..initialize(
+          server,
+          'family',
+          null,
+        ),
       'status': _idnqauy1.StatusEndpoint()
         ..initialize(
           server,
           'status',
+          null,
+        ),
+      'sync': _imb49tzk.SyncEndpoint()
+        ..initialize(
+          server,
+          'sync',
           null,
         ),
     };
@@ -149,6 +167,192 @@ class Endpoints extends _is.EndpointDispatch {
         ),
       },
     );
+    connectors['family'] = _is.EndpointConnector(
+      name: 'family',
+      endpoint: endpoints['family']!,
+      methodConnectors: {
+        'mine': _is.MethodConnector(
+          name: 'mine',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint).mine(
+                session,
+              ),
+        ),
+        'create': _is.MethodConnector(
+          name: 'create',
+          params: {
+            'familyName': _is.ParameterDescription(
+              name: 'familyName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'displayName': _is.ParameterDescription(
+              name: 'displayName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'mainCurrencyId': _is.ParameterDescription(
+              name: 'mainCurrencyId',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['family'] as _ik8jc919.FamilyEndpoint).create(
+                    session,
+                    params['familyName'],
+                    params['displayName'],
+                    params['mainCurrencyId'],
+                  ),
+        ),
+        'join': _is.MethodConnector(
+          name: 'join',
+          params: {
+            'code': _is.ParameterDescription(
+              name: 'code',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'displayName': _is.ParameterDescription(
+              name: 'displayName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint).join(
+                session,
+                params['code'],
+                params['displayName'],
+              ),
+        ),
+        'renewInviteCode': _is.MethodConnector(
+          name: 'renewInviteCode',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
+                  .renewInviteCode(session),
+        ),
+        'updateFamily': _is.MethodConnector(
+          name: 'updateFamily',
+          params: {
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'mainCurrencyId': _is.ParameterDescription(
+              name: 'mainCurrencyId',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
+                  .updateFamily(
+                    session,
+                    params['name'],
+                    params['mainCurrencyId'],
+                  ),
+        ),
+        'updateMember': _is.MethodConnector(
+          name: 'updateMember',
+          params: {
+            'changes': _is.ParameterDescription(
+              name: 'changes',
+              type: _is.getType<_if6pvika.FamilyMember>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
+                  .updateMember(
+                    session,
+                    params['changes'],
+                  ),
+        ),
+        'setAccountAccess': _is.MethodConnector(
+          name: 'setAccountAccess',
+          params: {
+            'memberId': _is.ParameterDescription(
+              name: 'memberId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'accountId': _is.ParameterDescription(
+              name: 'accountId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'level': _is.ParameterDescription(
+              name: 'level',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
+                  .setAccountAccess(
+                    session,
+                    params['memberId'],
+                    params['accountId'],
+                    params['level'],
+                  ),
+        ),
+        'removeMember': _is.MethodConnector(
+          name: 'removeMember',
+          params: {
+            'memberId': _is.ParameterDescription(
+              name: 'memberId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
+                  .removeMember(
+                    session,
+                    params['memberId'],
+                  ),
+        ),
+        'leave': _is.MethodConnector(
+          name: 'leave',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
+                  .leave(session),
+        ),
+      },
+    );
     connectors['status'] = _is.EndpointConnector(
       name: 'status',
       endpoint: endpoints['status']!,
@@ -162,6 +366,54 @@ class Endpoints extends _is.EndpointDispatch {
                 Map<String, dynamic> params,
               ) async => (endpoints['status'] as _idnqauy1.StatusEndpoint)
                   .check(session),
+        ),
+      },
+    );
+    connectors['sync'] = _is.EndpointConnector(
+      name: 'sync',
+      endpoint: endpoints['sync']!,
+      methodConnectors: {
+        'push': _is.MethodConnector(
+          name: 'push',
+          params: {
+            'changes': _is.ParameterDescription(
+              name: 'changes',
+              type: _is.getType<List<_ivc8oj7k.SyncChange>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['sync'] as _imb49tzk.SyncEndpoint).push(
+                session,
+                params['changes'],
+              ),
+        ),
+        'pull': _is.MethodConnector(
+          name: 'pull',
+          params: {
+            'since': _is.ParameterDescription(
+              name: 'since',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'knownPermissionsVersion': _is.ParameterDescription(
+              name: 'knownPermissionsVersion',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['sync'] as _imb49tzk.SyncEndpoint).pull(
+                session,
+                params['since'],
+                params['knownPermissionsVersion'],
+              ),
         ),
       },
     );

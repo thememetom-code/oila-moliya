@@ -11,13 +11,33 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:oila_moliya_client/src/protocol/sync/sync_change.dart'
+    as _i3nm42wy;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'family/account_access.dart' as _i9qlrgss;
+import 'family/family.dart' as _iptkoovr;
+import 'family/family_exception.dart' as _i0x6ayrc;
+import 'family/family_member.dart' as _ise9ctz2;
+import 'family/family_state.dart' as _i6qs6pdr;
 import 'status/server_status.dart' as _i3ego6bv;
+import 'sync/pull_result.dart' as _i2duglvw;
+import 'sync/push_result.dart' as _ipo6ddpn;
+import 'sync/sync_change.dart' as _ieydannz;
+import 'sync/sync_record.dart' as _iaziycyd;
+export 'family/account_access.dart';
+export 'family/family.dart';
+export 'family/family_exception.dart';
+export 'family/family_member.dart';
+export 'family/family_state.dart';
 export 'status/server_status.dart';
+export 'sync/pull_result.dart';
+export 'sync/push_result.dart';
+export 'sync/sync_change.dart';
+export 'sync/sync_record.dart';
 export 'client.dart';
 
 class Protocol extends _isc.SerializationManager
@@ -33,14 +53,48 @@ class Protocol extends _isc.SerializationManager
       _isc.ProtocolDeserialization.cached(
         this,
         types: const [
+          _isc.getType<_i9qlrgss.AccountAccess>,
+          _isc.getType<_iptkoovr.Family>,
+          _isc.getType<_i0x6ayrc.FamilyException>,
+          _isc.getType<_ise9ctz2.FamilyMember>,
+          _isc.getType<_i6qs6pdr.FamilyState>,
           _isc.getType<_i3ego6bv.ServerStatus>,
+          _isc.getType<_i2duglvw.PullResult>,
+          _isc.getType<_ipo6ddpn.PushResult>,
+          _isc.getType<_ieydannz.SyncChange>,
+          _isc.getType<_iaziycyd.SyncRecord>,
+          _isc.getType<_i9qlrgss.AccountAccess?>,
+          _isc.getType<_iptkoovr.Family?>,
+          _isc.getType<_i0x6ayrc.FamilyException?>,
+          _isc.getType<_ise9ctz2.FamilyMember?>,
+          _isc.getType<_i6qs6pdr.FamilyState?>,
           _isc.getType<_i3ego6bv.ServerStatus?>,
+          _isc.getType<_i2duglvw.PullResult?>,
+          _isc.getType<_ipo6ddpn.PushResult?>,
+          _isc.getType<_ieydannz.SyncChange?>,
+          _isc.getType<_iaziycyd.SyncRecord?>,
+          _isc.getType<List<_ise9ctz2.FamilyMember>>,
+          _isc.getType<List<_i9qlrgss.AccountAccess>>,
+          _isc.getType<List<_ieydannz.SyncChange>>,
+          _isc.getType<List<String>>,
+          _isc.getType<List<_i3nm42wy.SyncChange>>,
         ],
         modules: const [
           _iaic.Protocol.new,
           _iacc.Protocol.new,
         ],
-        classNames: const ['ServerStatus'],
+        classNames: const [
+          'AccountAccess',
+          'Family',
+          'FamilyException',
+          'FamilyMember',
+          'FamilyState',
+          'ServerStatus',
+          'PullResult',
+          'PushResult',
+          'SyncChange',
+          'SyncRecord',
+        ],
       );
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -67,11 +121,94 @@ class Protocol extends _isc.SerializationManager
       }
     }
 
+    if (t == _i9qlrgss.AccountAccess) {
+      return _i9qlrgss.AccountAccess.fromJson(data) as T;
+    }
+    if (t == _iptkoovr.Family) {
+      return _iptkoovr.Family.fromJson(data) as T;
+    }
+    if (t == _i0x6ayrc.FamilyException) {
+      return _i0x6ayrc.FamilyException.fromJson(data) as T;
+    }
+    if (t == _ise9ctz2.FamilyMember) {
+      return _ise9ctz2.FamilyMember.fromJson(data) as T;
+    }
+    if (t == _i6qs6pdr.FamilyState) {
+      return _i6qs6pdr.FamilyState.fromJson(data) as T;
+    }
     if (t == _i3ego6bv.ServerStatus) {
       return _i3ego6bv.ServerStatus.fromJson(data) as T;
     }
+    if (t == _i2duglvw.PullResult) {
+      return _i2duglvw.PullResult.fromJson(data) as T;
+    }
+    if (t == _ipo6ddpn.PushResult) {
+      return _ipo6ddpn.PushResult.fromJson(data) as T;
+    }
+    if (t == _ieydannz.SyncChange) {
+      return _ieydannz.SyncChange.fromJson(data) as T;
+    }
+    if (t == _iaziycyd.SyncRecord) {
+      return _iaziycyd.SyncRecord.fromJson(data) as T;
+    }
+    if (t == _isc.getType<_i9qlrgss.AccountAccess?>()) {
+      return (data != null ? _i9qlrgss.AccountAccess.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iptkoovr.Family?>()) {
+      return (data != null ? _iptkoovr.Family.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i0x6ayrc.FamilyException?>()) {
+      return (data != null ? _i0x6ayrc.FamilyException.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ise9ctz2.FamilyMember?>()) {
+      return (data != null ? _ise9ctz2.FamilyMember.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i6qs6pdr.FamilyState?>()) {
+      return (data != null ? _i6qs6pdr.FamilyState.fromJson(data) : null) as T;
+    }
     if (t == _isc.getType<_i3ego6bv.ServerStatus?>()) {
       return (data != null ? _i3ego6bv.ServerStatus.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i2duglvw.PullResult?>()) {
+      return (data != null ? _i2duglvw.PullResult.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ipo6ddpn.PushResult?>()) {
+      return (data != null ? _ipo6ddpn.PushResult.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ieydannz.SyncChange?>()) {
+      return (data != null ? _ieydannz.SyncChange.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iaziycyd.SyncRecord?>()) {
+      return (data != null ? _iaziycyd.SyncRecord.fromJson(data) : null) as T;
+    }
+    if (t == List<_ise9ctz2.FamilyMember>) {
+      return (data as List)
+              .map((e) => deserialize<_ise9ctz2.FamilyMember>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i9qlrgss.AccountAccess>) {
+      return (data as List)
+              .map((e) => deserialize<_i9qlrgss.AccountAccess>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ieydannz.SyncChange>) {
+      return (data as List)
+              .map((e) => deserialize<_ieydannz.SyncChange>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_i3nm42wy.SyncChange>) {
+      return (data as List)
+              .map((e) => deserialize<_i3nm42wy.SyncChange>(e))
+              .toList()
+          as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -88,7 +225,16 @@ class Protocol extends _isc.SerializationManager
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _i9qlrgss.AccountAccess => 'AccountAccess',
+      _iptkoovr.Family => 'Family',
+      _i0x6ayrc.FamilyException => 'FamilyException',
+      _ise9ctz2.FamilyMember => 'FamilyMember',
+      _i6qs6pdr.FamilyState => 'FamilyState',
       _i3ego6bv.ServerStatus => 'ServerStatus',
+      _i2duglvw.PullResult => 'PullResult',
+      _ipo6ddpn.PushResult => 'PushResult',
+      _ieydannz.SyncChange => 'SyncChange',
+      _iaziycyd.SyncRecord => 'SyncRecord',
       _ => null,
     };
   }
@@ -103,8 +249,26 @@ class Protocol extends _isc.SerializationManager
     }
 
     switch (data) {
+      case _i9qlrgss.AccountAccess():
+        return 'AccountAccess';
+      case _iptkoovr.Family():
+        return 'Family';
+      case _i0x6ayrc.FamilyException():
+        return 'FamilyException';
+      case _ise9ctz2.FamilyMember():
+        return 'FamilyMember';
+      case _i6qs6pdr.FamilyState():
+        return 'FamilyState';
       case _i3ego6bv.ServerStatus():
         return 'ServerStatus';
+      case _i2duglvw.PullResult():
+        return 'PullResult';
+      case _ipo6ddpn.PushResult():
+        return 'PushResult';
+      case _ieydannz.SyncChange():
+        return 'SyncChange';
+      case _iaziycyd.SyncRecord():
+        return 'SyncRecord';
     }
     className = _iaic.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -127,8 +291,35 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'AccountAccess') {
+      return deserialize<_i9qlrgss.AccountAccess>(data['data']);
+    }
+    if (dataClassName == 'Family') {
+      return deserialize<_iptkoovr.Family>(data['data']);
+    }
+    if (dataClassName == 'FamilyException') {
+      return deserialize<_i0x6ayrc.FamilyException>(data['data']);
+    }
+    if (dataClassName == 'FamilyMember') {
+      return deserialize<_ise9ctz2.FamilyMember>(data['data']);
+    }
+    if (dataClassName == 'FamilyState') {
+      return deserialize<_i6qs6pdr.FamilyState>(data['data']);
+    }
     if (dataClassName == 'ServerStatus') {
       return deserialize<_i3ego6bv.ServerStatus>(data['data']);
+    }
+    if (dataClassName == 'PullResult') {
+      return deserialize<_i2duglvw.PullResult>(data['data']);
+    }
+    if (dataClassName == 'PushResult') {
+      return deserialize<_ipo6ddpn.PushResult>(data['data']);
+    }
+    if (dataClassName == 'SyncChange') {
+      return deserialize<_ieydannz.SyncChange>(data['data']);
+    }
+    if (dataClassName == 'SyncRecord') {
+      return deserialize<_iaziycyd.SyncRecord>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iaic.Protocol().deserializeByClassName({

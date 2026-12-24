@@ -1,0 +1,123 @@
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+
+/// What a member may do with one account.
+enum Level {
+  none,
+  view,
+  add;
+
+  static Level parse(String? s) =>
+      Level.values.firstWhere((l) => l.name == s, orElse: () => Level.none);
+
+  bool atLeast(Level other) => index >= other.index;
+}
+
+/// The presets a member can be given. Each fills every switch; the owner can
+/// then change single switches, which makes the member "custom".
+const presetNames = ['admin', 'member', 'child'];
+
+/// Fills [m]'s switches from [preset] and returns it.
+FamilyMember applyPreset(FamilyMember m, String preset) {
+  switch (preset) {
+    case 'owner':
+    case 'admin':
+      return m.copyWith(
+        preset: preset,
+        seesAllAccounts: true,
+        sharedAccountsLevel: Level.add.name,
+        canAddEntries: true,
+        canEditOthers: true,
+        canManageSetup: true,
+        canManageMembers: true,
+        canManageBudgets: true,
+        canSeeFullReport: true,
+      );
+    case 'member':
+      return m.copyWith(
+        preset: preset,
+        seesAllAccounts: false,
+        sharedAccountsLevel: Level.add.name,
+        canAddEntries: true,
+        canEditOthers: false,
+        canManageSetup: false,
+        canManageMembers: false,
+        canManageBudgets: false,
+        canSeeFullReport: true,
+      );
+    case 'child':
+      return m.copyWith(
+        preset: preset,
+        seesAllAccounts: false,
+        sharedAccountsLevel: Level.none.name,
+        canAddEntries: true,
+        canEditOthers: false,
+        canManageSetup: false,
+        canManageMembers: false,
+        canManageBudgets: false,
+        canSeeFullReport: false,
+      );
+  }
+  throw ArgumentError('unknown preset $preset');
+}
+
+/// The preset someone gets when they join with the invite code.
+const joinPreset = 'child';
+
+/// A new member with every switch off; [applyPreset] fills them.
+FamilyMember blankMember({
+  required int familyId,
+  required UuidValue userId,
+  required String displayName,
+}) => FamilyMember(
+  familyId: familyId,
+  userId: userId,
+  displayName: displayName,
+  preset: 'custom',
+  seesAllAccounts: false,
+  sharedAccountsLevel: Level.none.name,
+  canAddEntries: false,
+  canEditOthers: false,
+  canManageSetup: false,
+  canManageMembers: false,
+  canManageBudgets: false,
+  canSeeFullReport: false,
+);
+
+bool isOwner(FamilyMember m) => m.preset == 'owner';
+
+/// What [m] may do with the account [accountId], whose personal owner is
+/// [accountOwner] (empty or null when shared). [overrides] are the levels the
+/// owner set by hand for [m], by account id.
+Level accountLevel(
+  FamilyMember m, {
+  required String accountId,
+  required String? accountOwner,
+  required Map<String, Level> overrides,
+}) {
+  Level level;
+  if (isOwner(m) || m.seesAllAccounts) {
+    level = Level.add;
+  } else if (overrides.containsKey(accountId)) {
+    level = overrides[accountId]!;
+  } else if (accountOwner == m.userId.toString()) {
+    level = Level.add;
+  } else if (accountOwner == null || accountOwner.isEmpty) {
+    level = Level.parse(m.sharedAccountsLevel);
+  } else {
+    level = Level.none;
+  }
+  if (level == Level.add && !m.canAddEntries) level = Level.view;
+  return level;
+}
+
+/// Kinds of record the phones sync.
+const kindCurrency = 'currency';
+const kindAccount = 'account';
+const kindCategory = 'category';
+const kindEntry = 'entry';
+const syncKinds = [kindCurrency, kindAccount, kindCategory, kindEntry];
+
+/// Currencies, accounts and categories are the family's setup.
+bool isSetupKind(String kind) => kind != kindEntry;
