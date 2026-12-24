@@ -122,6 +122,17 @@ void main() {
     await tester.pumpAndSettle();
     await binding.takeScreenshot('6-byudjet');
 
+    // Hisobot: the month's income of 1 000 000 and the six-month trend.
+    await tester.tap(find.text('Hisobot').last);
+    await pumpUntil(tester, find.byKey(const Key('report-income')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('report-income'))).data,
+      '1\u00A0000\u00A0000\u00A0soʻm',
+    );
+    expect(find.text('Oxirgi 6 oy'), findsOneWidget);
+    await binding.takeScreenshot('7-hisobot');
+
     await db.close();
   });
 }

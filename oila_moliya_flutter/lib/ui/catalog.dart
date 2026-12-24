@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
+import '../data/rates.dart';
 
 /// The phone's currencies, accounts (with balances) and categories, kept up
 /// to date from the local database and shared with every screen.
@@ -14,6 +15,7 @@ class Catalog {
     required this.accounts,
     required this.categories,
     required this.mainCurrencyId,
+    this.rateList = const [],
   });
 
   final AppDatabase db;
@@ -21,6 +23,16 @@ class Catalog {
   final List<AccountBalance> accounts;
   final List<Category> categories;
   final String? mainCurrencyId;
+
+  /// The family's monthly rates, as saved.
+  final List<Rate> rateList;
+
+  /// The rates, ready to turn other currencies into the main one.
+  late final RateBook rates = RateBook(
+    rates: rateList,
+    currencies: currencies,
+    mainCurrencyId: mainCurrency?.id,
+  );
 
   late final Map<String, Currency> _currencyById = {
     for (final c in currencies) c.id: c,
@@ -74,6 +86,7 @@ class _CatalogScopeState extends State<CatalogScope> {
   List<Currency>? _currencies;
   List<AccountBalance>? _accounts;
   List<Category>? _categories;
+  List<Rate>? _rates;
   String? _main;
   bool _mainLoaded = false;
   Catalog? _catalog;
@@ -87,6 +100,7 @@ class _CatalogScopeState extends State<CatalogScope> {
       ..add(db.watchCurrencies().listen((v) => _set(() => _currencies = v)))
       ..add(db.watchAccountBalances().listen((v) => _set(() => _accounts = v)))
       ..add(db.watchCategories().listen((v) => _set(() => _categories = v)))
+      ..add(db.watchRates().listen((v) => _set(() => _rates = v)))
       ..add(
         db
             .watchSetting(settingMainCurrency)
@@ -106,6 +120,7 @@ class _CatalogScopeState extends State<CatalogScope> {
       if (_currencies != null &&
           _accounts != null &&
           _categories != null &&
+          _rates != null &&
           _mainLoaded) {
         _catalog = Catalog(
           db: widget.db,
@@ -113,6 +128,7 @@ class _CatalogScopeState extends State<CatalogScope> {
           accounts: _accounts!,
           categories: _categories!,
           mainCurrencyId: _main,
+          rateList: _rates!,
         );
       }
     });

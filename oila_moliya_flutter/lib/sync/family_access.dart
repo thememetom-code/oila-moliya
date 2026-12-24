@@ -43,6 +43,11 @@ class FamilyAccess {
   bool get canManageBudgets =>
       !inFamily || isOwner || (me?.canManageBudgets ?? false);
 
+  /// May see the whole family's report; otherwise the Hisobot tab shows
+  /// only the entries this person made.
+  bool get canSeeFullReport =>
+      !inFamily || isOwner || (me?.canSeeFullReport ?? false);
+
   /// Sees every account, so the phone has every entry and can add up the
   /// budget bars itself.
   bool get seesEverything =>

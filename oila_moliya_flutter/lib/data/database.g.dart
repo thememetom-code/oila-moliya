@@ -560,6 +560,575 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
   }
 }
 
+class $RatesTable extends Rates with TableInfo<$RatesTable, Rate> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyIdMeta = const VerificationMeta(
+    'currencyId',
+  );
+  @override
+  late final GeneratedColumn<String> currencyId = GeneratedColumn<String>(
+    'currency_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<String> month = GeneratedColumn<String>(
+    'month',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rateMeta = const VerificationMeta('rate');
+  @override
+  late final GeneratedColumn<String> rate = GeneratedColumn<String>(
+    'rate',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _baseCurrencyIdMeta = const VerificationMeta(
+    'baseCurrencyId',
+  );
+  @override
+  late final GeneratedColumn<String> baseCurrencyId = GeneratedColumn<String>(
+    'base_currency_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enteredByMeta = const VerificationMeta(
+    'enteredBy',
+  );
+  @override
+  late final GeneratedColumn<String> enteredBy = GeneratedColumn<String>(
+    'entered_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    currencyId,
+    month,
+    rate,
+    baseCurrencyId,
+    enteredBy,
+    updatedAt,
+    deleted,
+    dirty,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'rates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Rate> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('currency_id')) {
+      context.handle(
+        _currencyIdMeta,
+        currencyId.isAcceptableOrUnknown(data['currency_id']!, _currencyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyIdMeta);
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthMeta);
+    }
+    if (data.containsKey('rate')) {
+      context.handle(
+        _rateMeta,
+        rate.isAcceptableOrUnknown(data['rate']!, _rateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rateMeta);
+    }
+    if (data.containsKey('base_currency_id')) {
+      context.handle(
+        _baseCurrencyIdMeta,
+        baseCurrencyId.isAcceptableOrUnknown(
+          data['base_currency_id']!,
+          _baseCurrencyIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_baseCurrencyIdMeta);
+    }
+    if (data.containsKey('entered_by')) {
+      context.handle(
+        _enteredByMeta,
+        enteredBy.isAcceptableOrUnknown(data['entered_by']!, _enteredByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Rate map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Rate(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      currencyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_id'],
+      )!,
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month'],
+      )!,
+      rate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rate'],
+      )!,
+      baseCurrencyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_currency_id'],
+      )!,
+      enteredBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entered_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $RatesTable createAlias(String alias) {
+    return $RatesTable(attachedDatabase, alias);
+  }
+}
+
+class Rate extends DataClass implements Insertable<Rate> {
+  final String id;
+  final String currencyId;
+
+  /// "2026-12".
+  final String month;
+
+  /// A decimal number written with a dot, such as "12800" or "142.5".
+  final String rate;
+
+  /// The main currency the rate is to. A rate typed before the family
+  /// changed its main currency is not used.
+  final String baseCurrencyId;
+  final String enteredBy;
+  final DateTime updatedAt;
+  final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
+  const Rate({
+    required this.id,
+    required this.currencyId,
+    required this.month,
+    required this.rate,
+    required this.baseCurrencyId,
+    required this.enteredBy,
+    required this.updatedAt,
+    required this.deleted,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['currency_id'] = Variable<String>(currencyId);
+    map['month'] = Variable<String>(month);
+    map['rate'] = Variable<String>(rate);
+    map['base_currency_id'] = Variable<String>(baseCurrencyId);
+    map['entered_by'] = Variable<String>(enteredBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  RatesCompanion toCompanion(bool nullToAbsent) {
+    return RatesCompanion(
+      id: Value(id),
+      currencyId: Value(currencyId),
+      month: Value(month),
+      rate: Value(rate),
+      baseCurrencyId: Value(baseCurrencyId),
+      enteredBy: Value(enteredBy),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory Rate.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Rate(
+      id: serializer.fromJson<String>(json['id']),
+      currencyId: serializer.fromJson<String>(json['currencyId']),
+      month: serializer.fromJson<String>(json['month']),
+      rate: serializer.fromJson<String>(json['rate']),
+      baseCurrencyId: serializer.fromJson<String>(json['baseCurrencyId']),
+      enteredBy: serializer.fromJson<String>(json['enteredBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'currencyId': serializer.toJson<String>(currencyId),
+      'month': serializer.toJson<String>(month),
+      'rate': serializer.toJson<String>(rate),
+      'baseCurrencyId': serializer.toJson<String>(baseCurrencyId),
+      'enteredBy': serializer.toJson<String>(enteredBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  Rate copyWith({
+    String? id,
+    String? currencyId,
+    String? month,
+    String? rate,
+    String? baseCurrencyId,
+    String? enteredBy,
+    DateTime? updatedAt,
+    bool? deleted,
+    bool? dirty,
+  }) => Rate(
+    id: id ?? this.id,
+    currencyId: currencyId ?? this.currencyId,
+    month: month ?? this.month,
+    rate: rate ?? this.rate,
+    baseCurrencyId: baseCurrencyId ?? this.baseCurrencyId,
+    enteredBy: enteredBy ?? this.enteredBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
+  );
+  Rate copyWithCompanion(RatesCompanion data) {
+    return Rate(
+      id: data.id.present ? data.id.value : this.id,
+      currencyId: data.currencyId.present
+          ? data.currencyId.value
+          : this.currencyId,
+      month: data.month.present ? data.month.value : this.month,
+      rate: data.rate.present ? data.rate.value : this.rate,
+      baseCurrencyId: data.baseCurrencyId.present
+          ? data.baseCurrencyId.value
+          : this.baseCurrencyId,
+      enteredBy: data.enteredBy.present ? data.enteredBy.value : this.enteredBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Rate(')
+          ..write('id: $id, ')
+          ..write('currencyId: $currencyId, ')
+          ..write('month: $month, ')
+          ..write('rate: $rate, ')
+          ..write('baseCurrencyId: $baseCurrencyId, ')
+          ..write('enteredBy: $enteredBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    currencyId,
+    month,
+    rate,
+    baseCurrencyId,
+    enteredBy,
+    updatedAt,
+    deleted,
+    dirty,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Rate &&
+          other.id == this.id &&
+          other.currencyId == this.currencyId &&
+          other.month == this.month &&
+          other.rate == this.rate &&
+          other.baseCurrencyId == this.baseCurrencyId &&
+          other.enteredBy == this.enteredBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
+}
+
+class RatesCompanion extends UpdateCompanion<Rate> {
+  final Value<String> id;
+  final Value<String> currencyId;
+  final Value<String> month;
+  final Value<String> rate;
+  final Value<String> baseCurrencyId;
+  final Value<String> enteredBy;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const RatesCompanion({
+    this.id = const Value.absent(),
+    this.currencyId = const Value.absent(),
+    this.month = const Value.absent(),
+    this.rate = const Value.absent(),
+    this.baseCurrencyId = const Value.absent(),
+    this.enteredBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RatesCompanion.insert({
+    required String id,
+    required String currencyId,
+    required String month,
+    required String rate,
+    required String baseCurrencyId,
+    this.enteredBy = const Value.absent(),
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       currencyId = Value(currencyId),
+       month = Value(month),
+       rate = Value(rate),
+       baseCurrencyId = Value(baseCurrencyId),
+       updatedAt = Value(updatedAt);
+  static Insertable<Rate> custom({
+    Expression<String>? id,
+    Expression<String>? currencyId,
+    Expression<String>? month,
+    Expression<String>? rate,
+    Expression<String>? baseCurrencyId,
+    Expression<String>? enteredBy,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (currencyId != null) 'currency_id': currencyId,
+      if (month != null) 'month': month,
+      if (rate != null) 'rate': rate,
+      if (baseCurrencyId != null) 'base_currency_id': baseCurrencyId,
+      if (enteredBy != null) 'entered_by': enteredBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? currencyId,
+    Value<String>? month,
+    Value<String>? rate,
+    Value<String>? baseCurrencyId,
+    Value<String>? enteredBy,
+    Value<DateTime>? updatedAt,
+    Value<bool>? deleted,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return RatesCompanion(
+      id: id ?? this.id,
+      currencyId: currencyId ?? this.currencyId,
+      month: month ?? this.month,
+      rate: rate ?? this.rate,
+      baseCurrencyId: baseCurrencyId ?? this.baseCurrencyId,
+      enteredBy: enteredBy ?? this.enteredBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (currencyId.present) {
+      map['currency_id'] = Variable<String>(currencyId.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<String>(month.value);
+    }
+    if (rate.present) {
+      map['rate'] = Variable<String>(rate.value);
+    }
+    if (baseCurrencyId.present) {
+      map['base_currency_id'] = Variable<String>(baseCurrencyId.value);
+    }
+    if (enteredBy.present) {
+      map['entered_by'] = Variable<String>(enteredBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RatesCompanion(')
+          ..write('id: $id, ')
+          ..write('currencyId: $currencyId, ')
+          ..write('month: $month, ')
+          ..write('rate: $rate, ')
+          ..write('baseCurrencyId: $baseCurrencyId, ')
+          ..write('enteredBy: $enteredBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4121,6 +4690,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $CurrenciesTable currencies = $CurrenciesTable(this);
+  late final $RatesTable rates = $RatesTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $EntriesTable entries = $EntriesTable(this);
@@ -4133,6 +4703,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     currencies,
+    rates,
     accounts,
     categories,
     entries,
@@ -4419,6 +4990,288 @@ typedef $$CurrenciesTableProcessedTableManager =
       $$CurrenciesTableUpdateCompanionBuilder,
       (Currency, BaseReferences<_$AppDatabase, $CurrenciesTable, Currency>),
       Currency,
+      PrefetchHooks Function()
+    >;
+typedef $$RatesTableCreateCompanionBuilder =
+    RatesCompanion Function({
+      required String id,
+      required String currencyId,
+      required String month,
+      required String rate,
+      required String baseCurrencyId,
+      Value<String> enteredBy,
+      required DateTime updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+typedef $$RatesTableUpdateCompanionBuilder =
+    RatesCompanion Function({
+      Value<String> id,
+      Value<String> currencyId,
+      Value<String> month,
+      Value<String> rate,
+      Value<String> baseCurrencyId,
+      Value<String> enteredBy,
+      Value<DateTime> updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+
+class $$RatesTableFilterComposer extends Composer<_$AppDatabase, $RatesTable> {
+  $$RatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rate => $composableBuilder(
+    column: $table.rate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseCurrencyId => $composableBuilder(
+    column: $table.baseCurrencyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get enteredBy => $composableBuilder(
+    column: $table.enteredBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $RatesTable> {
+  $$RatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rate => $composableBuilder(
+    column: $table.rate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseCurrencyId => $composableBuilder(
+    column: $table.baseCurrencyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get enteredBy => $composableBuilder(
+    column: $table.enteredBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RatesTable> {
+  $$RatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get rate =>
+      $composableBuilder(column: $table.rate, builder: (column) => column);
+
+  GeneratedColumn<String> get baseCurrencyId => $composableBuilder(
+    column: $table.baseCurrencyId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get enteredBy =>
+      $composableBuilder(column: $table.enteredBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$RatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RatesTable,
+          Rate,
+          $$RatesTableFilterComposer,
+          $$RatesTableOrderingComposer,
+          $$RatesTableAnnotationComposer,
+          $$RatesTableCreateCompanionBuilder,
+          $$RatesTableUpdateCompanionBuilder,
+          (Rate, BaseReferences<_$AppDatabase, $RatesTable, Rate>),
+          Rate,
+          PrefetchHooks Function()
+        > {
+  $$RatesTableTableManager(_$AppDatabase db, $RatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> currencyId = const Value.absent(),
+                Value<String> month = const Value.absent(),
+                Value<String> rate = const Value.absent(),
+                Value<String> baseCurrencyId = const Value.absent(),
+                Value<String> enteredBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RatesCompanion(
+                id: id,
+                currencyId: currencyId,
+                month: month,
+                rate: rate,
+                baseCurrencyId: baseCurrencyId,
+                enteredBy: enteredBy,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String currencyId,
+                required String month,
+                required String rate,
+                required String baseCurrencyId,
+                Value<String> enteredBy = const Value.absent(),
+                required DateTime updatedAt,
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RatesCompanion.insert(
+                id: id,
+                currencyId: currencyId,
+                month: month,
+                rate: rate,
+                baseCurrencyId: baseCurrencyId,
+                enteredBy: enteredBy,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RatesTable, Rate>(table),
+                  BaseReferences<_$AppDatabase, $RatesTable, Rate>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RatesTable,
+      Rate,
+      $$RatesTableFilterComposer,
+      $$RatesTableOrderingComposer,
+      $$RatesTableAnnotationComposer,
+      $$RatesTableCreateCompanionBuilder,
+      $$RatesTableUpdateCompanionBuilder,
+      (Rate, BaseReferences<_$AppDatabase, $RatesTable, Rate>),
+      Rate,
       PrefetchHooks Function()
     >;
 typedef $$AccountsTableCreateCompanionBuilder =
@@ -6192,6 +7045,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$CurrenciesTableTableManager get currencies =>
       $$CurrenciesTableTableManager(_db, _db.currencies);
+  $$RatesTableTableManager get rates =>
+      $$RatesTableTableManager(_db, _db.rates);
   $$AccountsTableTableManager get accounts =>
       $$AccountsTableTableManager(_db, _db.accounts);
   $$CategoriesTableTableManager get categories =>

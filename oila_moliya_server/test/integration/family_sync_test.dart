@@ -414,6 +414,124 @@ void main() {
         });
       });
 
+      group('rates and reports', () {
+        final nov1 = DateTime(2026, 11).millisecondsSinceEpoch;
+        final dec1 = DateTime(2026, 12).millisecondsSinceEpoch;
+        final jan1 = DateTime(2027).millisecondsSinceEpoch;
+        final dec10 = DateTime(2026, 12, 10).millisecondsSinceEpoch;
+        final nov10 = DateTime(2026, 11, 10).millisecondsSinceEpoch;
+
+        Map<String, dynamic> rate(String month, String value) => {
+          'id': 'usd:$month',
+          'currencyId': 'usd',
+          'month': month,
+          'rate': value,
+        };
+
+        test('only those who manage setup type rates, and everyone gets '
+            'them', () async {
+          final byChild = await endpoints.sync.push(as(childId), [
+            rec('rate', rate('2026-12', '12800')),
+          ]);
+          expect(byChild.rejected, ['usd:2026-12']);
+          final byMember = await endpoints.sync.push(as(memberId), [
+            rec('rate', rate('2026-12', '12800')),
+          ]);
+          expect(byMember.rejected, ['usd:2026-12']);
+          final bad = await endpoints.sync.push(as(ownerId), [
+            rec('rate', rate('2026-11', 'oʻn ikki ming')),
+          ]);
+          expect(bad.rejected, ['usd:2026-11']);
+          final byAdmin = await endpoints.sync.push(as(adminId), [
+            rec('rate', rate('2026-12', '12850.5')),
+          ]);
+          expect(byAdmin.rejected, isEmpty);
+          final child = await seen(childId);
+          expect(jsonDecode(child['usd:2026-12']!.data)['rate'], '12850.5');
+        });
+
+        test('the full report has the whole family\'s income and spending '
+            'per month, category, currency and member', () async {
+          final pushed = await endpoints.sync.push(as(ownerId), [
+            rec('account', {
+              ...account('acc-usd', owner: ownerId.toString()),
+              'currencyId': 'usd',
+            }),
+            rec('entry', {
+              ...entry('r-dec-a', 'acc-owner', amount: 40000),
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('r-dec-usd', 'acc-usd', amount: 2500),
+              'currencyId': 'usd',
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('r-dec-pay', 'acc-shared', amount: 300000),
+              'type': 'income',
+              'categoryId': 'salary',
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('r-move', 'acc-shared', amount: 5000, to: 'acc-owner'),
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('r-gone', 'acc-shared', amount: 99999),
+              'date': dec10,
+            }, deleted: true),
+            rec('entry', {
+              ...entry('r-nov', 'acc-shared', amount: 7000),
+              'date': nov10,
+            }),
+          ]);
+          expect(pushed.rejected, isEmpty);
+          final byMember = await endpoints.sync.push(as(memberId), [
+            rec('entry', {
+              ...entry('r-dec-m', 'acc-shared', amount: 1000),
+              'date': dec10,
+            }),
+          ]);
+          expect(byMember.rejected, isEmpty);
+
+          // A member cannot open the owner's accounts, yet gets the totals.
+          final totals = await endpoints.report.totals(as(memberId), [
+            nov1,
+            dec1,
+            jan1,
+          ]);
+          int sum(
+            int month,
+            String type, {
+            String? currency,
+            String? who,
+          }) => totals
+              .where(
+                (t) =>
+                    t.monthIndex == month &&
+                    t.type == type &&
+                    (currency == null || t.currencyId == currency) &&
+                    (who == null || t.createdBy == who),
+              )
+              .fold(0, (a, t) => a + t.amount);
+          expect(sum(0, 'expense'), 7000);
+          expect(sum(1, 'expense', currency: 'uzs'), 41000);
+          expect(sum(1, 'expense', currency: 'usd'), 2500);
+          expect(sum(1, 'income'), 300000);
+          expect(sum(1, 'expense', who: memberId.toString()), 1000);
+          expect(totals.where((t) => t.type == 'transfer'), isEmpty);
+
+          await expectLater(
+            endpoints.report.totals(as(childId), [dec1, jan1]),
+            throwsA(isA<FamilyException>()),
+          );
+          await expectLater(
+            endpoints.report.totals(as(ownerId), [jan1, dec1]),
+            throwsA(isA<FamilyException>()),
+          );
+        });
+      });
+
       test('a removed member can no longer fetch anything', () async {
         final child = (await endpoints.family.mine(as(childId)))!.me;
         await endpoints.family.removeMember(as(ownerId), child.id!);

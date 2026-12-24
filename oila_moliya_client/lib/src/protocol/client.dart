@@ -18,6 +18,8 @@ import 'package:oila_moliya_client/src/protocol/family/family_member.dart'
     as _itg69e2v;
 import 'package:oila_moliya_client/src/protocol/family/family_state.dart'
     as _i9atofx2;
+import 'package:oila_moliya_client/src/protocol/report/report_total.dart'
+    as _ixr9ux05;
 import 'package:oila_moliya_client/src/protocol/status/server_status.dart'
     as _ieanh19e;
 import 'package:oila_moliya_client/src/protocol/sync/pull_result.dart'
@@ -267,6 +269,28 @@ class EndpointFamily extends _isc.EndpointRef {
   );
 }
 
+/// Totals for the Hisobot tab. A member allowed the full family report gets
+/// the whole family's income and spending per month, category, currency and
+/// member, even on accounts they may not open, but never the entries.
+/// {@category Endpoint}
+class EndpointReport extends _isc.EndpointRef {
+  EndpointReport(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'report';
+
+  /// [bounds] are the starts of consecutive months and the start of the
+  /// month after the last one, as milliseconds since 1970 in the phone's own
+  /// time (how an entry's day is saved). Month i runs from bounds[i] up to
+  /// (not including) bounds[i + 1].
+  _ida.Future<List<_ixr9ux05.ReportTotal>> totals(List<int> bounds) =>
+      caller.callServerEndpoint<List<_ixr9ux05.ReportTotal>>(
+        'report',
+        'totals',
+        {'bounds': bounds},
+      );
+}
+
 /// Lets the app check that the server and its database answer.
 /// {@category Endpoint}
 class EndpointStatus extends _isc.EndpointRef {
@@ -366,6 +390,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointFamily family = EndpointFamily(this);
 
+  late final EndpointReport report = EndpointReport(this);
+
   late final EndpointStatus status = EndpointStatus(this);
 
   late final EndpointSync sync = EndpointSync(this);
@@ -378,6 +404,7 @@ class Client extends _isc.ServerpodClientShared {
     'jwtRefresh': jwtRefresh,
     'budget': budget,
     'family': family,
+    'report': report,
     'status': status,
     'sync': sync,
   };

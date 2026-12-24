@@ -16,6 +16,8 @@ family:
   - setAccountAccess:
   - removeMember:
   - leave:
+report:
+  - totals:
 status:
   - check:
 sync:

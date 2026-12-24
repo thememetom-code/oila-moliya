@@ -1,4 +1,5 @@
 import 'database.dart';
+import 'rates.dart';
 
 /// The limit that holds for [categoryId] in [month] ("2026-12"): the one set
 /// for that month, or else the latest one set before it. Null when there is
@@ -21,6 +22,7 @@ class CategoryBudgetLine {
     required this.limit,
     required this.spent,
     required this.otherCurrencies,
+    this.converted = const {},
   });
 
   final Category category;
@@ -29,12 +31,16 @@ class CategoryBudgetLine {
   final Budget? limit;
 
   /// Spent in the limit's currency (the main currency when there is no
-  /// limit).
+  /// limit), other currencies turned into it at the month's rate included.
   final int spent;
 
-  /// Spent in other currencies, by currency id. Not in the bar until monthly
-  /// exchange rates come in stage 5.
+  /// Spent in other currencies that have no rate yet, by currency id. Not in
+  /// the bar.
   final Map<String, int> otherCurrencies;
+
+  /// Spent in other currencies that are in the bar, by currency id, in
+  /// their own smallest unit.
+  final Map<String, int> converted;
 
   int get left => (limit?.amount ?? 0) - spent;
   bool get over => limit != null && spent > limit!.amount;
@@ -53,6 +59,7 @@ List<CategoryBudgetLine> budgetLines({
   required SpentByCategory spent,
   required String month,
   required String? mainCurrencyId,
+  RateBook? rates,
 }) {
   final lines = <CategoryBudgetLine>[];
   for (final c in categories) {
@@ -60,9 +67,22 @@ List<CategoryBudgetLine> budgetLines({
     final limit = limitFor(budgets, c.id, month);
     final currency = limit?.currencyId ?? mainCurrencyId;
     final byCurrency = Map<String, int>.of(spent[c.id] ?? const {});
-    final inCurrency = byCurrency.remove(currency) ?? 0;
+    var inCurrency = byCurrency.remove(currency) ?? 0;
     byCurrency.removeWhere((_, v) => v == 0);
-    if (c.hidden && limit == null && inCurrency == 0 && byCurrency.isEmpty) {
+    final converted = <String, int>{};
+    if (rates != null && currency != null) {
+      for (final id in byCurrency.keys.toList()) {
+        final v = rates.convert(byCurrency[id]!, id, currency, month);
+        if (v == null) continue;
+        inCurrency += v;
+        converted[id] = byCurrency.remove(id)!;
+      }
+    }
+    if (c.hidden &&
+        limit == null &&
+        inCurrency == 0 &&
+        byCurrency.isEmpty &&
+        converted.isEmpty) {
       continue;
     }
     lines.add(
@@ -71,6 +91,7 @@ List<CategoryBudgetLine> budgetLines({
         limit: limit,
         spent: inCurrency,
         otherCurrencies: byCurrency,
+        converted: converted,
       ),
     );
   }

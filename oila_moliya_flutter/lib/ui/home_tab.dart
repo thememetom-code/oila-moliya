@@ -137,10 +137,17 @@ class _HomeTabState extends State<HomeTab> {
           builder: (context, snapshot) {
             var income = 0;
             var spent = 0;
+            // Other currencies count at this month's rate (once one is
+            // typed), the same way as on the Hisobot tab.
             for (final e in snapshot.data ?? const <Entry>[]) {
-              if (e.currencyId != main?.id) continue;
-              if (e.type == EntryType.income.name) income += e.amount;
-              if (e.type == EntryType.expense.name) spent += e.amount;
+              final v = catalog.rates.toMain(
+                e.amount,
+                e.currencyId,
+                monthKey(e.date),
+              );
+              if (v == null) continue;
+              if (e.type == EntryType.income.name) income += v;
+              if (e.type == EntryType.expense.name) spent += v;
             }
             return Card(
               child: Padding(

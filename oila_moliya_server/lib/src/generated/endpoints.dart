@@ -23,6 +23,7 @@ import '../auth/google_idp_endpoint.dart' as _i71axiz0;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
 import '../budget/budget_endpoint.dart' as _iorb9x3p;
 import '../family/family_endpoint.dart' as _ik8jc919;
+import '../report/report_endpoint.dart' as _i935t4yz;
 import '../status/status_endpoint.dart' as _idnqauy1;
 import '../sync/sync_endpoint.dart' as _imb49tzk;
 
@@ -61,6 +62,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'family',
+          null,
+        ),
+      'report': _i935t4yz.ReportEndpoint()
+        ..initialize(
+          server,
+          'report',
           null,
         ),
       'status': _idnqauy1.StatusEndpoint()
@@ -388,6 +395,31 @@ class Endpoints extends _is.EndpointDispatch {
                 Map<String, dynamic> params,
               ) async => (endpoints['family'] as _ik8jc919.FamilyEndpoint)
                   .leave(session),
+        ),
+      },
+    );
+    connectors['report'] = _is.EndpointConnector(
+      name: 'report',
+      endpoint: endpoints['report']!,
+      methodConnectors: {
+        'totals': _is.MethodConnector(
+          name: 'totals',
+          params: {
+            'bounds': _is.ParameterDescription(
+              name: 'bounds',
+              type: _is.getType<List<int>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['report'] as _i935t4yz.ReportEndpoint).totals(
+                    session,
+                    params['bounds'],
+                  ),
         ),
       },
     );

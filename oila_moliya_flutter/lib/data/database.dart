@@ -136,6 +136,35 @@ class Budgets extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// The rate of one currency for one month: how many whole units of the main
+/// currency one whole unit of it was worth ("12800" for a dollar in soʻm).
+/// A month with no rate uses the last rate typed before it. The id is the
+/// currency id and the month joined by ":", so two phones typing the same
+/// month change one record.
+class Rates extends Table {
+  TextColumn get id => text()();
+  TextColumn get currencyId => text()();
+
+  /// "2026-12".
+  TextColumn get month => text()();
+
+  /// A decimal number written with a dot, such as "12800" or "142.5".
+  TextColumn get rate => text()();
+
+  /// The main currency the rate is to. A rate typed before the family
+  /// changed its main currency is not used.
+  TextColumn get baseCurrencyId => text()();
+  TextColumn get enteredBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// A savings goal. The money saved is the balance of its account, filled by
 /// transfers into it.
 class Goals extends Table {
@@ -193,6 +222,7 @@ const kindAccount = 'account';
 const kindCategory = 'category';
 const kindBudget = 'budget';
 const kindGoal = 'goal';
+const kindRate = 'rate';
 const kindEntry = 'entry';
 
 /// "2026-12" for December 2026.
@@ -255,7 +285,16 @@ String newId() => _uuid.v4();
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
 @DriftDatabase(
-  tables: [Currencies, Accounts, Categories, Entries, Budgets, Goals, Settings],
+  tables: [
+    Currencies,
+    Rates,
+    Accounts,
+    Categories,
+    Entries,
+    Budgets,
+    Goals,
+    Settings,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e, {this.currentUser = _noUser});
@@ -273,7 +312,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -296,6 +335,13 @@ class AppDatabase extends _$AppDatabase {
         // when they came from the server, so everything is fetched again.
         await m.createTable(budgets);
         await m.createTable(goals);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
+      }
+      if (from < 4) {
+        // Stage 5: monthly rates, which the app before this one skipped.
+        await m.createTable(rates);
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );
@@ -382,6 +428,49 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteCurrency(String id) =>
       (update(currencies)..where((c) => c.id.equals(id))).write(
         CurrenciesCompanion(
+          dirty: const Value(true),
+          deleted: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  // ------------------------------------------------------------------- rates
+
+  Stream<List<Rate>> watchRates() =>
+      (select(rates)..where((r) => r.deleted.equals(false))).watch();
+
+  /// Sets [currencyId]'s rate for [month] to [rate] whole units of
+  /// [baseCurrencyId] (the main currency) for one whole unit.
+  Future<void> saveRate({
+    required String currencyId,
+    required String month,
+    required String rate,
+    required String baseCurrencyId,
+  }) async {
+    final value = num.tryParse(rate);
+    if (value == null || value <= 0) {
+      throw ArgumentError('a rate must be a positive number');
+    }
+    await into(rates).insertOnConflictUpdate(
+      RatesCompanion.insert(
+        id: '$currencyId:$month',
+        currencyId: currencyId,
+        month: month,
+        rate: rate,
+        baseCurrencyId: baseCurrencyId,
+        enteredBy: Value(currentUser()),
+        updatedAt: DateTime.now(),
+        deleted: const Value(false),
+        dirty: const Value(true),
+      ),
+    );
+  }
+
+  /// Takes the rate typed for [currencyId] in [month] off; the month then
+  /// uses the last rate before it.
+  Future<void> deleteRate(String currencyId, String month) =>
+      (update(rates)..where((r) => r.id.equals('$currencyId:$month'))).write(
+        RatesCompanion(
           dirty: const Value(true),
           deleted: const Value(true),
           updatedAt: Value(DateTime.now()),
@@ -763,6 +852,15 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(rates)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindRate, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(accounts)
                 ..where((x) => x.dirty.equals(true))
                 ..limit(left()))
@@ -820,6 +918,10 @@ ORDER BY a.sort_order, a.created_at
           await (update(currencies)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const CurrenciesCompanion(dirty: Value(false)));
+        case kindRate:
+          await (update(rates)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const RatesCompanion(dirty: Value(false)));
         case kindAccount:
           await (update(accounts)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -866,6 +968,12 @@ ORDER BY a.sort_order, a.created_at
             await into(
               currencies,
             ).insertOnConflictUpdate(Currency.fromJson(json));
+          case kindRate:
+            final local = await (select(
+              rates,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(rates).insertOnConflictUpdate(Rate.fromJson(json));
           case kindAccount:
             final local = await (select(
               accounts,
@@ -915,6 +1023,7 @@ ORDER BY a.sort_order, a.created_at
     await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
     await (delete(categories)..where((x) => x.dirty.equals(false))).go();
+    await (delete(rates)..where((x) => x.dirty.equals(false))).go();
     await (delete(currencies)..where((x) => x.dirty.equals(false))).go();
   });
 
@@ -926,6 +1035,7 @@ ORDER BY a.sort_order, a.created_at
     await delete(budgets).go();
     await delete(accounts).go();
     await delete(categories).go();
+    await delete(rates).go();
     await delete(currencies).go();
     await delete(settings).go();
   });

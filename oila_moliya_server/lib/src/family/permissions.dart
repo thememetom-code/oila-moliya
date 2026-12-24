@@ -118,6 +118,7 @@ const kindAccount = 'account';
 const kindCategory = 'category';
 const kindBudget = 'budget';
 const kindGoal = 'goal';
+const kindRate = 'rate';
 const kindEntry = 'entry';
 
 /// In the order they are saved, so a record arrives after the ones it uses.
@@ -125,14 +126,19 @@ const syncKinds = [
   kindCurrency,
   kindAccount,
   kindCategory,
+  kindRate,
   kindBudget,
   kindGoal,
   kindEntry,
 ];
 
-/// Currencies, accounts and categories are the family's setup.
+/// Currencies (with their monthly rates), accounts and categories are the
+/// family's setup.
 bool isSetupKind(String kind) =>
-    kind == kindCurrency || kind == kindAccount || kind == kindCategory;
+    kind == kindCurrency ||
+    kind == kindRate ||
+    kind == kindAccount ||
+    kind == kindCategory;
 
 /// Monthly limits and savings goals, changed by those who manage budgets.
 bool isBudgetKind(String kind) => kind == kindBudget || kind == kindGoal;

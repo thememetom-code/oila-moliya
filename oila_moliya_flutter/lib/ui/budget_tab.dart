@@ -150,6 +150,7 @@ class _BudgetTabState extends State<BudgetTab> {
           spent: _spent,
           month: month,
           mainCurrencyId: catalog.mainCurrency?.id,
+          rates: catalog.rates,
         );
         final limited = lines.where((l) => l.limit != null).toList();
         final open = lines
@@ -158,6 +159,7 @@ class _BudgetTabState extends State<BudgetTab> {
                   l.limit == null &&
                   (l.spent > 0 ||
                       l.otherCurrencies.isNotEmpty ||
+                      l.converted.isNotEmpty ||
                       (access.canManageBudgets && !l.category.hidden)),
             )
             .toList();
@@ -528,10 +530,17 @@ class _LimitTile extends StatelessWidget {
                 fontWeight: line.over ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
+            if (line.converted.isNotEmpty)
+              Text(
+                'Shu jumladan ${_others(catalog, line.converted)} '
+                '(oy kursi boʻyicha)',
+                key: ValueKey('budget-converted-${c.id}'),
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+              ),
             if (line.otherCurrencies.isNotEmpty)
               Text(
                 '+ ${_others(catalog, line.otherCurrencies)} boshqa valyutada '
-                '(chegaraga kirmaydi)',
+                '(kurs kiritilmagan, chegaraga kirmaydi)',
                 style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
               ),
           ],

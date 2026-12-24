@@ -13,6 +13,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:oila_moliya_client/src/protocol/budget/category_spent.dart'
     as _ioxeaz1q;
+import 'package:oila_moliya_client/src/protocol/report/report_total.dart'
+    as _ixr9ux05;
 import 'package:oila_moliya_client/src/protocol/sync/sync_change.dart'
     as _i3nm42wy;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
@@ -26,6 +28,7 @@ import 'family/family.dart' as _iptkoovr;
 import 'family/family_exception.dart' as _i0x6ayrc;
 import 'family/family_member.dart' as _ise9ctz2;
 import 'family/family_state.dart' as _i6qs6pdr;
+import 'report/report_total.dart' as _iqvro5k9;
 import 'status/server_status.dart' as _i3ego6bv;
 import 'sync/pull_result.dart' as _i2duglvw;
 import 'sync/push_result.dart' as _ipo6ddpn;
@@ -37,6 +40,7 @@ export 'family/family.dart';
 export 'family/family_exception.dart';
 export 'family/family_member.dart';
 export 'family/family_state.dart';
+export 'report/report_total.dart';
 export 'status/server_status.dart';
 export 'sync/pull_result.dart';
 export 'sync/push_result.dart';
@@ -63,6 +67,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i0x6ayrc.FamilyException>,
           _isc.getType<_ise9ctz2.FamilyMember>,
           _isc.getType<_i6qs6pdr.FamilyState>,
+          _isc.getType<_iqvro5k9.ReportTotal>,
           _isc.getType<_i3ego6bv.ServerStatus>,
           _isc.getType<_i2duglvw.PullResult>,
           _isc.getType<_ipo6ddpn.PushResult>,
@@ -74,6 +79,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i0x6ayrc.FamilyException?>,
           _isc.getType<_ise9ctz2.FamilyMember?>,
           _isc.getType<_i6qs6pdr.FamilyState?>,
+          _isc.getType<_iqvro5k9.ReportTotal?>,
           _isc.getType<_i3ego6bv.ServerStatus?>,
           _isc.getType<_i2duglvw.PullResult?>,
           _isc.getType<_ipo6ddpn.PushResult?>,
@@ -84,6 +90,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_ieydannz.SyncChange>>,
           _isc.getType<List<String>>,
           _isc.getType<List<_ioxeaz1q.CategorySpent>>,
+          _isc.getType<List<_ixr9ux05.ReportTotal>>,
+          _isc.getType<List<int>>,
           _isc.getType<List<_i3nm42wy.SyncChange>>,
         ],
         modules: const [
@@ -97,6 +105,7 @@ class Protocol extends _isc.SerializationManager
           'FamilyException',
           'FamilyMember',
           'FamilyState',
+          'ReportTotal',
           'ServerStatus',
           'PullResult',
           'PushResult',
@@ -147,6 +156,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _i6qs6pdr.FamilyState) {
       return _i6qs6pdr.FamilyState.fromJson(data) as T;
     }
+    if (t == _iqvro5k9.ReportTotal) {
+      return _iqvro5k9.ReportTotal.fromJson(data) as T;
+    }
     if (t == _i3ego6bv.ServerStatus) {
       return _i3ego6bv.ServerStatus.fromJson(data) as T;
     }
@@ -182,6 +194,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_i6qs6pdr.FamilyState?>()) {
       return (data != null ? _i6qs6pdr.FamilyState.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iqvro5k9.ReportTotal?>()) {
+      return (data != null ? _iqvro5k9.ReportTotal.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_i3ego6bv.ServerStatus?>()) {
       return (data != null ? _i3ego6bv.ServerStatus.fromJson(data) : null) as T;
@@ -225,6 +240,15 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_ixr9ux05.ReportTotal>) {
+      return (data as List)
+              .map((e) => deserialize<_ixr9ux05.ReportTotal>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
     if (t == List<_i3nm42wy.SyncChange>) {
       return (data as List)
               .map((e) => deserialize<_i3nm42wy.SyncChange>(e))
@@ -252,6 +276,7 @@ class Protocol extends _isc.SerializationManager
       _i0x6ayrc.FamilyException => 'FamilyException',
       _ise9ctz2.FamilyMember => 'FamilyMember',
       _i6qs6pdr.FamilyState => 'FamilyState',
+      _iqvro5k9.ReportTotal => 'ReportTotal',
       _i3ego6bv.ServerStatus => 'ServerStatus',
       _i2duglvw.PullResult => 'PullResult',
       _ipo6ddpn.PushResult => 'PushResult',
@@ -283,6 +308,8 @@ class Protocol extends _isc.SerializationManager
         return 'FamilyMember';
       case _i6qs6pdr.FamilyState():
         return 'FamilyState';
+      case _iqvro5k9.ReportTotal():
+        return 'ReportTotal';
       case _i3ego6bv.ServerStatus():
         return 'ServerStatus';
       case _i2duglvw.PullResult():
@@ -332,6 +359,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'FamilyState') {
       return deserialize<_i6qs6pdr.FamilyState>(data['data']);
+    }
+    if (dataClassName == 'ReportTotal') {
+      return deserialize<_iqvro5k9.ReportTotal>(data['data']);
     }
     if (dataClassName == 'ServerStatus') {
       return deserialize<_i3ego6bv.ServerStatus>(data['data']);

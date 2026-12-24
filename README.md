@@ -20,11 +20,18 @@ first version plan".
   so it works with no internet.
 - **Stage 3 (done), family and sync:** invite codes, Admin/Member/Child presets, account access,
   and syncing every phone's records through the server.
-- **Stage 4, budgets and goals:** a monthly limit per category (it carries on to the next months
+- **Stage 4 (done), budgets and goals:** a monthly limit per category (it carries on to the next months
   until changed) and savings goals whose saved money is the balance of their account. The bars
   count the whole family's spending: someone who cannot open every account gets the totals from
   the server (`BudgetEndpoint.spent`), never the entries. Limits count the main currency only;
   other currencies are shown under the bar until monthly rates arrive in stage 5.
+- **Stage 5, reports and rates:** a rate per currency per month, typed by hand under Valyutalar
+  (`rate` records, id `<currency>:<month>`; a month with no rate uses the last rate typed before
+  it). The Hisobot tab shows a month's income and spending in the main currency by category and
+  by member, and the last six months side by side; the budget bars and Home's month card count
+  other currencies at the month's rate. Members allowed the full report who cannot open every
+  account get the totals from the server (`ReportEndpoint.totals`); a child sees only the entries
+  they made themselves.
 
 ## Working on it
 

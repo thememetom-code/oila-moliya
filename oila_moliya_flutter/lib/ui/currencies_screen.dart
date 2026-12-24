@@ -2,9 +2,11 @@
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
+import '../data/rates.dart';
 import '../data/seed.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
+import 'rate_dialog.dart';
 
 /// Valyutalar: the family's currencies and the main one.
 class CurrenciesScreen extends StatelessWidget {
@@ -86,7 +88,8 @@ class CurrenciesScreen extends StatelessWidget {
                     subtitle: Text(
                       c.id == catalog.mainCurrency?.id
                           ? '${c.code} · asosiy valyuta'
-                          : c.code,
+                          : '${c.code} · ${_rateLine(catalog, c)}',
+                      key: ValueKey('currency-rate-${c.code}'),
                     ),
                     trailing: c.id == catalog.mainCurrency?.id
                         ? Icon(Icons.star_rounded, color: scheme.primary)
@@ -99,10 +102,12 @@ class CurrenciesScreen extends StatelessWidget {
             ),
           ),
           const Padding(
+            key: Key('rate-hint'),
             padding: EdgeInsets.all(12),
             child: Text(
-              'Asosiy valyutada “Jami pul” va oylik yigʻindilar koʻrsatiladi. '
-              'Kurslar hisobot bosqichida qoʻshiladi.',
+              'Hisobot va byudjet asosiy valyutada koʻrsatiladi. Boshqa '
+              'valyutalar har oy uchun kiritilgan kurs boʻyicha hisoblanadi; '
+              'kurs kiritilmagan oy oxirgi kiritilgan kursni oladi.',
             ),
           ),
         ],
@@ -120,6 +125,13 @@ class CurrenciesScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!isMain)
+              ListTile(
+                key: const Key('currency-action-rate'),
+                leading: const Icon(Icons.currency_exchange_rounded),
+                title: const Text('Oylik kursni kiritish'),
+                onTap: () => Navigator.pop(context, 'rate'),
+              ),
             if (!isMain)
               ListTile(
                 leading: const Icon(Icons.star_outline_rounded),
@@ -143,6 +155,8 @@ class CurrenciesScreen extends StatelessWidget {
     );
     if (!context.mounted) return;
     switch (action) {
+      case 'rate':
+        await showRateDialog(context, c);
       case 'main':
         final sync = FamilyScope.syncOf(context);
         final family = sync?.state;
@@ -180,6 +194,18 @@ class CurrenciesScreen extends StatelessWidget {
         }
     }
   }
+}
+
+/// "Dekabr kursi: 12 800 soʻm" for this month.
+String _rateLine(Catalog catalog, Currency c) {
+  final main = catalog.mainCurrency;
+  final now = DateTime.now();
+  final use = catalog.rates.rateFor(c.id, monthKey(now));
+  if (main == null || use == null) return 'kurs kiritilmagan';
+  final month = monthTitle(DateTime(now.year, now.month)).split(' ').first;
+  final own = use.month == monthKey(now);
+  return '${own ? '$month kursi' : 'oxirgi kurs'}: '
+      '${showRate(use.rate)}\u00A0${main.symbol}';
 }
 
 /// Adds a currency the list does not offer, or changes [currency].

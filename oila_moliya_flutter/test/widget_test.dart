@@ -246,4 +246,95 @@ void main() {
     );
     expect(find.text('10%'), findsOneWidget);
   });
+
+  testWidgets('a dollar rate typed under Valyutalar counts dollars in the '
+      'month\'s report', (tester) async {
+    final db = await pumpApp(tester);
+    await tester.runAsync(
+      () => db.transaction(() async {
+        final cash = (await db.watchAccountBalances().first).single.account;
+        final cats = await db.watchCategories().first;
+        final food = cats.firstWhere((c) => c.name == 'Oziq-ovqat');
+        final market = cats.firstWhere((c) => c.name == 'Bozor');
+        final salary = cats.firstWhere((c) => c.kind == 'income');
+        await db.saveCurrency(
+          code: 'USD',
+          name: 'Dollar',
+          symbol: r'$',
+          decimals: 2,
+        );
+        final usd = (await db.watchCurrencies().first).firstWhere(
+          (c) => c.code == 'USD',
+        );
+        final dollars = await db.saveAccount(
+          name: 'Dollar',
+          type: AccountType.cash,
+          currencyId: usd.id,
+          openingBalance: 0,
+        );
+        final now = DateTime.now();
+        await db.saveEntry(
+          type: EntryType.expense,
+          amount: 45000,
+          accountId: cash.id,
+          categoryId: market.id,
+          date: now,
+        );
+        await db.saveEntry(
+          type: EntryType.expense,
+          amount: 2500,
+          accountId: dollars,
+          categoryId: food.id,
+          date: now,
+        );
+        await db.saveEntry(
+          type: EntryType.income,
+          amount: 1000000,
+          accountId: cash.id,
+          categoryId: salary.id,
+          date: now,
+        );
+      }),
+    );
+    await tester.tap(find.text('Hisobot').last);
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('report-expense'))).data,
+      '45\u00A0000\u00A0soʻm',
+    );
+    expect(find.textContaining('kursi hali kiritilmagan'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('menu')));
+    await settle(tester);
+    await tester.tap(find.text('Valyutalar'));
+    await settle(tester);
+    await tester.tap(find.text('Dollar'));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('currency-action-rate')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('rate-field')), '12 800');
+    await tester.tap(find.byKey(const Key('rate-save')));
+    await settle(tester);
+    expect(find.textContaining('12\u00A0800\u00A0soʻm'), findsOneWidget);
+    // Back to the tabs.
+    Navigator.of(tester.element(find.byKey(const Key('rate-hint')))).pop();
+    await settle(tester);
+
+    // \$25.00 at 12 800 = 320 000 soʻm, plus 45 000 soʻm.
+    expect(
+      tester.widget<Text>(find.byKey(const Key('report-expense'))).data,
+      '365\u00A0000\u00A0soʻm',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('report-net'))).data,
+      '+635\u00A0000\u00A0soʻm',
+    );
+    expect(find.textContaining('kursi hali kiritilmagan'), findsNothing);
+    expect(find.textContaining('shu oy kursi boʻyicha'), findsOneWidget);
+    // Food (320 000) comes before market (45 000).
+    final food = tester.getTopLeft(find.text('Oziq-ovqat').last).dy;
+    final market = tester.getTopLeft(find.text('Bozor').last).dy;
+    expect(food, lessThan(market));
+    expect(find.text('88%'), findsOneWidget);
+  });
 }

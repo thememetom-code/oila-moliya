@@ -19,6 +19,8 @@ import 'package:oila_moliya_server/src/generated/family/family_member.dart'
     as _if6pvika;
 import 'package:oila_moliya_server/src/generated/family/family_state.dart'
     as _izr4myie;
+import 'package:oila_moliya_server/src/generated/report/report_total.dart'
+    as _inlrt0uh;
 import 'package:oila_moliya_server/src/generated/status/server_status.dart'
     as _iffvx2op;
 import 'package:oila_moliya_server/src/generated/sync/pull_result.dart'
@@ -172,6 +174,8 @@ class TestEndpoints {
 
   late final _FamilyEndpoint family;
 
+  late final _ReportEndpoint report;
+
   late final _StatusEndpoint status;
 
   late final _SyncEndpoint sync;
@@ -197,6 +201,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     family = _FamilyEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    report = _ReportEndpoint(
       endpoints,
       serializationManager,
     );
@@ -707,6 +715,48 @@ class _FamilyEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<void>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _ReportEndpoint {
+  _ReportEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<List<_inlrt0uh.ReportTotal>> totals(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<int> bounds,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'report',
+            method: 'totals',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'report',
+          methodName: 'totals',
+          parameters: _ist.testObjectToJson({'bounds': bounds}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_inlrt0uh.ReportTotal>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

@@ -219,6 +219,11 @@ class SyncEndpoint extends Endpoint {
       kindCurrency => isText('code') && isText('symbol') && isInt('decimals'),
       kindAccount => isText('name') && isText('currencyId'),
       kindCategory => isText('name') && isText('kind'),
+      kindRate =>
+        isText('currencyId') &&
+            isText('month') &&
+            isText('rate') &&
+            num.tryParse(decoded['rate'] as String) != null,
       kindBudget =>
         isText('categoryId') &&
             isText('month') &&

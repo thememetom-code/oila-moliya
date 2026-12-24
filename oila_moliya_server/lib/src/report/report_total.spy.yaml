@@ -1,0 +1,14 @@
+### The whole family's income or spending in one month, added up per
+### category, currency and the member who made the entries. Sent without the
+### entries behind it.
+class: ReportTotal
+fields:
+  ### Which month of the request, counted from 0.
+  monthIndex: int
+  ### expense or income.
+  type: String
+  categoryId: String?
+  currencyId: String
+  ### The auth user id of the member who made the entries.
+  createdBy: String
+  amount: int

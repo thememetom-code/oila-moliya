@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:oila_moliya_client/oila_moliya_client.dart';
 
 import '../data/database.dart';
+import '../data/report_math.dart';
 import '../data/seed.dart';
 import 'family_access.dart';
 
@@ -297,6 +298,61 @@ extension BudgetTotals on SyncService {
                 v.key: v.value as int,
             },
         };
+      } on Object {
+        return null;
+      }
+    }
+  }
+}
+
+extension FamilyReport on SyncService {
+  /// The whole family's income and spending for [months] (month starts,
+  /// oldest first), added up per category, currency and member, for those
+  /// allowed the full report. The last answer is kept on the phone for when
+  /// there is no internet. Entries this phone has not sent yet are not in
+  /// it. Null when there is no family or no answer yet.
+  Future<List<ReportRow>?> familyReport(List<DateTime> months) async {
+    if (state == null || months.isEmpty) return null;
+    final keys = [for (final m in months) monthKey(m)];
+    final key = 'report_${keys.first}_${keys.last}';
+    final bounds = [
+      for (final m in months) m.millisecondsSinceEpoch,
+      DateTime(months.last.year, months.last.month + 1).millisecondsSinceEpoch,
+    ];
+    List<ReportRow> read(List<dynamic> rows) => [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        ReportRow(
+          month: keys[r['m'] as int],
+          type: EntryType.values.byName(r['t'] as String),
+          categoryId: r['c'] as String?,
+          currencyId: r['k'] as String,
+          createdBy: r['w'] as String,
+          amount: r['a'] as int,
+        ),
+    ];
+    try {
+      final totals = await client.report.totals(bounds);
+      final rows = [
+        for (final t in totals)
+          if (t.monthIndex >= 0 &&
+              t.monthIndex < keys.length &&
+              (t.type == 'expense' || t.type == 'income'))
+            {
+              'm': t.monthIndex,
+              't': t.type,
+              'c': t.categoryId,
+              'k': t.currencyId,
+              'w': t.createdBy,
+              'a': t.amount,
+            },
+      ];
+      await db.setSetting(key, jsonEncode(rows));
+      return read(rows);
+    } on Object {
+      final saved = await db.getSetting(key);
+      if (saved == null) return null;
+      try {
+        return read(jsonDecode(saved) as List<dynamic>);
       } on Object {
         return null;
       }
