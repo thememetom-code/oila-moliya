@@ -15,11 +15,16 @@ first version plan".
 ## Where it stands
 
 - **Stage 1 (done):** server at pul.en-ersi.uz, Google sign-in, signed install file.
-- **Stage 2 (now), the one-phone money book:** currencies, accounts (cash, cards, savings) and
-  Uzbek categories; adding, changing and deleting expenses, income and transfers with the round
-  + button; Home (Asosiy) and Amallar with real figures. Everything is kept in a database on the
-  phone (Drift, `oila_moliya_flutter/lib/data`), so it works with no internet. Nothing is sent to
-  the server yet: syncing between family phones is stage 3.
+- **Stage 2 (done), the one-phone money book:** currencies, accounts and Uzbek categories;
+  expenses, income and transfers in a database on the phone (Drift, `oila_moliya_flutter/lib/data`),
+  so it works with no internet.
+- **Stage 3 (done), family and sync:** invite codes, Admin/Member/Child presets, account access,
+  and syncing every phone's records through the server.
+- **Stage 4, budgets and goals:** a monthly limit per category (it carries on to the next months
+  until changed) and savings goals whose saved money is the balance of their account. The bars
+  count the whole family's spending: someone who cannot open every account gets the totals from
+  the server (`BudgetEndpoint.spent`), never the entries. Limits count the main currency only;
+  other currencies are shown under the bar until monthly rates arrive in stage 5.
 
 ## Working on it
 

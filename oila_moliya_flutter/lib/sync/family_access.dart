@@ -40,6 +40,13 @@ class FamilyAccess {
       !inFamily || isOwner || (me?.canManageMembers ?? false);
   bool get canEditOthers =>
       !inFamily || isOwner || (me?.canEditOthers ?? false);
+  bool get canManageBudgets =>
+      !inFamily || isOwner || (me?.canManageBudgets ?? false);
+
+  /// Sees every account, so the phone has every entry and can add up the
+  /// budget bars itself.
+  bool get seesEverything =>
+      !inFamily || isOwner || (me?.seesAllAccounts ?? false);
 
   /// More than one person, so entries show who made them.
   bool get isShared => (state?.members.length ?? 0) > 1;

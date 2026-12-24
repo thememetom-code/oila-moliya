@@ -1,0 +1,7 @@
+### How much the whole family spent in one category and currency in a
+### stretch of days. Sent without the entries behind it.
+class: CategorySpent
+fields:
+  categoryId: String
+  currencyId: String
+  amount: int

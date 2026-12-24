@@ -112,6 +112,53 @@ class Entries extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// A monthly spending limit for one category. The limit set for a month
+/// also holds for the months after it, until another is set; a limit of 0
+/// means no limit from that month on. The id is the category id and the month joined by ":", so
+/// two phones setting the same month change one record.
+class Budgets extends Table {
+  TextColumn get id => text()();
+  TextColumn get categoryId => text()();
+
+  /// The first month it holds for, as "2026-12".
+  TextColumn get month => text()();
+
+  /// Whole number in the currency's smallest unit; 0 = no limit.
+  IntColumn get amount => integer()();
+  TextColumn get currencyId => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A savings goal. The money saved is the balance of its account, filled by
+/// transfers into it.
+class Goals extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// Whole number in the account currency's smallest unit.
+  IntColumn get target => integer()();
+  TextColumn get currencyId => text()();
+  TextColumn get accountId => text()();
+  DateTimeColumn get targetDate => dateTime().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Small phone-only settings: the main currency, the last account and
 /// categories used.
 class Settings extends Table {
@@ -128,6 +175,9 @@ enum AccountType { cash, card, savings }
 
 const settingMainCurrency = 'main_currency';
 const settingLastAccount = 'last_account';
+
+/// Where the next sync fetches from; 0 fetches everything again.
+const settingSyncSince = 'sync_since';
 String settingLastCategory(EntryType type) => 'last_category_${type.name}';
 
 /// An account with its balance worked out from its entries.
@@ -141,7 +191,21 @@ class AccountBalance {
 const kindCurrency = 'currency';
 const kindAccount = 'account';
 const kindCategory = 'category';
+const kindBudget = 'budget';
+const kindGoal = 'goal';
 const kindEntry = 'entry';
+
+/// "2026-12" for December 2026.
+String monthKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
+
+/// Spending per category and currency: category id -> currency id -> amount.
+typedef SpentByCategory = Map<String, Map<String, int>>;
+
+void addSpent(SpentByCategory into, String category, String currency, int v) {
+  final m = into.putIfAbsent(category, () => {});
+  m[currency] = (m[currency] ?? 0) + v;
+}
 
 /// A record to send to the server.
 class LocalChange {
@@ -190,7 +254,9 @@ String newId() => _uuid.v4();
 /// Midnight of the given day, so entries group by day.
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
-@DriftDatabase(tables: [Currencies, Accounts, Categories, Entries, Settings])
+@DriftDatabase(
+  tables: [Currencies, Accounts, Categories, Entries, Budgets, Goals, Settings],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e, {this.currentUser = _noUser});
 
@@ -207,7 +273,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -224,6 +290,15 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(categories, categories.dirty);
         await m.addColumn(entries, entries.dirty);
         await m.addColumn(accounts, accounts.ownerUserId);
+      }
+      if (from < 3) {
+        // Stage 4: limits and goals. The app before this one skipped them
+        // when they came from the server, so everything is fetched again.
+        await m.createTable(budgets);
+        await m.createTable(goals);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
       }
     },
   );
@@ -560,6 +635,116 @@ ORDER BY a.sort_order, a.created_at
         ),
       );
 
+  // ----------------------------------------------------------------- budgets
+
+  Stream<List<Budget>> watchBudgets() =>
+      (select(budgets)..where((b) => b.deleted.equals(false))).watch();
+
+  /// Sets [categoryId]'s limit from [month] on (0 removes it from then on).
+  Future<void> saveBudget({
+    required String categoryId,
+    required String month,
+    required int amount,
+    required String currencyId,
+  }) async {
+    if (amount < 0) throw ArgumentError('a limit cannot be negative');
+    await into(budgets).insertOnConflictUpdate(
+      BudgetsCompanion.insert(
+        id: '$categoryId:$month',
+        categoryId: categoryId,
+        month: month,
+        amount: amount,
+        currencyId: currencyId,
+        updatedAt: DateTime.now(),
+        deleted: const Value(false),
+        dirty: const Value(true),
+      ),
+    );
+  }
+
+  /// Expenses on this phone from [from] up to (not including) [to], added up
+  /// per category and currency. With [onlyUnsent], only those the server
+  /// does not have yet.
+  Future<SpentByCategory> spentOnPhone(
+    DateTime from,
+    DateTime to, {
+    bool onlyUnsent = false,
+  }) async {
+    final q = select(entries)
+      ..where(
+        (e) =>
+            e.deleted.equals(false) &
+            e.type.equals(EntryType.expense.name) &
+            e.categoryId.isNotNull() &
+            e.date.isBiggerOrEqualValue(from) &
+            e.date.isSmallerThanValue(to),
+      );
+    if (onlyUnsent) q.where((e) => e.dirty.equals(true));
+    final out = <String, Map<String, int>>{};
+    for (final e in await q.get()) {
+      addSpent(out, e.categoryId!, e.currencyId, e.amount);
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------- goals
+
+  Stream<List<Goal>> watchGoals() =>
+      (select(goals)
+            ..where((g) => g.deleted.equals(false))
+            ..orderBy([
+              (g) => OrderingTerm(expression: g.sortOrder),
+              (g) => OrderingTerm(expression: g.createdAt),
+            ]))
+          .watch();
+
+  Future<String> saveGoal({
+    String? id,
+    required String name,
+    required int target,
+    required String accountId,
+    DateTime? targetDate,
+  }) async {
+    if (target <= 0) throw ArgumentError('a goal needs a target');
+    final account = await (select(
+      accounts,
+    )..where((a) => a.id.equals(accountId))).getSingle();
+    final now = DateTime.now();
+    final values = GoalsCompanion(
+      dirty: const Value(true),
+      name: Value(name.trim()),
+      target: Value(target),
+      currencyId: Value(account.currencyId),
+      accountId: Value(accountId),
+      targetDate: Value(targetDate == null ? null : dayOf(targetDate)),
+      updatedAt: Value(now),
+    );
+    if (id == null) {
+      final goalId = newId();
+      final count = await goals.count().getSingle();
+      await into(goals).insert(
+        values.copyWith(
+          id: Value(goalId),
+          sortOrder: Value(count),
+          createdAt: Value(now),
+        ),
+      );
+      return goalId;
+    }
+    await (update(goals)..where((g) => g.id.equals(id))).write(values);
+    return id;
+  }
+
+  /// Removes the goal; its account and the money in it stay.
+  Future<void> deleteGoal(String id) =>
+      (update(goals)..where((g) => g.id.equals(id))).write(
+        GoalsCompanion(
+          dirty: const Value(true),
+          deleted: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
   // -------------------------------------------------------------------- sync
 
   /// Records the server does not have yet: setup first, then entries, at
@@ -596,6 +781,24 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(budgets)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindBudget, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
+          in await (select(goals)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindGoal, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(entries)
                 ..where((x) => x.dirty.equals(true))
                 ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
@@ -625,6 +828,14 @@ ORDER BY a.sort_order, a.created_at
           await (update(categories)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const CategoriesCompanion(dirty: Value(false)));
+        case kindBudget:
+          await (update(budgets)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const BudgetsCompanion(dirty: Value(false)));
+        case kindGoal:
+          await (update(goals)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const GoalsCompanion(dirty: Value(false)));
         case kindEntry:
           await (update(entries)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -669,6 +880,18 @@ ORDER BY a.sort_order, a.created_at
             await into(
               categories,
             ).insertOnConflictUpdate(Category.fromJson(json));
+          case kindBudget:
+            final local = await (select(
+              budgets,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(budgets).insertOnConflictUpdate(Budget.fromJson(json));
+          case kindGoal:
+            final local = await (select(
+              goals,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(goals).insertOnConflictUpdate(Goal.fromJson(json));
           case kindEntry:
             final local = await (select(
               entries,
@@ -688,6 +911,8 @@ ORDER BY a.sort_order, a.created_at
   /// (when what this person may see has changed). Unsent changes stay.
   Future<void> dropSynced() => transaction(() async {
     await (delete(entries)..where((x) => x.dirty.equals(false))).go();
+    await (delete(goals)..where((x) => x.dirty.equals(false))).go();
+    await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
     await (delete(categories)..where((x) => x.dirty.equals(false))).go();
     await (delete(currencies)..where((x) => x.dirty.equals(false))).go();
@@ -697,6 +922,8 @@ ORDER BY a.sort_order, a.created_at
   /// from the server.
   Future<void> wipeAll() => transaction(() async {
     await delete(entries).go();
+    await delete(goals).go();
+    await delete(budgets).go();
     await delete(accounts).go();
     await delete(categories).go();
     await delete(currencies).go();

@@ -1,0 +1,91 @@
+import 'database.dart';
+
+/// The limit that holds for [categoryId] in [month] ("2026-12"): the one set
+/// for that month, or else the latest one set before it. Null when there is
+/// none, or when it was taken off (a limit of 0).
+Budget? limitFor(Iterable<Budget> budgets, String categoryId, String month) {
+  Budget? best;
+  for (final b in budgets) {
+    if (b.deleted || b.categoryId != categoryId) continue;
+    if (b.month.compareTo(month) > 0) continue;
+    if (best == null || b.month.compareTo(best.month) > 0) best = b;
+  }
+  if (best == null || best.amount <= 0) return null;
+  return best;
+}
+
+/// One category's line on the Byudjet tab.
+class CategoryBudgetLine {
+  CategoryBudgetLine({
+    required this.category,
+    required this.limit,
+    required this.spent,
+    required this.otherCurrencies,
+  });
+
+  final Category category;
+
+  /// Null when the category has no limit this month.
+  final Budget? limit;
+
+  /// Spent in the limit's currency (the main currency when there is no
+  /// limit).
+  final int spent;
+
+  /// Spent in other currencies, by currency id. Not in the bar until monthly
+  /// exchange rates come in stage 5.
+  final Map<String, int> otherCurrencies;
+
+  int get left => (limit?.amount ?? 0) - spent;
+  bool get over => limit != null && spent > limit!.amount;
+
+  /// How full the bar is, 0 to 1.
+  double get share =>
+      limit == null ? 0 : (spent / limit!.amount).clamp(0.0, 1.0).toDouble();
+}
+
+/// The Byudjet tab's lines for one month: every expense category with a
+/// limit, then those without one that have spending, from [spent]
+/// (category id -> currency id -> amount).
+List<CategoryBudgetLine> budgetLines({
+  required List<Category> categories,
+  required Iterable<Budget> budgets,
+  required SpentByCategory spent,
+  required String month,
+  required String? mainCurrencyId,
+}) {
+  final lines = <CategoryBudgetLine>[];
+  for (final c in categories) {
+    if (c.kind != EntryType.expense.name) continue;
+    final limit = limitFor(budgets, c.id, month);
+    final currency = limit?.currencyId ?? mainCurrencyId;
+    final byCurrency = Map<String, int>.of(spent[c.id] ?? const {});
+    final inCurrency = byCurrency.remove(currency) ?? 0;
+    byCurrency.removeWhere((_, v) => v == 0);
+    if (c.hidden && limit == null && inCurrency == 0 && byCurrency.isEmpty) {
+      continue;
+    }
+    lines.add(
+      CategoryBudgetLine(
+        category: c,
+        limit: limit,
+        spent: inCurrency,
+        otherCurrencies: byCurrency,
+      ),
+    );
+  }
+  return lines;
+}
+
+/// Adds [b] into [a].
+SpentByCategory mergeSpent(SpentByCategory a, SpentByCategory b) {
+  final out = <String, Map<String, int>>{
+    for (final e in a.entries) e.key: Map.of(e.value),
+  };
+  for (final e in b.entries) {
+    for (final v in e.value.entries) {
+      addSpent(out, e.key, v.key, v.value);
+    }
+  }
+  return out;
+}

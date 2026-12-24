@@ -13,6 +13,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'dart:io' as _idi;
+import 'package:oila_moliya_server/src/generated/budget/category_spent.dart'
+    as _iypq6fl2;
 import 'package:oila_moliya_server/src/generated/family/family_member.dart'
     as _if6pvika;
 import 'package:oila_moliya_server/src/generated/family/family_state.dart'
@@ -166,6 +168,8 @@ class TestEndpoints {
 
   late final _JwtRefreshEndpoint jwtRefresh;
 
+  late final _BudgetEndpoint budget;
+
   late final _FamilyEndpoint family;
 
   late final _StatusEndpoint status;
@@ -185,6 +189,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     jwtRefresh = _JwtRefreshEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    budget = _BudgetEndpoint(
       endpoints,
       serializationManager,
     );
@@ -348,6 +356,52 @@ class _JwtRefreshEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_iacs.AuthSuccess>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _BudgetEndpoint {
+  _BudgetEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<List<_iypq6fl2.CategorySpent>> spent(
+    _ist.TestSessionBuilder sessionBuilder,
+    int fromMs,
+    int toMs,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'budget',
+            method: 'spent',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'budget',
+          methodName: 'spent',
+          parameters: _ist.testObjectToJson({
+            'fromMs': fromMs,
+            'toMs': toMs,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_iypq6fl2.CategorySpent>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

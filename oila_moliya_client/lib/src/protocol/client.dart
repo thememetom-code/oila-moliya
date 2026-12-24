@@ -12,6 +12,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'package:http/http.dart' as _i85jenna;
+import 'package:oila_moliya_client/src/protocol/budget/category_spent.dart'
+    as _ioxeaz1q;
 import 'package:oila_moliya_client/src/protocol/family/family_member.dart'
     as _itg69e2v;
 import 'package:oila_moliya_client/src/protocol/family/family_state.dart'
@@ -127,6 +129,33 @@ class EndpointJwtRefresh extends _iacc.EndpointRefreshJwtTokens {
         {'refreshToken': refreshToken},
         authenticated: false,
       );
+}
+
+/// Totals for the budget bars. Every family member sees how much the whole
+/// family spent per category, even on accounts they may not open, but never
+/// the entries behind the totals.
+/// {@category Endpoint}
+class EndpointBudget extends _isc.EndpointRef {
+  EndpointBudget(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'budget';
+
+  /// The family's expenses from [fromMs] up to (not including) [toMs],
+  /// added up per category and currency. The phone sends the bounds of the
+  /// month in its own time, as milliseconds since 1970, which is how an
+  /// entry's day is saved.
+  _ida.Future<List<_ioxeaz1q.CategorySpent>> spent(
+    int fromMs,
+    int toMs,
+  ) => caller.callServerEndpoint<List<_ioxeaz1q.CategorySpent>>(
+    'budget',
+    'spent',
+    {
+      'fromMs': fromMs,
+      'toMs': toMs,
+    },
+  );
 }
 
 /// Making a family, joining one with a code, and the owner's settings for
@@ -333,6 +362,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointJwtRefresh jwtRefresh = EndpointJwtRefresh(this);
 
+  late final EndpointBudget budget = EndpointBudget(this);
+
   late final EndpointFamily family = EndpointFamily(this);
 
   late final EndpointStatus status = EndpointStatus(this);
@@ -345,6 +376,7 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'googleIdp': googleIdp,
     'jwtRefresh': jwtRefresh,
+    'budget': budget,
     'family': family,
     'status': status,
     'sync': sync,

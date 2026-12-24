@@ -313,6 +313,107 @@ void main() {
         expect((await seen(strangerId)), isEmpty);
       });
 
+      group('budgets and goals', () {
+        final dec1 = DateTime(2026, 12).millisecondsSinceEpoch;
+        final jan1 = DateTime(2027).millisecondsSinceEpoch;
+        final dec10 = DateTime(2026, 12, 10).millisecondsSinceEpoch;
+        final nov10 = DateTime(2026, 11, 10).millisecondsSinceEpoch;
+
+        Map<String, dynamic> budget(String category, int amount) => {
+          'id': '$category:2026-12',
+          'categoryId': category,
+          'month': '2026-12',
+          'amount': amount,
+          'currencyId': 'uzs',
+        };
+
+        Map<String, dynamic> goal(String id, String accountId) => {
+          'id': id,
+          'name': 'Mashina',
+          'target': 50000000,
+          'currencyId': 'uzs',
+          'accountId': accountId,
+        };
+
+        test('only those who manage budgets set limits and goals, and '
+            'everyone sees the limits', () async {
+          final byChild = await endpoints.sync.push(as(childId), [
+            rec('budget', budget('food', 1000000)),
+          ]);
+          expect(byChild.rejected, ['food:2026-12']);
+          final byMember = await endpoints.sync.push(as(memberId), [
+            rec('budget', budget('food', 1000000)),
+            rec('goal', goal('g-shared', 'acc-shared')),
+          ]);
+          expect(byMember.rejected, ['food:2026-12', 'g-shared']);
+          final byOwner = await endpoints.sync.push(as(ownerId), [
+            rec('budget', budget('food', 3000000)),
+            rec('goal', goal('g-shared', 'acc-shared')),
+            rec('goal', goal('g-owner', 'acc-owner')),
+          ]);
+          expect(byOwner.rejected, isEmpty);
+          final byAdmin = await endpoints.sync.push(as(adminId), [
+            rec(
+              'budget',
+              budget('food', 2500000),
+              at: t0.add(const Duration(hours: 1)),
+            ),
+          ]);
+          expect(byAdmin.rejected, isEmpty);
+
+          final child = await seen(childId);
+          expect(jsonDecode(child['food:2026-12']!.data)['amount'], 2500000);
+          // The goals' accounts are not opened for the child.
+          expect(child.keys, isNot(contains('g-shared')));
+          final member = await seen(memberId);
+          expect(member.keys, contains('g-shared'));
+          expect(member.keys, isNot(contains('g-owner')));
+          expect((await seen(adminId)).keys, contains('g-owner'));
+        });
+
+        test('everyone gets the whole family\'s spending per category, '
+            'personal accounts included', () async {
+          final pushed = await endpoints.sync.push(as(ownerId), [
+            rec('entry', {
+              ...entry('e-dec-a', 'acc-owner', amount: 40000),
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('e-dec-b', 'acc-shared', amount: 15000),
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('e-dec-gone', 'acc-shared', amount: 99999),
+              'date': dec10,
+            }, deleted: true),
+            rec('entry', {
+              ...entry('e-nov', 'acc-shared', amount: 7000),
+              'date': nov10,
+            }),
+            rec('entry', {
+              ...entry('e-move', 'acc-shared', amount: 5000, to: 'acc-owner'),
+              'date': dec10,
+            }),
+            rec('entry', {
+              ...entry('e-pay', 'acc-shared', amount: 300000),
+              'type': 'income',
+              'date': dec10,
+            }),
+          ]);
+          expect(pushed.rejected, isEmpty);
+          // The child sees no account at all, yet gets the totals.
+          final totals = await endpoints.budget.spent(as(childId), dec1, jan1);
+          expect(totals, hasLength(1));
+          expect(totals.single.categoryId, 'food');
+          expect(totals.single.currencyId, 'uzs');
+          expect(totals.single.amount, 55000);
+          await expectLater(
+            endpoints.budget.spent(as(strangerId), dec1, jan1),
+            throwsA(isA<FamilyException>()),
+          );
+        });
+      });
+
       test('a removed member can no longer fetch anything', () async {
         final child = (await endpoints.family.mine(as(childId)))!.me;
         await endpoints.family.removeMember(as(ownerId), child.id!);

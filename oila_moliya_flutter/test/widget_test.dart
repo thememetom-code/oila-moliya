@@ -9,6 +9,17 @@ import 'package:oila_moliya/ui/shell.dart';
 
 import 'database_test.dart' show openTestDb;
 
+/// Like pumpAndSettle, but gives up after [rounds] frames (a blinking
+/// cursor never settles), and lets the database finish its work.
+Future<void> settle(WidgetTester tester, {int rounds = 20}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   setUpAll(() async {
     Intl.defaultLocale = 'uz';
@@ -143,5 +154,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Humo'), findsOneWidget);
     expect(find.text('1\u00A0500\u00A0000\u00A0soʻm'), findsOneWidget);
+  });
+
+  testWidgets('a monthly limit shows what is spent and left, and a goal '
+      'fills from a transfer', (tester) async {
+    final db = await pumpApp(tester);
+    // One transaction, so the Byudjet tab (built behind Home) does not read
+    // between the writes, which would wait on the test's paused clock.
+    await tester.runAsync(
+      () => db.transaction(() async {
+        final cash = (await db.watchAccountBalances().first).single.account;
+        final food = (await db.watchCategories().first).firstWhere(
+          (c) => c.name == 'Oziq-ovqat',
+        );
+        await db.saveEntry(
+          type: EntryType.income,
+          amount: 3000000,
+          accountId: cash.id,
+          categoryId: (await db.watchCategories().first)
+              .firstWhere((c) => c.kind == 'income')
+              .id,
+          date: DateTime.now(),
+        );
+        for (final v in [450000, 380000]) {
+          await db.saveEntry(
+            type: EntryType.expense,
+            amount: v,
+            accountId: cash.id,
+            categoryId: food.id,
+            date: DateTime.now(),
+          );
+        }
+      }),
+    );
+    await tester.tap(find.text('Byudjet').last);
+    await settle(tester);
+    expect(find.text('Bu oyga chegara qoʻyilmagan'), findsOneWidget);
+
+    await tester.tap(find.text('Oziq-ovqat'));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('limit-amount')), '1 000 000');
+    await tester.tap(find.byKey(const Key('limit-save')));
+    await settle(tester);
+    expect(find.text('170\u00A0000\u00A0soʻm qoldi'), findsOneWidget);
+    expect(
+      find.text('830\u00A0000 / 1\u00A0000\u00A0000\u00A0soʻm'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('budget-left-total'))).data,
+      '170\u00A0000\u00A0soʻm',
+    );
+
+    // A savings goal in a new account of its own.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('goal-add')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const Key('goal-add')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('goal-name')), 'Mashina');
+    await tester.enterText(find.byKey(const Key('goal-target')), '10 000 000');
+    await tester.tap(find.byKey(const Key('goal-save')));
+    await settle(tester);
+    expect(find.text('Mashina'), findsOneWidget);
+    expect(
+      find.text('0\u00A0soʻm / 10\u00A0000\u00A0000\u00A0soʻm'),
+      findsOneWidget,
+    );
+
+    await tester.runAsync(() async {
+      final accounts = await db.watchAccountBalances().first;
+      final cash = accounts.firstWhere((a) => a.account.name == 'Naqd pul');
+      final car = accounts.firstWhere((a) => a.account.name == 'Mashina');
+      expect(car.account.type, 'savings');
+      await db.saveEntry(
+        type: EntryType.transfer,
+        amount: 1000000,
+        accountId: cash.account.id,
+        toAccountId: car.account.id,
+        date: DateTime.now(),
+      );
+    });
+    await settle(tester);
+    expect(
+      find.text(
+        '1\u00A0000\u00A0000\u00A0soʻm / 10\u00A0000\u00A0000\u00A0soʻm',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('10%'), findsOneWidget);
   });
 }

@@ -11,6 +11,8 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:oila_moliya_server/src/generated/budget/category_spent.dart'
+    as _iypq6fl2;
 import 'package:oila_moliya_server/src/generated/sync/sync_change.dart'
     as _ivc8oj7k;
 import 'package:serverpod/protocol.dart' as _isp;
@@ -19,6 +21,7 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _iacs;
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
+import 'budget/category_spent.dart' as _ibuqxau7;
 import 'family/account_access.dart' as _i9qlrgss;
 import 'family/family.dart' as _iptkoovr;
 import 'family/family_exception.dart' as _i0x6ayrc;
@@ -29,6 +32,7 @@ import 'sync/pull_result.dart' as _i2duglvw;
 import 'sync/push_result.dart' as _ipo6ddpn;
 import 'sync/sync_change.dart' as _ieydannz;
 import 'sync/sync_record.dart' as _iaziycyd;
+export 'budget/category_spent.dart';
 export 'family/account_access.dart';
 export 'family/family.dart';
 export 'family/family_exception.dart';
@@ -53,6 +57,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _is.ProtocolDeserialization.cached(
         this,
         types: const [
+          _is.getType<_ibuqxau7.CategorySpent>,
           _is.getType<_i9qlrgss.AccountAccess>,
           _is.getType<_iptkoovr.Family>,
           _is.getType<_i0x6ayrc.FamilyException>,
@@ -63,6 +68,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ipo6ddpn.PushResult>,
           _is.getType<_ieydannz.SyncChange>,
           _is.getType<_iaziycyd.SyncRecord>,
+          _is.getType<_ibuqxau7.CategorySpent?>,
           _is.getType<_i9qlrgss.AccountAccess?>,
           _is.getType<_iptkoovr.Family?>,
           _is.getType<_i0x6ayrc.FamilyException?>,
@@ -77,6 +83,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_i9qlrgss.AccountAccess>>,
           _is.getType<List<_ieydannz.SyncChange>>,
           _is.getType<List<String>>,
+          _is.getType<List<_iypq6fl2.CategorySpent>>,
           _is.getType<List<_ivc8oj7k.SyncChange>>,
         ],
         modules: const [
@@ -85,6 +92,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _isp.Protocol.new,
         ],
         classNames: const [
+          'CategorySpent',
           'AccountAccess',
           'Family',
           'FamilyException',
@@ -516,6 +524,9 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
 
+    if (t == _ibuqxau7.CategorySpent) {
+      return _ibuqxau7.CategorySpent.fromJson(data) as T;
+    }
     if (t == _i9qlrgss.AccountAccess) {
       return _i9qlrgss.AccountAccess.fromJson(data) as T;
     }
@@ -545,6 +556,10 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _iaziycyd.SyncRecord) {
       return _iaziycyd.SyncRecord.fromJson(data) as T;
+    }
+    if (t == _is.getType<_ibuqxau7.CategorySpent?>()) {
+      return (data != null ? _ibuqxau7.CategorySpent.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_i9qlrgss.AccountAccess?>()) {
       return (data != null ? _i9qlrgss.AccountAccess.fromJson(data) : null)
@@ -599,6 +614,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
+    if (t == List<_iypq6fl2.CategorySpent>) {
+      return (data as List)
+              .map((e) => deserialize<_iypq6fl2.CategorySpent>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_ivc8oj7k.SyncChange>) {
       return (data as List)
               .map((e) => deserialize<_ivc8oj7k.SyncChange>(e))
@@ -620,6 +641,7 @@ class Protocol extends _is.DatabaseSerializationManager
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _ibuqxau7.CategorySpent => 'CategorySpent',
       _i9qlrgss.AccountAccess => 'AccountAccess',
       _iptkoovr.Family => 'Family',
       _i0x6ayrc.FamilyException => 'FamilyException',
@@ -644,6 +666,8 @@ class Protocol extends _is.DatabaseSerializationManager
     }
 
     switch (data) {
+      case _ibuqxau7.CategorySpent():
+        return 'CategorySpent';
       case _i9qlrgss.AccountAccess():
         return 'AccountAccess';
       case _iptkoovr.Family():
@@ -689,6 +713,9 @@ class Protocol extends _is.DatabaseSerializationManager
     var dataClassName = data['className'];
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
+    }
+    if (dataClassName == 'CategorySpent') {
+      return deserialize<_ibuqxau7.CategorySpent>(data['data']);
     }
     if (dataClassName == 'AccountAccess') {
       return deserialize<_i9qlrgss.AccountAccess>(data['data']);

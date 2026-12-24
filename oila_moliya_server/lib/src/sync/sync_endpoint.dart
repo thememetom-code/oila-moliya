@@ -79,6 +79,7 @@ class SyncEndpoint extends Endpoint {
           continue;
         }
         final isEntry = c.kind == kindEntry;
+        final isGoal = c.kind == kindGoal;
         final createdBy = existing?.createdBy ?? userId;
         if (isEntry) data['createdBy'] = createdBy;
         final owner = c.kind == kindAccount
@@ -93,7 +94,7 @@ class SyncEndpoint extends Endpoint {
           seq: counter,
           deleted: c.deleted,
           createdBy: createdBy,
-          accountId: isEntry ? data['accountId'] as String : null,
+          accountId: isEntry || isGoal ? data['accountId'] as String : null,
           toAccountId: isEntry ? _nonEmpty(data['toAccountId']) : null,
           ownerUserId: owner,
           updatedAt: c.updatedAt,
@@ -162,6 +163,8 @@ class SyncEndpoint extends Endpoint {
       for (final r in rows)
         if (switch (r.kind) {
           kindAccount => level(r.recordId) != Level.none,
+          // A goal is seen by those who see the account its money is in.
+          kindGoal => level(r.accountId) != Level.none,
           kindEntry =>
             level(r.accountId) != Level.none ||
                 level(r.toAccountId) != Level.none,
@@ -216,6 +219,16 @@ class SyncEndpoint extends Endpoint {
       kindCurrency => isText('code') && isText('symbol') && isInt('decimals'),
       kindAccount => isText('name') && isText('currencyId'),
       kindCategory => isText('name') && isText('kind'),
+      kindBudget =>
+        isText('categoryId') &&
+            isText('month') &&
+            isInt('amount') &&
+            isText('currencyId'),
+      kindGoal =>
+        isText('name') &&
+            isInt('target') &&
+            isText('currencyId') &&
+            isText('accountId'),
       kindEntry =>
         isText('type') &&
             isInt('amount') &&
@@ -246,6 +259,16 @@ class SyncEndpoint extends Endpoint {
             accountOwner: owners[accountId],
             overrides: ctx.overrides,
           );
+    if (c.kind == kindBudget) return ctx.canManageBudgets;
+    if (c.kind == kindGoal) {
+      // They must also see the account the goal's money is in, now and
+      // before the change.
+      return ctx.canManageBudgets &&
+          [
+            data['accountId'] as String,
+            ?existing?.accountId,
+          ].every((a) => level(a) != Level.none);
+    }
     final accounts = {
       data['accountId'] as String,
       ?_nonEmpty(data['toAccountId']),

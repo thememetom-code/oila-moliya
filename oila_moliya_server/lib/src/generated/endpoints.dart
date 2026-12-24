@@ -21,6 +21,7 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import '../auth/google_idp_endpoint.dart' as _i71axiz0;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
+import '../budget/budget_endpoint.dart' as _iorb9x3p;
 import '../family/family_endpoint.dart' as _ik8jc919;
 import '../status/status_endpoint.dart' as _idnqauy1;
 import '../sync/sync_endpoint.dart' as _imb49tzk;
@@ -48,6 +49,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'jwtRefresh',
+          null,
+        ),
+      'budget': _iorb9x3p.BudgetEndpoint()
+        ..initialize(
+          server,
+          'budget',
           null,
         ),
       'family': _ik8jc919.FamilyEndpoint()
@@ -164,6 +171,37 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         refreshToken: params['refreshToken'],
                       ),
+        ),
+      },
+    );
+    connectors['budget'] = _is.EndpointConnector(
+      name: 'budget',
+      endpoint: endpoints['budget']!,
+      methodConnectors: {
+        'spent': _is.MethodConnector(
+          name: 'spent',
+          params: {
+            'fromMs': _is.ParameterDescription(
+              name: 'fromMs',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'toMs': _is.ParameterDescription(
+              name: 'toMs',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['budget'] as _iorb9x3p.BudgetEndpoint).spent(
+                    session,
+                    params['fromMs'],
+                    params['toMs'],
+                  ),
         ),
       },
     );

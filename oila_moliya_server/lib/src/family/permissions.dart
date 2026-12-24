@@ -116,8 +116,23 @@ Level accountLevel(
 const kindCurrency = 'currency';
 const kindAccount = 'account';
 const kindCategory = 'category';
+const kindBudget = 'budget';
+const kindGoal = 'goal';
 const kindEntry = 'entry';
-const syncKinds = [kindCurrency, kindAccount, kindCategory, kindEntry];
+
+/// In the order they are saved, so a record arrives after the ones it uses.
+const syncKinds = [
+  kindCurrency,
+  kindAccount,
+  kindCategory,
+  kindBudget,
+  kindGoal,
+  kindEntry,
+];
 
 /// Currencies, accounts and categories are the family's setup.
-bool isSetupKind(String kind) => kind != kindEntry;
+bool isSetupKind(String kind) =>
+    kind == kindCurrency || kind == kindAccount || kind == kindCategory;
+
+/// Monthly limits and savings goals, changed by those who manage budgets.
+bool isBudgetKind(String kind) => kind == kindBudget || kind == kindGoal;

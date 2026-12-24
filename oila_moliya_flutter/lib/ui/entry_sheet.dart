@@ -25,6 +25,7 @@ Future<void> showEntrySheet(
   BuildContext context, {
   Entry? entry,
   EntryType type = EntryType.expense,
+  String? toAccountId,
 }) async {
   final catalog = Catalog.of(context);
   final access = FamilyScope.of(context);
@@ -60,6 +61,7 @@ Future<void> showEntrySheet(
     builder: (_) => EntrySheet(
       entry: entry,
       initialType: type,
+      initialToAccountId: toAccountId,
       lastAccountId: lastAccount,
       lastCategoryIds: lastCategories,
     ),
@@ -104,12 +106,16 @@ class EntrySheet extends StatefulWidget {
     super.key,
     this.entry,
     this.initialType = EntryType.expense,
+    this.initialToAccountId,
     this.lastAccountId,
     this.lastCategoryIds = const {},
   });
 
   final Entry? entry;
   final EntryType initialType;
+
+  /// For a new transfer: the receiving account, such as a goal's.
+  final String? initialToAccountId;
   final String? lastAccountId;
   final Map<EntryType, String?> lastCategoryIds;
 
@@ -161,9 +167,12 @@ class _EntrySheetState extends State<EntrySheet> {
       _date = dayOf(DateTime.now());
       final accounts = addableAccounts(context, catalog);
       final last = widget.lastAccountId;
-      _accountId = accounts.any((a) => a.account.id == last)
+      final to = widget.initialToAccountId;
+      final from = accounts.where((a) => a.account.id != to).toList();
+      _accountId = from.any((a) => a.account.id == last)
           ? last
-          : (accounts.isEmpty ? null : accounts.first.account.id);
+          : (from.isEmpty ? null : from.first.account.id);
+      if (to != null && _type == EntryType.transfer) _toAccountId = to;
     }
     for (final t in [EntryType.expense, EntryType.income]) {
       final options = catalog.categoriesFor(t);

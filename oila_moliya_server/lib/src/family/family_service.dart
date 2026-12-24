@@ -17,6 +17,7 @@ class MemberContext {
 
   bool get canManageMembers => isOwner(me) || me.canManageMembers;
   bool get canManageSetup => isOwner(me) || me.canManageSetup;
+  bool get canManageBudgets => isOwner(me) || me.canManageBudgets;
 }
 
 FamilyException familyError(String reason, String message) =>

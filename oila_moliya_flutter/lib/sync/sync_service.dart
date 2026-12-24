@@ -11,7 +11,7 @@ import '../data/seed.dart';
 import 'family_access.dart';
 
 const _settingFamily = 'family_state';
-const _settingSince = 'sync_since';
+const _settingSince = settingSyncSince;
 const _settingVersion = 'sync_permissions_version';
 
 enum SyncStatus { idle, syncing, offline }
@@ -61,6 +61,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
             db.currencies,
             db.accounts,
             db.categories,
+            db.budgets,
+            db.goals,
             db.entries,
           ]),
         )
@@ -258,6 +260,46 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         _state != null &&
         (await db.dirtyRecords(limit: 1)).isNotEmpty) {
       _schedule();
+    }
+  }
+}
+
+extension BudgetTotals on SyncService {
+  /// The whole family's expenses per category for the month that starts at
+  /// [monthStart], as the server adds them up (it counts accounts this
+  /// person may not open). The last answer is kept on the phone for when
+  /// there is no internet. Entries this phone has not sent yet are not in
+  /// it. Null when there is no family or no answer yet.
+  Future<SpentByCategory?> familySpent(DateTime monthStart) async {
+    if (state == null) return null;
+    final end = DateTime(monthStart.year, monthStart.month + 1);
+    final key = 'spent_${monthKey(monthStart)}';
+    try {
+      final rows = await client.budget.spent(
+        monthStart.millisecondsSinceEpoch,
+        end.millisecondsSinceEpoch,
+      );
+      final out = <String, Map<String, int>>{};
+      for (final r in rows) {
+        addSpent(out, r.categoryId, r.currencyId, r.amount);
+      }
+      await db.setSetting(key, jsonEncode(out));
+      return out;
+    } on Object {
+      final saved = await db.getSetting(key);
+      if (saved == null) return null;
+      try {
+        final json = jsonDecode(saved) as Map<String, dynamic>;
+        return {
+          for (final c in json.entries)
+            c.key: {
+              for (final v in (c.value as Map<String, dynamic>).entries)
+                v.key: v.value as int,
+            },
+        };
+      } on Object {
+        return null;
+      }
     }
   }
 }

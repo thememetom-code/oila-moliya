@@ -110,6 +110,18 @@ void main() {
     await tester.pumpAndSettle();
     await binding.takeScreenshot('5-qaytarildi');
 
+    // Byudjet: a monthly limit for Bozor.
+    await tester.tap(find.text('Byudjet').last);
+    await pumpUntil(tester, find.text('Bu oyga chegara qoʻyilmagan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bozor').hitTestable());
+    await pumpUntil(tester, find.byKey(const Key('limit-amount')));
+    await tester.enterText(find.byKey(const Key('limit-amount')), '500 000');
+    await tester.tap(find.byKey(const Key('limit-save')));
+    await pumpUntil(tester, find.text('500\u00A0000\u00A0soʻm qoldi'));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('6-byudjet');
+
     await db.close();
   });
 }

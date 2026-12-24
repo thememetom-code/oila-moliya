@@ -4,6 +4,8 @@ googleIdp:
   - hasAccount:
 jwtRefresh:
   - refreshAccessToken:
+budget:
+  - spent:
 family:
   - mine:
   - create:
