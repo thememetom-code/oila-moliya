@@ -25,6 +25,9 @@ class Currencies extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -37,6 +40,10 @@ class Accounts extends Table {
   TextColumn get type => text()();
   TextColumn get currencyId => text()();
 
+  /// The member (auth user id) the account belongs to; empty when it is
+  /// shared by the family.
+  TextColumn get ownerUserId => text().nullable()();
+
   /// Money already in the account when it was added to the app.
   IntColumn get openingBalance => integer().withDefault(const Constant(0))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
@@ -44,6 +51,9 @@ class Accounts extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -61,6 +71,9 @@ class Categories extends Table {
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -92,6 +105,9 @@ class Entries extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -121,6 +137,53 @@ class AccountBalance {
   final int balance;
 }
 
+/// Kinds of record synced with the server.
+const kindCurrency = 'currency';
+const kindAccount = 'account';
+const kindCategory = 'category';
+const kindEntry = 'entry';
+
+/// A record to send to the server.
+class LocalChange {
+  LocalChange(this.kind, this.id, this.data, this.deleted, this.updatedAt);
+
+  factory LocalChange.of(
+    String kind,
+    String id,
+    Map<String, dynamic> json,
+    DateTime updatedAt,
+  ) {
+    final data = Map<String, dynamic>.of(json)..remove('dirty');
+    final deleted = data.remove('deleted') == true;
+    return LocalChange(kind, id, data, deleted, updatedAt);
+  }
+
+  final String kind;
+  final String id;
+  final Map<String, dynamic> data;
+  final bool deleted;
+  final DateTime updatedAt;
+}
+
+/// A record fetched from the server.
+class RemoteRecord {
+  RemoteRecord({
+    required this.kind,
+    required this.id,
+    required this.data,
+    required this.deleted,
+    required this.updatedAt,
+    this.createdBy,
+  });
+
+  final String kind;
+  final String id;
+  final Map<String, dynamic> data;
+  final bool deleted;
+  final DateTime updatedAt;
+  final String? createdBy;
+}
+
 const _uuid = Uuid();
 String newId() => _uuid.v4();
 
@@ -144,13 +207,24 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await insertStartingData(this);
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // Stage 3: every record made so far is new to the server, so it
+        // starts dirty and is sent when the family is created.
+        await m.addColumn(currencies, currencies.dirty);
+        await m.addColumn(accounts, accounts.dirty);
+        await m.addColumn(categories, categories.dirty);
+        await m.addColumn(entries, entries.dirty);
+        await m.addColumn(accounts, accounts.ownerUserId);
+      }
     },
   );
 
@@ -203,6 +277,7 @@ class AppDatabase extends _$AppDatabase {
     } else {
       await (update(currencies)..where((c) => c.id.equals(id))).write(
         CurrenciesCompanion(
+          dirty: const Value(true),
           code: Value(code),
           name: Value(name),
           symbol: Value(symbol),
@@ -232,6 +307,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteCurrency(String id) =>
       (update(currencies)..where((c) => c.id.equals(id))).write(
         CurrenciesCompanion(
+          dirty: const Value(true),
           deleted: const Value(true),
           updatedAt: Value(DateTime.now()),
         ),
@@ -270,6 +346,7 @@ ORDER BY a.sort_order, a.created_at
     required String currencyId,
     required int openingBalance,
     bool archived = false,
+    String? ownerUserId,
   }) async {
     final now = DateTime.now();
     if (id == null) {
@@ -282,6 +359,7 @@ ORDER BY a.sort_order, a.created_at
           type: type.name,
           currencyId: currencyId,
           openingBalance: Value(openingBalance),
+          ownerUserId: Value(ownerUserId),
           sortOrder: Value(count),
           createdAt: now,
           updatedAt: now,
@@ -291,10 +369,12 @@ ORDER BY a.sort_order, a.created_at
     }
     await (update(accounts)..where((a) => a.id.equals(id))).write(
       AccountsCompanion(
+        dirty: const Value(true),
         name: Value(name),
         type: Value(type.name),
         currencyId: Value(currencyId),
         openingBalance: Value(openingBalance),
+        ownerUserId: Value(ownerUserId),
         archived: Value(archived),
         updatedAt: Value(now),
       ),
@@ -318,6 +398,7 @@ ORDER BY a.sort_order, a.created_at
   Future<void> deleteAccount(String id) =>
       (update(accounts)..where((a) => a.id.equals(id))).write(
         AccountsCompanion(
+          dirty: const Value(true),
           deleted: const Value(true),
           updatedAt: Value(DateTime.now()),
         ),
@@ -358,6 +439,7 @@ ORDER BY a.sort_order, a.created_at
     }
     await (update(categories)..where((c) => c.id.equals(id))).write(
       CategoriesCompanion(
+        dirty: const Value(true),
         name: Value(name),
         icon: Value(icon),
         color: Value(color),
@@ -380,6 +462,7 @@ ORDER BY a.sort_order, a.created_at
   Future<void> deleteCategory(String id) =>
       (update(categories)..where((c) => c.id.equals(id))).write(
         CategoriesCompanion(
+          dirty: const Value(true),
           deleted: const Value(true),
           updatedAt: Value(DateTime.now()),
         ),
@@ -433,6 +516,7 @@ ORDER BY a.sort_order, a.created_at
     }
     final now = DateTime.now();
     final values = EntriesCompanion(
+      dirty: const Value(true),
       type: Value(type.name),
       amount: Value(amount),
       currencyId: Value(account.currencyId),
@@ -470,8 +554,163 @@ ORDER BY a.sort_order, a.created_at
   Future<void> deleteEntry(String id, {bool deleted = true}) =>
       (update(entries)..where((e) => e.id.equals(id))).write(
         EntriesCompanion(
+          dirty: const Value(true),
           deleted: Value(deleted),
           updatedAt: Value(DateTime.now()),
         ),
       );
+
+  // -------------------------------------------------------------------- sync
+
+  /// Records the server does not have yet: setup first, then entries, at
+  /// most [limit].
+  Future<List<LocalChange>> dirtyRecords({int limit = 200}) async {
+    final out = <LocalChange>[];
+    int left() => limit - out.length;
+    if (left() > 0) {
+      for (final r
+          in await (select(currencies)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindCurrency, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
+          in await (select(accounts)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindAccount, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
+          in await (select(categories)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindCategory, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
+          in await (select(entries)
+                ..where((x) => x.dirty.equals(true))
+                ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindEntry, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    return out;
+  }
+
+  /// Marks [sent] as on the server, unless the record changed again since
+  /// it was read.
+  Future<void> markSent(Iterable<LocalChange> sent) => transaction(() async {
+    for (final c in sent) {
+      final at = c.updatedAt;
+      switch (c.kind) {
+        case kindCurrency:
+          await (update(currencies)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const CurrenciesCompanion(dirty: Value(false)));
+        case kindAccount:
+          await (update(accounts)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const AccountsCompanion(dirty: Value(false)));
+        case kindCategory:
+          await (update(categories)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const CategoriesCompanion(dirty: Value(false)));
+        case kindEntry:
+          await (update(entries)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const EntriesCompanion(dirty: Value(false)));
+      }
+    }
+  });
+
+  /// Saves records fetched from the server. A record changed on this phone
+  /// later than the server's copy is kept, and is sent on the next sync.
+  Future<void> applyRemote(List<RemoteRecord> records) => transaction(() async {
+    for (final r in records) {
+      final json = {
+        ...r.data,
+        'deleted': r.deleted,
+        'dirty': false,
+        'updatedAt': r.updatedAt.millisecondsSinceEpoch,
+      };
+      bool keepLocal(bool? dirty, DateTime? localAt) =>
+          dirty == true && localAt != null && localAt.isAfter(r.updatedAt);
+      try {
+        switch (r.kind) {
+          case kindCurrency:
+            final local = await (select(
+              currencies,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(
+              currencies,
+            ).insertOnConflictUpdate(Currency.fromJson(json));
+          case kindAccount:
+            final local = await (select(
+              accounts,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(accounts).insertOnConflictUpdate(Account.fromJson(json));
+          case kindCategory:
+            final local = await (select(
+              categories,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(
+              categories,
+            ).insertOnConflictUpdate(Category.fromJson(json));
+          case kindEntry:
+            final local = await (select(
+              entries,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
+            await into(entries).insertOnConflictUpdate(Entry.fromJson(json));
+        }
+      } on Object {
+        // A record this version of the app cannot read is left out.
+        continue;
+      }
+    }
+  });
+
+  /// Drops every record the server already has, so it can be fetched again
+  /// (when what this person may see has changed). Unsent changes stay.
+  Future<void> dropSynced() => transaction(() async {
+    await (delete(entries)..where((x) => x.dirty.equals(false))).go();
+    await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
+    await (delete(categories)..where((x) => x.dirty.equals(false))).go();
+    await (delete(currencies)..where((x) => x.dirty.equals(false))).go();
+  });
+
+  /// Empties the phone before it joins a family, whose records then come
+  /// from the server.
+  Future<void> wipeAll() => transaction(() async {
+    await delete(entries).go();
+    await delete(accounts).go();
+    await delete(categories).go();
+    await delete(currencies).go();
+    await delete(settings).go();
+  });
+
+  /// Entries recorded on this phone (not deleted).
+  Future<int> entryCount() async {
+    final count = entries.id.count();
+    final row =
+        await (selectOnly(entries)
+              ..addColumns([count])
+              ..where(entries.deleted.equals(false)))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
 }

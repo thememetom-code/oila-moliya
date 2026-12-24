@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/seed.dart';
+import '../sync/sync_service.dart';
 import 'catalog.dart';
 
 /// Valyutalar: the family's currencies and the main one.
@@ -55,11 +56,13 @@ class CurrenciesScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Valyutalar')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Valyuta qoʻshish'),
-        onPressed: () => _add(context),
-      ),
+      floatingActionButton: !FamilyScope.of(context).canManageSetup
+          ? null
+          : FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Valyuta qoʻshish'),
+              onPressed: () => _add(context),
+            ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
@@ -88,7 +91,9 @@ class CurrenciesScreen extends StatelessWidget {
                     trailing: c.id == catalog.mainCurrency?.id
                         ? Icon(Icons.star_rounded, color: scheme.primary)
                         : null,
-                    onTap: () => _actions(context, c),
+                    onTap: FamilyScope.of(context).canManageSetup
+                        ? () => _actions(context, c)
+                        : null,
                   ),
               ],
             ),
@@ -139,7 +144,25 @@ class CurrenciesScreen extends StatelessWidget {
     if (!context.mounted) return;
     switch (action) {
       case 'main':
-        await catalog.db.setSetting(settingMainCurrency, c.id);
+        final sync = FamilyScope.syncOf(context);
+        final family = sync?.state;
+        if (sync != null && family != null) {
+          // The main currency is the family's, kept on the server.
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            await sync.change((f) => f.updateFamily(family.name, c.id));
+          } on Object {
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Asosiy valyutani oʻzgartirish uchun internet kerak',
+                ),
+              ),
+            );
+          }
+        } else {
+          await catalog.db.setSetting(settingMainCurrency, c.id);
+        }
       case 'edit':
         await showCurrencyDialog(context, currency: c);
       case 'delete':

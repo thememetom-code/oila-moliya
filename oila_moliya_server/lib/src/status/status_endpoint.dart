@@ -5,7 +5,7 @@ import '../generated/protocol.dart';
 /// Lets the app check that the server and its database answer.
 class StatusEndpoint extends Endpoint {
   /// Server version, shown in the app's settings.
-  static const serverVersion = '0.1.0';
+  static const serverVersion = '0.3.0';
 
   Future<ServerStatus> check(Session session) async {
     var databaseOk = false;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../data/seed.dart';
+import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'icons.dart';
 
@@ -25,16 +26,18 @@ class CategoriesScreen extends StatelessWidget {
               ],
             ),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Toifa qoʻshish'),
-            onPressed: () {
-              final kind = DefaultTabController.of(context).index == 0
-                  ? EntryType.expense
-                  : EntryType.income;
-              showCategoryEditor(context, kind: kind);
-            },
-          ),
+          floatingActionButton: !FamilyScope.of(context).canManageSetup
+              ? null
+              : FloatingActionButton.extended(
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Toifa qoʻshish'),
+                  onPressed: () {
+                    final kind = DefaultTabController.of(context).index == 0
+                        ? EntryType.expense
+                        : EntryType.income;
+                    showCategoryEditor(context, kind: kind);
+                  },
+                ),
           body: const TabBarView(
             children: [
               _CategoryList(kind: EntryType.expense),
@@ -74,8 +77,13 @@ class _CategoryList extends StatelessWidget {
                     style: TextStyle(color: c.hidden ? scheme.outline : null),
                   ),
                   subtitle: c.hidden ? const Text('Yashirilgan') : null,
-                  onTap: () =>
-                      showCategoryEditor(context, kind: kind, category: c),
+                  onTap: !FamilyScope.of(context).canManageSetup
+                      ? null
+                      : () => showCategoryEditor(
+                          context,
+                          kind: kind,
+                          category: c,
+                        ),
                 ),
             ],
           ),

@@ -11,9 +11,10 @@ import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 import 'client.dart';
 import 'config.dart';
 import 'data/database.dart';
+import 'sync/sync_service.dart';
 import 'theme.dart';
 import 'ui/catalog.dart';
-import 'ui/shell.dart';
+import 'ui/family_setup_screen.dart';
 import 'ui/sign_in_screen.dart';
 
 void main() async {
@@ -31,13 +32,20 @@ void main() async {
   final db = AppDatabase.onPhone(
     currentUser: () => client.auth.authInfo?.authUserId.toString() ?? '',
   );
-  runApp(OilaMoliyaApp(db: db));
+  // Sends the phone's changes to the family's server and fetches theirs.
+  final sync = SyncService(db, client);
+  await sync.start();
+  client.auth.authInfoListenable.addListener(sync.sync);
+  runApp(OilaMoliyaApp(db: db, sync: sync));
 }
 
 class OilaMoliyaApp extends StatelessWidget {
-  const OilaMoliyaApp({super.key, required this.db, this.home});
+  const OilaMoliyaApp({super.key, required this.db, this.sync, this.home});
 
   final AppDatabase db;
+
+  /// Null in tests, where there is no server.
+  final SyncService? sync;
 
   /// Only for tests: a screen to open in place of sign-in.
   final Widget? home;
@@ -60,24 +68,29 @@ class OilaMoliyaApp extends StatelessWidget {
       ],
       // Every screen, sheets included, reads the phone's accounts and
       // categories from here.
-      builder: (context, child) => CatalogScope(db: db, child: child!),
+      builder: (context, child) => FamilyScope(
+        sync: sync,
+        child: CatalogScope(db: db, child: child!),
+      ),
       home: home ?? const AuthGate(),
     );
   }
 }
 
-/// Shows the sign-in screen until the person is signed in. Before Google
-/// sign-in is set up (no client ID yet), the app opens straight on the tabs.
+/// Shows the sign-in screen until the person is signed in, then the family
+/// setup until the phone is in a family. Before Google sign-in is set up (no
+/// client ID yet), the app opens straight on the tabs.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (googleServerClientId.isEmpty) return const AppShell();
+    if (googleServerClientId.isEmpty) return const FamilyGate();
     return ValueListenableBuilder(
       valueListenable: client.auth.authInfoListenable,
-      builder: (context, _, _) =>
-          client.auth.isAuthenticated ? const AppShell() : const SignInScreen(),
+      builder: (context, _, _) => client.auth.isAuthenticated
+          ? const FamilyGate()
+          : const SignInScreen(),
     );
   }
 }

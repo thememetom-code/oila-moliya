@@ -35,13 +35,14 @@ class _AboutScreenState extends State<AboutScreen> {
                 size: 32,
               ),
               title: const Text(
-                'Amallar shu telefonda saqlanadi',
+                'Amallar telefonda va oila serverida saqlanadi',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: const Text(
-                'Internet boʻlmasa ham ishlaydi. Oila aʼzolari bilan ulashish '
-                'keyingi bosqichda qoʻshiladi. Ilovani oʻchirsangiz, '
-                'maʼlumotlar ham oʻchadi.',
+                'Internet boʻlmasa ham ishlaydi: yangi amallar telefonda '
+                'kutib turadi va internet paydo boʻlganda serverga '
+                'yuboriladi. Oila aʼzolari ruxsatiga qarab bir-birining '
+                'amallarini koʻradi.',
               ),
             ),
           ),

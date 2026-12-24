@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../data/database.dart';
 import '../money.dart';
+import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'entry_sheet.dart';
 import 'icons.dart';
@@ -59,6 +60,14 @@ class EntryTile extends StatelessWidget {
             : scheme.onSurface;
     }
     if (entry.note.isNotEmpty) subtitle = '$subtitle · ${entry.note}';
+    // In a family, each entry shows who made it.
+    final access = FamilyScope.of(context);
+    final who = access.isShared ? access.nameOf(entry.createdBy) : null;
+    if (who != null) subtitle = '$who · $subtitle';
+    final canChange = access.canChange(
+      entry,
+      (id) => catalog.account(id)?.account,
+    );
     if (showDate) {
       subtitle = '${DateFormat('d-MMM', 'uz').format(entry.date)} · $subtitle';
     }
@@ -67,7 +76,9 @@ class EntryTile extends StatelessWidget {
       // An entry brought back with undo gets a fresh tile, since the old one
       // was swiped away.
       key: ValueKey('entry-${entry.id}-${restoreCount(entry.id)}'),
-      direction: DismissDirection.endToStart,
+      direction: canChange
+          ? DismissDirection.endToStart
+          : DismissDirection.none,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),

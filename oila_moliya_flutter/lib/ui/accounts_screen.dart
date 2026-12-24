@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../data/database.dart';
 import '../money.dart';
+import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'icons.dart';
 
@@ -14,6 +15,8 @@ class AccountsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final catalog = Catalog.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final access = FamilyScope.of(context);
+    final canManage = access.canManageSetup;
     final active = catalog.accounts.where((a) => !a.account.archived).toList();
     final archived = catalog.accounts.where((a) => a.account.archived).toList();
 
@@ -24,28 +27,40 @@ class AccountsScreen extends StatelessWidget {
       ),
       title: Text(a.account.name),
       subtitle: Text(
-        accountTypeName(AccountType.values.byName(a.account.type)),
+        [
+          accountTypeName(AccountType.values.byName(a.account.type)),
+          if (access.inFamily)
+            (a.account.ownerUserId ?? '').isEmpty
+                ? 'umumiy'
+                : (access.nameOf(a.account.ownerUserId!) ?? 'shaxsiy'),
+        ].join(' · '),
       ),
       trailing: Text(
         formatMoney(a.balance, catalog.currency(a.account.currencyId)!),
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => AccountEditScreen(account: a.account),
-        ),
-      ),
+      onTap: canManage
+          ? () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AccountEditScreen(account: a.account),
+              ),
+            )
+          : null,
     );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Hisoblar')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Hisob qoʻshish'),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const AccountEditScreen()),
-        ),
-      ),
+      floatingActionButton: canManage
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Hisob qoʻshish'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AccountEditScreen(),
+                ),
+              ),
+            )
+          : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
@@ -85,6 +100,9 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
   AccountType _type = AccountType.card;
   String? _currencyId;
   bool _archived = false;
+
+  /// The member the account belongs to (auth user id); empty when shared.
+  String _owner = '';
   bool _hasEntries = false;
   bool _started = false;
   String? _problem;
@@ -101,6 +119,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       _type = AccountType.values.byName(a.type);
       _currencyId = a.currencyId;
       _archived = a.archived;
+      _owner = a.ownerUserId ?? '';
       final c = catalog.currency(a.currencyId);
       if (a.openingBalance != 0 && c != null) {
         _opening.text = formatMinor(
@@ -149,6 +168,7 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
       currencyId: currency.id,
       openingBalance: opening,
       archived: _archived,
+      ownerUserId: _owner.isEmpty ? null : _owner,
     );
     if (mounted) Navigator.pop(context);
   }
@@ -253,6 +273,31 @@ class _AccountEditScreenState extends State<AccountEditScreen> {
               border: OutlineInputBorder(),
             ),
           ),
+          if (FamilyScope.of(context).state case final family?) ...[
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              key: const Key('account-owner'),
+              isExpanded: true,
+              initialValue: _owner,
+              decoration: const InputDecoration(
+                labelText: 'Kimniki',
+                helperText:
+                    'Umumiy hisobni oila koʻradi, shaxsiysini faqat egasi '
+                    'va ruxsat berilganlar',
+                helperMaxLines: 2,
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('Umumiy')),
+                for (final m in family.members)
+                  DropdownMenuItem(
+                    value: m.userId.toString(),
+                    child: Text('${m.displayName} (shaxsiy)'),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _owner = v ?? ''),
+            ),
+          ],
           if (editing) ...[
             const SizedBox(height: 8),
             SwitchListTile(

@@ -4,8 +4,21 @@ import 'package:intl/intl.dart';
 
 import '../data/database.dart';
 import '../money.dart';
+import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'icons.dart';
+
+/// Accounts in use that the signed-in member may add entries to.
+List<AccountBalance> addableAccounts(BuildContext context, Catalog catalog) {
+  final access = FamilyScope.of(context);
+  return catalog.activeAccounts
+      .where((a) => access.canAddTo(a.account))
+      .toList();
+}
+
+void _say(BuildContext context, String text) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(text)));
 
 /// Opens the Add sheet for a new entry, or for changing [entry].
 Future<void> showEntrySheet(
@@ -14,6 +27,25 @@ Future<void> showEntrySheet(
   EntryType type = EntryType.expense,
 }) async {
   final catalog = Catalog.of(context);
+  final access = FamilyScope.of(context);
+  if (entry != null &&
+      !access.canChange(entry, (id) => catalog.account(id)?.account)) {
+    _say(
+      context,
+      'Bu amalni faqat uni kiritgan kishi yoki ruxsati borlar oʻzgartiradi.',
+    );
+    return;
+  }
+  if (entry == null && addableAccounts(context, catalog).isEmpty) {
+    _say(
+      context,
+      access.inFamily
+          ? 'Sizga hali amal qoʻshish uchun hisob ochilmagan. Oila egasidan '
+                'soʻrang.'
+          : 'Avval hisob qoʻshing.',
+    );
+    return;
+  }
   final lastAccount = await catalog.db.getSetting(settingLastAccount);
   final lastCategories = {
     for (final t in [EntryType.expense, EntryType.income])
@@ -127,7 +159,7 @@ class _EntrySheetState extends State<EntrySheet> {
     } else {
       _type = widget.initialType;
       _date = dayOf(DateTime.now());
-      final accounts = catalog.activeAccounts;
+      final accounts = addableAccounts(context, catalog);
       final last = widget.lastAccountId;
       _accountId = accounts.any((a) => a.account.id == last)
           ? last
@@ -209,7 +241,7 @@ class _EntrySheetState extends State<EntrySheet> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            for (final a in catalog.activeAccounts)
+            for (final a in addableAccounts(context, catalog))
               ListTile(
                 leading: IconBadge(
                   icon: accountIcon(a.account.type),
@@ -438,9 +470,10 @@ class _EntrySheetState extends State<EntrySheet> {
               _type = s.first;
               _field = _Field.amount;
               if (_type == EntryType.transfer && _toAccountId == null) {
-                final other = catalog.activeAccounts
-                    .where((a) => a.account.id != _accountId)
-                    .toList();
+                final other = addableAccounts(
+                  context,
+                  catalog,
+                ).where((a) => a.account.id != _accountId).toList();
                 if (other.isNotEmpty) _toAccountId = other.first.account.id;
               }
             }),

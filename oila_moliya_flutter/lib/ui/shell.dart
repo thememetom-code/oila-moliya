@@ -5,6 +5,7 @@ import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 
 import '../client.dart';
 import '../config.dart';
+import '../sync/sync_service.dart';
 import 'about_screen.dart';
 import 'accounts_screen.dart';
 import 'budget_tab.dart';
@@ -14,6 +15,7 @@ import 'currencies_screen.dart';
 import 'entry_sheet.dart';
 import 'home_tab.dart';
 import 'icons.dart';
+import 'members_screen.dart';
 import 'reports_tab.dart';
 import 'transactions_tab.dart';
 
@@ -38,6 +40,8 @@ class _AppShellState extends State<AppShell> {
     final catalog = Catalog.of(context);
     final scheme = Theme.of(context).colorScheme;
     final main = catalog.mainCurrency;
+    final sync = FamilyScope.syncOf(context);
+    final family = sync?.state;
     final picked = await showModalBottomSheet<Widget>(
       context: context,
       showDragHandle: true,
@@ -80,12 +84,14 @@ class _AppShellState extends State<AppShell> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Oila moliyasi',
+                          family?.name ?? 'Oila moliyasi',
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          'Maʼlumotlar shu telefonda saqlanadi',
+                          sync == null || family == null
+                              ? 'Maʼlumotlar shu telefonda saqlanadi'
+                              : syncStatusText(sync),
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                       ],
@@ -98,6 +104,14 @@ class _AppShellState extends State<AppShell> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
+                    if (family != null)
+                      item(
+                        Icons.groups_rounded,
+                        const Color(0xFF8E5BD6),
+                        'Oila aʼzolari',
+                        '${family.members.length} kishi · ruxsatlar va taklif kodi',
+                        const MembersScreen(),
+                      ),
                     item(
                       Icons.account_balance_wallet_rounded,
                       const Color(0xFF12A150),
@@ -150,7 +164,7 @@ class _AppShellState extends State<AppShell> {
                         ),
                         onTap: () {
                           Navigator.pop(context);
-                          client.auth.signOutDevice();
+                          _signOut();
                         },
                       ),
                   ],
@@ -164,13 +178,49 @@ class _AppShellState extends State<AppShell> {
     if (picked != null && mounted) _open(picked);
   }
 
+  /// Sends what is waiting and empties the phone, so the next person who
+  /// signs in on it sees only their own family.
+  Future<void> _signOut() async {
+    final sync = FamilyScope.syncOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (sync != null && !await sync.prepareSignOut()) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Baʼzi amallar hali serverga yuborilmadi. Internetga ulanib, '
+            'keyin chiqing.',
+          ),
+        ),
+      );
+      return;
+    }
+    await client.auth.signOutDevice();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final sync = FamilyScope.syncOf(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_index]),
         actions: [
+          if (sync?.state != null)
+            IconButton(
+              key: const Key('sync'),
+              tooltip: syncStatusText(sync!),
+              icon: Icon(switch (sync.status) {
+                SyncStatus.syncing => Icons.sync_rounded,
+                SyncStatus.offline => Icons.cloud_off_rounded,
+                SyncStatus.idle => Icons.cloud_done_outlined,
+              }),
+              onPressed: () {
+                sync.sync();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(syncStatusText(sync))),
+                );
+              },
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton.filledTonal(
@@ -306,4 +356,18 @@ class _TabButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One line on where the phone's data stands with the server.
+String syncStatusText(SyncService sync) {
+  final last = sync.lastSync;
+  final at = last == null
+      ? ''
+      : ' · ${last.hour.toString().padLeft(2, '0')}:'
+            '${last.minute.toString().padLeft(2, '0')}';
+  return switch (sync.status) {
+    SyncStatus.syncing => 'Sinxronlanmoqda…',
+    SyncStatus.offline => 'Internet yoʻq: amallar telefonda kutib turadi$at',
+    SyncStatus.idle => last == null ? 'Sinxronlanmoqda…' : 'Sinxronlandi$at',
+  };
 }

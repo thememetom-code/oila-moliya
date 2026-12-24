@@ -95,6 +95,19 @@ class $CurrenciesTable extends Currencies
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -105,6 +118,7 @@ class $CurrenciesTable extends Currencies
     sortOrder,
     updatedAt,
     deleted,
+    dirty,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -173,6 +187,12 @@ class $CurrenciesTable extends Currencies
         deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
       );
     }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
     return context;
   }
 
@@ -214,6 +234,10 @@ class $CurrenciesTable extends Currencies
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
       )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
     );
   }
 
@@ -237,6 +261,9 @@ class Currency extends DataClass implements Insertable<Currency> {
   final int sortOrder;
   final DateTime updatedAt;
   final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
   const Currency({
     required this.id,
     required this.code,
@@ -246,6 +273,7 @@ class Currency extends DataClass implements Insertable<Currency> {
     required this.sortOrder,
     required this.updatedAt,
     required this.deleted,
+    required this.dirty,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -258,6 +286,7 @@ class Currency extends DataClass implements Insertable<Currency> {
     map['sort_order'] = Variable<int>(sortOrder);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
     return map;
   }
 
@@ -271,6 +300,7 @@ class Currency extends DataClass implements Insertable<Currency> {
       sortOrder: Value(sortOrder),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
+      dirty: Value(dirty),
     );
   }
 
@@ -288,6 +318,7 @@ class Currency extends DataClass implements Insertable<Currency> {
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
     );
   }
   @override
@@ -302,6 +333,7 @@ class Currency extends DataClass implements Insertable<Currency> {
       'sortOrder': serializer.toJson<int>(sortOrder),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
     };
   }
 
@@ -314,6 +346,7 @@ class Currency extends DataClass implements Insertable<Currency> {
     int? sortOrder,
     DateTime? updatedAt,
     bool? deleted,
+    bool? dirty,
   }) => Currency(
     id: id ?? this.id,
     code: code ?? this.code,
@@ -323,6 +356,7 @@ class Currency extends DataClass implements Insertable<Currency> {
     sortOrder: sortOrder ?? this.sortOrder,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
   );
   Currency copyWithCompanion(CurrenciesCompanion data) {
     return Currency(
@@ -334,6 +368,7 @@ class Currency extends DataClass implements Insertable<Currency> {
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
     );
   }
 
@@ -347,7 +382,8 @@ class Currency extends DataClass implements Insertable<Currency> {
           ..write('decimals: $decimals, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deleted: $deleted')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
           ..write(')'))
         .toString();
   }
@@ -362,6 +398,7 @@ class Currency extends DataClass implements Insertable<Currency> {
     sortOrder,
     updatedAt,
     deleted,
+    dirty,
   );
   @override
   bool operator ==(Object other) =>
@@ -374,7 +411,8 @@ class Currency extends DataClass implements Insertable<Currency> {
           other.decimals == this.decimals &&
           other.sortOrder == this.sortOrder &&
           other.updatedAt == this.updatedAt &&
-          other.deleted == this.deleted);
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
 }
 
 class CurrenciesCompanion extends UpdateCompanion<Currency> {
@@ -386,6 +424,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
   final Value<int> sortOrder;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
+  final Value<bool> dirty;
   final Value<int> rowid;
   const CurrenciesCompanion({
     this.id = const Value.absent(),
@@ -396,6 +435,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
     this.sortOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CurrenciesCompanion.insert({
@@ -407,6 +447,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
     this.sortOrder = const Value.absent(),
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        code = Value(code),
@@ -422,6 +463,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
     Expression<int>? sortOrder,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
+    Expression<bool>? dirty,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -433,6 +475,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
       if (sortOrder != null) 'sort_order': sortOrder,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -446,6 +489,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
     Value<int>? sortOrder,
     Value<DateTime>? updatedAt,
     Value<bool>? deleted,
+    Value<bool>? dirty,
     Value<int>? rowid,
   }) {
     return CurrenciesCompanion(
@@ -457,6 +501,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
       sortOrder: sortOrder ?? this.sortOrder,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -488,6 +533,9 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
     }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -505,6 +553,7 @@ class CurrenciesCompanion extends UpdateCompanion<Currency> {
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -553,6 +602,17 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerUserIdMeta = const VerificationMeta(
+    'ownerUserId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerUserId = GeneratedColumn<String>(
+    'owner_user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _openingBalanceMeta = const VerificationMeta(
     'openingBalance',
@@ -630,18 +690,33 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     name,
     type,
     currencyId,
+    ownerUserId,
     openingBalance,
     archived,
     sortOrder,
     createdAt,
     updatedAt,
     deleted,
+    dirty,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -683,6 +758,15 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       );
     } else if (isInserting) {
       context.missing(_currencyIdMeta);
+    }
+    if (data.containsKey('owner_user_id')) {
+      context.handle(
+        _ownerUserIdMeta,
+        ownerUserId.isAcceptableOrUnknown(
+          data['owner_user_id']!,
+          _ownerUserIdMeta,
+        ),
+      );
     }
     if (data.containsKey('opening_balance')) {
       context.handle(
@@ -727,6 +811,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
       );
     }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
     return context;
   }
 
@@ -752,6 +842,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.string,
         data['${effectivePrefix}currency_id'],
       )!,
+      ownerUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_user_id'],
+      ),
       openingBalance: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}opening_balance'],
@@ -776,6 +870,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
       )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
     );
   }
 
@@ -793,6 +891,10 @@ class Account extends DataClass implements Insertable<Account> {
   final String type;
   final String currencyId;
 
+  /// The member (auth user id) the account belongs to; empty when it is
+  /// shared by the family.
+  final String? ownerUserId;
+
   /// Money already in the account when it was added to the app.
   final int openingBalance;
   final bool archived;
@@ -800,17 +902,22 @@ class Account extends DataClass implements Insertable<Account> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
   const Account({
     required this.id,
     required this.name,
     required this.type,
     required this.currencyId,
+    this.ownerUserId,
     required this.openingBalance,
     required this.archived,
     required this.sortOrder,
     required this.createdAt,
     required this.updatedAt,
     required this.deleted,
+    required this.dirty,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -819,12 +926,16 @@ class Account extends DataClass implements Insertable<Account> {
     map['name'] = Variable<String>(name);
     map['type'] = Variable<String>(type);
     map['currency_id'] = Variable<String>(currencyId);
+    if (!nullToAbsent || ownerUserId != null) {
+      map['owner_user_id'] = Variable<String>(ownerUserId);
+    }
     map['opening_balance'] = Variable<int>(openingBalance);
     map['archived'] = Variable<bool>(archived);
     map['sort_order'] = Variable<int>(sortOrder);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
     return map;
   }
 
@@ -834,12 +945,16 @@ class Account extends DataClass implements Insertable<Account> {
       name: Value(name),
       type: Value(type),
       currencyId: Value(currencyId),
+      ownerUserId: ownerUserId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerUserId),
       openingBalance: Value(openingBalance),
       archived: Value(archived),
       sortOrder: Value(sortOrder),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
+      dirty: Value(dirty),
     );
   }
 
@@ -853,12 +968,14 @@ class Account extends DataClass implements Insertable<Account> {
       name: serializer.fromJson<String>(json['name']),
       type: serializer.fromJson<String>(json['type']),
       currencyId: serializer.fromJson<String>(json['currencyId']),
+      ownerUserId: serializer.fromJson<String?>(json['ownerUserId']),
       openingBalance: serializer.fromJson<int>(json['openingBalance']),
       archived: serializer.fromJson<bool>(json['archived']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
     );
   }
   @override
@@ -869,12 +986,14 @@ class Account extends DataClass implements Insertable<Account> {
       'name': serializer.toJson<String>(name),
       'type': serializer.toJson<String>(type),
       'currencyId': serializer.toJson<String>(currencyId),
+      'ownerUserId': serializer.toJson<String?>(ownerUserId),
       'openingBalance': serializer.toJson<int>(openingBalance),
       'archived': serializer.toJson<bool>(archived),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
     };
   }
 
@@ -883,23 +1002,27 @@ class Account extends DataClass implements Insertable<Account> {
     String? name,
     String? type,
     String? currencyId,
+    Value<String?> ownerUserId = const Value.absent(),
     int? openingBalance,
     bool? archived,
     int? sortOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? deleted,
+    bool? dirty,
   }) => Account(
     id: id ?? this.id,
     name: name ?? this.name,
     type: type ?? this.type,
     currencyId: currencyId ?? this.currencyId,
+    ownerUserId: ownerUserId.present ? ownerUserId.value : this.ownerUserId,
     openingBalance: openingBalance ?? this.openingBalance,
     archived: archived ?? this.archived,
     sortOrder: sortOrder ?? this.sortOrder,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
   );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -909,6 +1032,9 @@ class Account extends DataClass implements Insertable<Account> {
       currencyId: data.currencyId.present
           ? data.currencyId.value
           : this.currencyId,
+      ownerUserId: data.ownerUserId.present
+          ? data.ownerUserId.value
+          : this.ownerUserId,
       openingBalance: data.openingBalance.present
           ? data.openingBalance.value
           : this.openingBalance,
@@ -917,6 +1043,7 @@ class Account extends DataClass implements Insertable<Account> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
     );
   }
 
@@ -927,12 +1054,14 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('name: $name, ')
           ..write('type: $type, ')
           ..write('currencyId: $currencyId, ')
+          ..write('ownerUserId: $ownerUserId, ')
           ..write('openingBalance: $openingBalance, ')
           ..write('archived: $archived, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deleted: $deleted')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
           ..write(')'))
         .toString();
   }
@@ -943,12 +1072,14 @@ class Account extends DataClass implements Insertable<Account> {
     name,
     type,
     currencyId,
+    ownerUserId,
     openingBalance,
     archived,
     sortOrder,
     createdAt,
     updatedAt,
     deleted,
+    dirty,
   );
   @override
   bool operator ==(Object other) =>
@@ -958,12 +1089,14 @@ class Account extends DataClass implements Insertable<Account> {
           other.name == this.name &&
           other.type == this.type &&
           other.currencyId == this.currencyId &&
+          other.ownerUserId == this.ownerUserId &&
           other.openingBalance == this.openingBalance &&
           other.archived == this.archived &&
           other.sortOrder == this.sortOrder &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deleted == this.deleted);
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -971,24 +1104,28 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<String> name;
   final Value<String> type;
   final Value<String> currencyId;
+  final Value<String?> ownerUserId;
   final Value<int> openingBalance;
   final Value<bool> archived;
   final Value<int> sortOrder;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
+  final Value<bool> dirty;
   final Value<int> rowid;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.type = const Value.absent(),
     this.currencyId = const Value.absent(),
+    this.ownerUserId = const Value.absent(),
     this.openingBalance = const Value.absent(),
     this.archived = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountsCompanion.insert({
@@ -996,12 +1133,14 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     required String name,
     required String type,
     required String currencyId,
+    this.ownerUserId = const Value.absent(),
     this.openingBalance = const Value.absent(),
     this.archived = const Value.absent(),
     this.sortOrder = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -1014,12 +1153,14 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<String>? name,
     Expression<String>? type,
     Expression<String>? currencyId,
+    Expression<String>? ownerUserId,
     Expression<int>? openingBalance,
     Expression<bool>? archived,
     Expression<int>? sortOrder,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
+    Expression<bool>? dirty,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1027,12 +1168,14 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (name != null) 'name': name,
       if (type != null) 'type': type,
       if (currencyId != null) 'currency_id': currencyId,
+      if (ownerUserId != null) 'owner_user_id': ownerUserId,
       if (openingBalance != null) 'opening_balance': openingBalance,
       if (archived != null) 'archived': archived,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1042,12 +1185,14 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<String>? name,
     Value<String>? type,
     Value<String>? currencyId,
+    Value<String?>? ownerUserId,
     Value<int>? openingBalance,
     Value<bool>? archived,
     Value<int>? sortOrder,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<bool>? deleted,
+    Value<bool>? dirty,
     Value<int>? rowid,
   }) {
     return AccountsCompanion(
@@ -1055,12 +1200,14 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       name: name ?? this.name,
       type: type ?? this.type,
       currencyId: currencyId ?? this.currencyId,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
       openingBalance: openingBalance ?? this.openingBalance,
       archived: archived ?? this.archived,
       sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1080,6 +1227,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (currencyId.present) {
       map['currency_id'] = Variable<String>(currencyId.value);
     }
+    if (ownerUserId.present) {
+      map['owner_user_id'] = Variable<String>(ownerUserId.value);
+    }
     if (openingBalance.present) {
       map['opening_balance'] = Variable<int>(openingBalance.value);
     }
@@ -1098,6 +1248,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
     }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1111,12 +1264,14 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('name: $name, ')
           ..write('type: $type, ')
           ..write('currencyId: $currencyId, ')
+          ..write('ownerUserId: $ownerUserId, ')
           ..write('openingBalance: $openingBalance, ')
           ..write('archived: $archived, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1225,6 +1380,19 @@ class $CategoriesTable extends Categories
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1236,6 +1404,7 @@ class $CategoriesTable extends Categories
     sortOrder,
     updatedAt,
     deleted,
+    dirty,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1312,6 +1481,12 @@ class $CategoriesTable extends Categories
         deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
       );
     }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
     return context;
   }
 
@@ -1357,6 +1532,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
       )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
     );
   }
 
@@ -1378,6 +1557,9 @@ class Category extends DataClass implements Insertable<Category> {
   final int sortOrder;
   final DateTime updatedAt;
   final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
   const Category({
     required this.id,
     required this.name,
@@ -1388,6 +1570,7 @@ class Category extends DataClass implements Insertable<Category> {
     required this.sortOrder,
     required this.updatedAt,
     required this.deleted,
+    required this.dirty,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1401,6 +1584,7 @@ class Category extends DataClass implements Insertable<Category> {
     map['sort_order'] = Variable<int>(sortOrder);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
     return map;
   }
 
@@ -1415,6 +1599,7 @@ class Category extends DataClass implements Insertable<Category> {
       sortOrder: Value(sortOrder),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
+      dirty: Value(dirty),
     );
   }
 
@@ -1433,6 +1618,7 @@ class Category extends DataClass implements Insertable<Category> {
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
     );
   }
   @override
@@ -1448,6 +1634,7 @@ class Category extends DataClass implements Insertable<Category> {
       'sortOrder': serializer.toJson<int>(sortOrder),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
     };
   }
 
@@ -1461,6 +1648,7 @@ class Category extends DataClass implements Insertable<Category> {
     int? sortOrder,
     DateTime? updatedAt,
     bool? deleted,
+    bool? dirty,
   }) => Category(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1471,6 +1659,7 @@ class Category extends DataClass implements Insertable<Category> {
     sortOrder: sortOrder ?? this.sortOrder,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
   );
   Category copyWithCompanion(CategoriesCompanion data) {
     return Category(
@@ -1483,6 +1672,7 @@ class Category extends DataClass implements Insertable<Category> {
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
     );
   }
 
@@ -1497,7 +1687,8 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('hidden: $hidden, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deleted: $deleted')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
           ..write(')'))
         .toString();
   }
@@ -1513,6 +1704,7 @@ class Category extends DataClass implements Insertable<Category> {
     sortOrder,
     updatedAt,
     deleted,
+    dirty,
   );
   @override
   bool operator ==(Object other) =>
@@ -1526,7 +1718,8 @@ class Category extends DataClass implements Insertable<Category> {
           other.hidden == this.hidden &&
           other.sortOrder == this.sortOrder &&
           other.updatedAt == this.updatedAt &&
-          other.deleted == this.deleted);
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
 }
 
 class CategoriesCompanion extends UpdateCompanion<Category> {
@@ -1539,6 +1732,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<int> sortOrder;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
+  final Value<bool> dirty;
   final Value<int> rowid;
   const CategoriesCompanion({
     this.id = const Value.absent(),
@@ -1550,6 +1744,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.sortOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CategoriesCompanion.insert({
@@ -1562,6 +1757,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.sortOrder = const Value.absent(),
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -1579,6 +1775,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<int>? sortOrder,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
+    Expression<bool>? dirty,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1591,6 +1788,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (sortOrder != null) 'sort_order': sortOrder,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1605,6 +1803,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<int>? sortOrder,
     Value<DateTime>? updatedAt,
     Value<bool>? deleted,
+    Value<bool>? dirty,
     Value<int>? rowid,
   }) {
     return CategoriesCompanion(
@@ -1617,6 +1816,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       sortOrder: sortOrder ?? this.sortOrder,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1651,6 +1851,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
     }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1669,6 +1872,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1830,6 +2034,19 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1846,6 +2063,7 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     createdAt,
     updatedAt,
     deleted,
+    dirty,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1959,6 +2177,12 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
       );
     }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
     return context;
   }
 
@@ -2024,6 +2248,10 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
       )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
     );
   }
 
@@ -2057,6 +2285,9 @@ class Entry extends DataClass implements Insertable<Entry> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
   const Entry({
     required this.id,
     required this.type,
@@ -2072,6 +2303,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     required this.createdAt,
     required this.updatedAt,
     required this.deleted,
+    required this.dirty,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2096,6 +2328,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
     return map;
   }
 
@@ -2121,6 +2354,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
+      dirty: Value(dirty),
     );
   }
 
@@ -2144,6 +2378,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
     );
   }
   @override
@@ -2164,6 +2399,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
     };
   }
 
@@ -2182,6 +2418,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? deleted,
+    bool? dirty,
   }) => Entry(
     id: id ?? this.id,
     type: type ?? this.type,
@@ -2197,6 +2434,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
   );
   Entry copyWithCompanion(EntriesCompanion data) {
     return Entry(
@@ -2220,6 +2458,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
     );
   }
 
@@ -2239,7 +2478,8 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deleted: $deleted')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
           ..write(')'))
         .toString();
   }
@@ -2260,6 +2500,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     createdAt,
     updatedAt,
     deleted,
+    dirty,
   );
   @override
   bool operator ==(Object other) =>
@@ -2278,7 +2519,8 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.createdBy == this.createdBy &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deleted == this.deleted);
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
 }
 
 class EntriesCompanion extends UpdateCompanion<Entry> {
@@ -2296,6 +2538,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
+  final Value<bool> dirty;
   final Value<int> rowid;
   const EntriesCompanion({
     this.id = const Value.absent(),
@@ -2312,6 +2555,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EntriesCompanion.insert({
@@ -2329,6 +2573,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        type = Value(type),
@@ -2353,6 +2598,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
+    Expression<bool>? dirty,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2370,6 +2616,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2389,6 +2636,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<bool>? deleted,
+    Value<bool>? dirty,
     Value<int>? rowid,
   }) {
     return EntriesCompanion(
@@ -2406,6 +2654,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2455,6 +2704,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
     }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2478,6 +2730,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2720,6 +2973,7 @@ typedef $$CurrenciesTableCreateCompanionBuilder =
       Value<int> sortOrder,
       required DateTime updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 typedef $$CurrenciesTableUpdateCompanionBuilder =
@@ -2732,6 +2986,7 @@ typedef $$CurrenciesTableUpdateCompanionBuilder =
       Value<int> sortOrder,
       Value<DateTime> updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 
@@ -2781,6 +3036,11 @@ class $$CurrenciesTableFilterComposer
 
   ColumnFilters<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2833,6 +3093,11 @@ class $$CurrenciesTableOrderingComposer
     column: $table.deleted,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CurrenciesTableAnnotationComposer
@@ -2867,6 +3132,9 @@ class $$CurrenciesTableAnnotationComposer
 
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
 }
 
 class $$CurrenciesTableTableManager
@@ -2905,6 +3173,7 @@ class $$CurrenciesTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CurrenciesCompanion(
                 id: id,
@@ -2915,6 +3184,7 @@ class $$CurrenciesTableTableManager
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2927,6 +3197,7 @@ class $$CurrenciesTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 required DateTime updatedAt,
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CurrenciesCompanion.insert(
                 id: id,
@@ -2937,6 +3208,7 @@ class $$CurrenciesTableTableManager
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -2976,12 +3248,14 @@ typedef $$AccountsTableCreateCompanionBuilder =
       required String name,
       required String type,
       required String currencyId,
+      Value<String?> ownerUserId,
       Value<int> openingBalance,
       Value<bool> archived,
       Value<int> sortOrder,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 typedef $$AccountsTableUpdateCompanionBuilder =
@@ -2990,12 +3264,14 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String> type,
       Value<String> currencyId,
+      Value<String?> ownerUserId,
       Value<int> openingBalance,
       Value<bool> archived,
       Value<int> sortOrder,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 
@@ -3028,6 +3304,11 @@ class $$AccountsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get openingBalance => $composableBuilder(
     column: $table.openingBalance,
     builder: (column) => ColumnFilters(column),
@@ -3055,6 +3336,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3088,6 +3374,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get openingBalance => $composableBuilder(
     column: $table.openingBalance,
     builder: (column) => ColumnOrderings(column),
@@ -3117,6 +3408,11 @@ class $$AccountsTableOrderingComposer
     column: $table.deleted,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AccountsTableAnnotationComposer
@@ -3142,6 +3438,11 @@ class $$AccountsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get ownerUserId => $composableBuilder(
+    column: $table.ownerUserId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get openingBalance => $composableBuilder(
     column: $table.openingBalance,
     builder: (column) => column,
@@ -3161,6 +3462,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
 }
 
 class $$AccountsTableTableManager
@@ -3195,24 +3499,28 @@ class $$AccountsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> type = const Value.absent(),
                 Value<String> currencyId = const Value.absent(),
+                Value<String?> ownerUserId = const Value.absent(),
                 Value<int> openingBalance = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
                 name: name,
                 type: type,
                 currencyId: currencyId,
+                ownerUserId: ownerUserId,
                 openingBalance: openingBalance,
                 archived: archived,
                 sortOrder: sortOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3221,24 +3529,28 @@ class $$AccountsTableTableManager
                 required String name,
                 required String type,
                 required String currencyId,
+                Value<String?> ownerUserId = const Value.absent(),
                 Value<int> openingBalance = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
                 name: name,
                 type: type,
                 currencyId: currencyId,
+                ownerUserId: ownerUserId,
                 openingBalance: openingBalance,
                 archived: archived,
                 sortOrder: sortOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3283,6 +3595,7 @@ typedef $$CategoriesTableCreateCompanionBuilder =
       Value<int> sortOrder,
       required DateTime updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 typedef $$CategoriesTableUpdateCompanionBuilder =
@@ -3296,6 +3609,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder =
       Value<int> sortOrder,
       Value<DateTime> updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 
@@ -3350,6 +3664,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3407,6 +3726,11 @@ class $$CategoriesTableOrderingComposer
     column: $table.deleted,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CategoriesTableAnnotationComposer
@@ -3444,6 +3768,9 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
 }
 
 class $$CategoriesTableTableManager
@@ -3483,6 +3810,7 @@ class $$CategoriesTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion(
                 id: id,
@@ -3494,6 +3822,7 @@ class $$CategoriesTableTableManager
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3507,6 +3836,7 @@ class $$CategoriesTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 required DateTime updatedAt,
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion.insert(
                 id: id,
@@ -3518,6 +3848,7 @@ class $$CategoriesTableTableManager
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3567,6 +3898,7 @@ typedef $$EntriesTableCreateCompanionBuilder =
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 typedef $$EntriesTableUpdateCompanionBuilder =
@@ -3585,6 +3917,7 @@ typedef $$EntriesTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<bool> deleted,
+      Value<bool> dirty,
       Value<int> rowid,
     });
 
@@ -3664,6 +3997,11 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3746,6 +4084,11 @@ class $$EntriesTableOrderingComposer
     column: $table.deleted,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$EntriesTableAnnotationComposer
@@ -3804,6 +4147,9 @@ class $$EntriesTableAnnotationComposer
 
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
 }
 
 class $$EntriesTableTableManager
@@ -3848,6 +4194,7 @@ class $$EntriesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion(
                 id: id,
@@ -3864,6 +4211,7 @@ class $$EntriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3882,6 +4230,7 @@ class $$EntriesTableTableManager
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion.insert(
                 id: id,
@@ -3898,6 +4247,7 @@ class $$EntriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                dirty: dirty,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
