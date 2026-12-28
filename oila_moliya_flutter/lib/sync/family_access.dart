@@ -105,6 +105,15 @@ class FamilyAccess {
     return true;
   }
 
+  /// Whether the signed-in member may change or delete [debt]: their own,
+  /// or anyone's for the owner and Admins who may change others' records.
+  bool canChangeDebt(Debt debt) {
+    if (!inFamily) return true;
+    final mine = debt.createdBy == myUserId || debt.createdBy.isEmpty;
+    if (mine) return isOwner || (me?.canAddEntries ?? false);
+    return seesEverything && canEditOthers;
+  }
+
   FamilyMember? memberByUser(String userId) {
     for (final m in state?.members ?? const <FamilyMember>[]) {
       if (m.userId.toString() == userId) return m;

@@ -3,18 +3,29 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/database.dart';
+import '../data/debt_math.dart';
 import '../money.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
+import 'debts_screen.dart';
 import 'entry_sheet.dart';
 import 'icons.dart';
 
 /// One entry in a list: tap to change it, swipe to delete it.
 class EntryTile extends StatelessWidget {
-  const EntryTile({super.key, required this.entry, this.showDate = false});
+  const EntryTile({
+    super.key,
+    required this.entry,
+    this.showDate = false,
+    this.inDebtScreen = false,
+  });
 
   final Entry entry;
   final bool showDate;
+
+  /// On a debt's own screen, a repayment can be swiped away there; elsewhere
+  /// a debt's money is changed only from its screen.
+  final bool inDebtScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +41,26 @@ class EntryTile extends StatelessWidget {
     final String amountText;
     final Color amountColor;
     String subtitle;
+    DebtStatus? debt;
     switch (type) {
+      case EntryType.debtOut:
+      case EntryType.debtIn:
+        debt = catalog.debt(entry.debtId);
+        final out = type == EntryType.debtOut;
+        title = debtEntryTitle(entry, debt);
+        badge = IconBadge(
+          icon: Icons.handshake_rounded,
+          color: out ? const Color(0xFFF29D38) : scheme.primary,
+        );
+        subtitle = account?.name ?? '—';
+        amountText = currency == null
+            ? ''
+            : formatMoney(
+                out ? -entry.amount : entry.amount,
+                currency,
+                withSign: true,
+              );
+        amountColor = out ? scheme.onSurface : scheme.primary;
       case EntryType.transfer:
         final to = catalog.account(entry.toAccountId ?? '')?.account;
         title = 'Oʻtkazma';
@@ -64,10 +94,14 @@ class EntryTile extends StatelessWidget {
     final access = FamilyScope.of(context);
     final who = access.isShared ? access.nameOf(entry.createdBy) : null;
     if (who != null) subtitle = '$who · $subtitle';
-    final canChange = access.canChange(
-      entry,
-      (id) => catalog.account(id)?.account,
-    );
+    final isDebt = type.isDebt;
+    // Only a repayment, on its debt's screen, is swiped away on its own.
+    final isRepayment =
+        debt != null &&
+        entry.type == AppDatabase.repaymentType(debt.direction).name;
+    final canChange =
+        (!isDebt || (inDebtScreen && isRepayment)) &&
+        access.canChange(entry, (id) => catalog.account(id)?.account);
     if (showDate) {
       subtitle = '${DateFormat('d-MMM', 'uz').format(entry.date)} · $subtitle';
     }
@@ -101,7 +135,20 @@ class EntryTile extends StatelessWidget {
             color: amountColor,
           ),
         ),
-        onTap: () => showEntrySheet(context, entry: entry),
+        onTap: isDebt
+            ? (inDebtScreen || entry.debtId == null
+                  ? null
+                  : () => catalog.debt(entry.debtId) == null
+                        ? ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Bu qarzni uni yozgan kishi va adminlar '
+                                'koʻradi.',
+                              ),
+                            ),
+                          )
+                        : openDebt(context, entry.debtId!))
+            : () => showEntrySheet(context, entry: entry),
       ),
     );
   }

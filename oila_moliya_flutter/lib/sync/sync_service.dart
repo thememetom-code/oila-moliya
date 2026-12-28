@@ -64,6 +64,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
             db.categories,
             db.budgets,
             db.goals,
+            db.debts,
             db.entries,
           ]),
         )
@@ -213,7 +214,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       // its currency.
       final fetched = <RemoteRecord>[];
       while (true) {
-        final r = await client.sync.pull(since, version);
+        final r = await client.sync.pullWithDebts(since, version);
         await _saveState(r.state);
         if (r.resetRequired) {
           // What this person may see changed: fetch everything again.

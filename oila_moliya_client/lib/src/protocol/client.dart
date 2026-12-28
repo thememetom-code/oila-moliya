@@ -331,12 +331,29 @@ class EndpointSync extends _isc.EndpointRef {
   /// Records changed since [since] that the caller may see, with their
   /// family. When [knownPermissionsVersion] is not the caller's current one,
   /// nothing is sent and the phone is told to fetch everything again.
+  /// Debts and the entries that move their money are left out: apps before
+  /// 0.7.0 use this and cannot show them.
   _ida.Future<_ii47kbgf.PullResult> pull(
     int since,
     int knownPermissionsVersion,
   ) => caller.callServerEndpoint<_ii47kbgf.PullResult>(
     'sync',
     'pull',
+    {
+      'since': since,
+      'knownPermissionsVersion': knownPermissionsVersion,
+    },
+  );
+
+  /// The same as [pull], with debts (the caller's own, or everyone's for the
+  /// owner and Admins) and the entries that move their money. Used from app
+  /// version 0.7.0 on.
+  _ida.Future<_ii47kbgf.PullResult> pullWithDebts(
+    int since,
+    int knownPermissionsVersion,
+  ) => caller.callServerEndpoint<_ii47kbgf.PullResult>(
+    'sync',
+    'pullWithDebts',
     {
       'since': since,
       'knownPermissionsVersion': knownPermissionsVersion,

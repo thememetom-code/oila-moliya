@@ -5,6 +5,7 @@ import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 
 import '../client.dart';
 import '../config.dart';
+import '../notify/debt_reminders.dart';
 import '../sync/sync_service.dart';
 import 'about_screen.dart';
 import 'accounts_screen.dart';
@@ -12,6 +13,7 @@ import 'budget_tab.dart';
 import 'catalog.dart';
 import 'categories_screen.dart';
 import 'currencies_screen.dart';
+import 'debts_screen.dart';
 import 'entry_sheet.dart';
 import 'home_tab.dart';
 import 'icons.dart';
@@ -118,6 +120,15 @@ class _AppShellState extends State<AppShell> {
                       'Hisoblar',
                       '${catalog.activeAccounts.length} ta hisob · naqd, karta, jamgʻarma',
                       const AccountsScreen(),
+                    ),
+                    item(
+                      Icons.handshake_rounded,
+                      const Color(0xFFE0663A),
+                      'Qarzlar',
+                      catalog.debts.where((d) => !d.closed).isEmpty
+                          ? 'Bergan va olgan qarzlar'
+                          : '${catalog.debts.where((d) => !d.closed).length} ta ochiq qarz · berilgan va olingan',
+                      const DebtsScreen(),
                     ),
                     item(
                       Icons.currency_exchange_rounded,
@@ -234,14 +245,16 @@ class _AppShellState extends State<AppShell> {
       ),
       body: SafeArea(
         top: false,
-        child: IndexedStack(
-          index: _index,
-          children: [
-            HomeTab(onShowAll: () => setState(() => _index = 1)),
-            const TransactionsTab(),
-            const BudgetTab(),
-            const ReportsTab(),
-          ],
+        child: DebtReminderScope(
+          child: IndexedStack(
+            index: _index,
+            children: [
+              HomeTab(onShowAll: () => setState(() => _index = 1)),
+              const TransactionsTab(),
+              const BudgetTab(),
+              const ReportsTab(),
+            ],
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton(

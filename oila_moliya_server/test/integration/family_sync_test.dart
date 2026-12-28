@@ -532,6 +532,142 @@ void main() {
         });
       });
 
+      group('debts', () {
+        Map<String, dynamic> debt(
+          String id, {
+          String direction = 'lent',
+          int amount = 50000,
+        }) => {
+          'id': id,
+          'direction': direction,
+          'personName': 'Akmal',
+          'amount': amount,
+          'currencyId': 'uzs',
+          'date': t0.millisecondsSinceEpoch,
+          'dueDate': null,
+          'note': '',
+        };
+
+        Map<String, dynamic> debtEntry(
+          String id,
+          String accountId,
+          String debtId, {
+          String type = 'debtOut',
+          int amount = 50000,
+        }) => {
+          'id': id,
+          'type': type,
+          'amount': amount,
+          'currencyId': 'uzs',
+          'accountId': accountId,
+          'categoryId': null,
+          'toAccountId': null,
+          'toAmount': null,
+          'debtId': debtId,
+          'date': t0.millisecondsSinceEpoch,
+          'note': '',
+        };
+
+        Future<Map<String, SyncChange>> seenWithDebts(UuidValue id) async {
+          var r = await endpoints.sync.pullWithDebts(as(id), 0, 0);
+          final version = r.state.me.permissionsVersion;
+          final all = <String, SyncChange>{};
+          var since = 0;
+          do {
+            r = await endpoints.sync.pullWithDebts(as(id), since, version);
+            expect(r.resetRequired, isFalse);
+            for (final c in r.records) {
+              all[c.recordId] = c;
+            }
+            since = r.nextSince;
+          } while (r.hasMore);
+          return all;
+        }
+
+        setUp(() async {
+          final member = (await endpoints.family.mine(as(memberId)))!.me;
+          expect(member.preset, 'member');
+        });
+
+        test('each person sees their own debts and the owner and admins '
+            'see all, while older apps get none', () async {
+          final own = await endpoints.sync.push(as(ownerId), [
+            rec('debt', debt('d-owner')),
+            rec('entry', debtEntry('de-owner', 'acc-shared', 'd-owner')),
+          ]);
+          expect(own.rejected, isEmpty);
+          final member = await endpoints.sync.push(as(memberId), [
+            rec('debt', debt('d-member', direction: 'borrowed')),
+            rec(
+              'entry',
+              debtEntry('de-member', 'acc-shared', 'd-member', type: 'debtIn'),
+            ),
+          ]);
+          expect(member.rejected, isEmpty);
+
+          final memberSees = await seenWithDebts(memberId);
+          expect(memberSees.keys, contains('d-member'));
+          expect(memberSees.keys, isNot(contains('d-owner')));
+          // The money moved on a shared account, so its balance needs both.
+          expect(memberSees.keys, containsAll(['de-owner', 'de-member']));
+          expect(memberSees['d-member']!.createdBy, memberId.toString());
+
+          for (final id in [ownerId, adminId]) {
+            final s = await seenWithDebts(id);
+            expect(s.keys, containsAll(['d-owner', 'd-member']));
+          }
+
+          // The pull older apps use leaves debts and their entries out.
+          final old = await seen(ownerId);
+          expect(old.keys, contains('e-shared'));
+          expect(
+            old.keys,
+            isNot(anyOf(contains('d-owner'), contains('de-owner'))),
+          );
+        });
+
+        test('only the owner and admins change someone else\'s debt', () async {
+          await endpoints.sync.push(as(memberId), [
+            rec('debt', debt('d-member')),
+          ]);
+          final later = t0.add(const Duration(hours: 1));
+          final child = await endpoints.sync.push(as(childId), [
+            rec('debt', debt('d-member', amount: 1), at: later),
+            rec('debt', debt('d-child')),
+          ]);
+          expect(child.rejected, ['d-member']);
+          expect(child.accepted, ['d-child']);
+          final admin = await endpoints.sync.push(as(adminId), [
+            rec('debt', debt('d-member', amount: 40000), at: later),
+          ]);
+          expect(admin.accepted, ['d-member']);
+          final s = await seenWithDebts(memberId);
+          expect(jsonDecode(s['d-member']!.data)['amount'], 40000);
+          expect(s['d-member']!.createdBy, memberId.toString());
+        });
+
+        test('debt money never counts as spending or income', () async {
+          await endpoints.sync.push(as(ownerId), [
+            rec('debt', debt('d-1')),
+            rec('entry', debtEntry('de-1', 'acc-shared', 'd-1')),
+          ]);
+          final spent = await endpoints.budget.spent(
+            as(ownerId),
+            t0.subtract(const Duration(days: 40)).millisecondsSinceEpoch,
+            t0.add(const Duration(days: 40)).millisecondsSinceEpoch,
+          );
+          expect(spent.fold(0, (a, r) => a + r.amount), 0);
+        });
+
+        test('a debt entry without its debt id is refused', () async {
+          final bad = debtEntry('de-bad', 'acc-shared', 'x')..remove('debtId');
+          final r = await endpoints.sync.push(as(ownerId), [
+            rec('entry', bad),
+          ]);
+          expect(r.rejected, ['de-bad']);
+        });
+      });
+
       test('a removed member can no longer fetch anything', () async {
         final child = (await endpoints.family.mine(as(childId)))!.me;
         await endpoints.family.removeMember(as(ownerId), child.id!);

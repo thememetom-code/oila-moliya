@@ -2535,6 +2535,15 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _debtIdMeta = const VerificationMeta('debtId');
+  @override
+  late final GeneratedColumn<String> debtId = GeneratedColumn<String>(
+    'debt_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -2626,6 +2635,7 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     categoryId,
     toAccountId,
     toAmount,
+    debtId,
     date,
     note,
     createdBy,
@@ -2702,6 +2712,12 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
       context.handle(
         _toAmountMeta,
         toAmount.isAcceptableOrUnknown(data['to_amount']!, _toAmountMeta),
+      );
+    }
+    if (data.containsKey('debt_id')) {
+      context.handle(
+        _debtIdMeta,
+        debtId.isAcceptableOrUnknown(data['debt_id']!, _debtIdMeta),
       );
     }
     if (data.containsKey('date')) {
@@ -2793,6 +2809,10 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.int,
         data['${effectivePrefix}to_amount'],
       ),
+      debtId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}debt_id'],
+      ),
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
@@ -2847,6 +2867,9 @@ class Entry extends DataClass implements Insertable<Entry> {
   final String? toAccountId;
   final int? toAmount;
 
+  /// Debt entries only (debtOut, debtIn): the debt whose money moved.
+  final String? debtId;
+
   /// The day the money moved (local date at midnight).
   final DateTime date;
   final String note;
@@ -2866,6 +2889,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     this.categoryId,
     this.toAccountId,
     this.toAmount,
+    this.debtId,
     required this.date,
     required this.note,
     required this.createdBy,
@@ -2890,6 +2914,9 @@ class Entry extends DataClass implements Insertable<Entry> {
     }
     if (!nullToAbsent || toAmount != null) {
       map['to_amount'] = Variable<int>(toAmount);
+    }
+    if (!nullToAbsent || debtId != null) {
+      map['debt_id'] = Variable<String>(debtId);
     }
     map['date'] = Variable<DateTime>(date);
     map['note'] = Variable<String>(note);
@@ -2917,6 +2944,9 @@ class Entry extends DataClass implements Insertable<Entry> {
       toAmount: toAmount == null && nullToAbsent
           ? const Value.absent()
           : Value(toAmount),
+      debtId: debtId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(debtId),
       date: Value(date),
       note: Value(note),
       createdBy: Value(createdBy),
@@ -2941,6 +2971,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       categoryId: serializer.fromJson<String?>(json['categoryId']),
       toAccountId: serializer.fromJson<String?>(json['toAccountId']),
       toAmount: serializer.fromJson<int?>(json['toAmount']),
+      debtId: serializer.fromJson<String?>(json['debtId']),
       date: serializer.fromJson<DateTime>(json['date']),
       note: serializer.fromJson<String>(json['note']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
@@ -2962,6 +2993,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       'categoryId': serializer.toJson<String?>(categoryId),
       'toAccountId': serializer.toJson<String?>(toAccountId),
       'toAmount': serializer.toJson<int?>(toAmount),
+      'debtId': serializer.toJson<String?>(debtId),
       'date': serializer.toJson<DateTime>(date),
       'note': serializer.toJson<String>(note),
       'createdBy': serializer.toJson<String>(createdBy),
@@ -2981,6 +3013,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     Value<String?> categoryId = const Value.absent(),
     Value<String?> toAccountId = const Value.absent(),
     Value<int?> toAmount = const Value.absent(),
+    Value<String?> debtId = const Value.absent(),
     DateTime? date,
     String? note,
     String? createdBy,
@@ -2997,6 +3030,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
     toAmount: toAmount.present ? toAmount.value : this.toAmount,
+    debtId: debtId.present ? debtId.value : this.debtId,
     date: date ?? this.date,
     note: note ?? this.note,
     createdBy: createdBy ?? this.createdBy,
@@ -3021,6 +3055,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           ? data.toAccountId.value
           : this.toAccountId,
       toAmount: data.toAmount.present ? data.toAmount.value : this.toAmount,
+      debtId: data.debtId.present ? data.debtId.value : this.debtId,
       date: data.date.present ? data.date.value : this.date,
       note: data.note.present ? data.note.value : this.note,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
@@ -3042,6 +3077,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('categoryId: $categoryId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('toAmount: $toAmount, ')
+          ..write('debtId: $debtId, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('createdBy: $createdBy, ')
@@ -3063,6 +3099,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     categoryId,
     toAccountId,
     toAmount,
+    debtId,
     date,
     note,
     createdBy,
@@ -3083,6 +3120,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.categoryId == this.categoryId &&
           other.toAccountId == this.toAccountId &&
           other.toAmount == this.toAmount &&
+          other.debtId == this.debtId &&
           other.date == this.date &&
           other.note == this.note &&
           other.createdBy == this.createdBy &&
@@ -3101,6 +3139,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<String?> categoryId;
   final Value<String?> toAccountId;
   final Value<int?> toAmount;
+  final Value<String?> debtId;
   final Value<DateTime> date;
   final Value<String> note;
   final Value<String> createdBy;
@@ -3118,6 +3157,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.categoryId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.toAmount = const Value.absent(),
+    this.debtId = const Value.absent(),
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     this.createdBy = const Value.absent(),
@@ -3136,6 +3176,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.categoryId = const Value.absent(),
     this.toAccountId = const Value.absent(),
     this.toAmount = const Value.absent(),
+    this.debtId = const Value.absent(),
     required DateTime date,
     this.note = const Value.absent(),
     this.createdBy = const Value.absent(),
@@ -3161,6 +3202,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<String>? categoryId,
     Expression<String>? toAccountId,
     Expression<int>? toAmount,
+    Expression<String>? debtId,
     Expression<DateTime>? date,
     Expression<String>? note,
     Expression<String>? createdBy,
@@ -3179,6 +3221,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (categoryId != null) 'category_id': categoryId,
       if (toAccountId != null) 'to_account_id': toAccountId,
       if (toAmount != null) 'to_amount': toAmount,
+      if (debtId != null) 'debt_id': debtId,
       if (date != null) 'date': date,
       if (note != null) 'note': note,
       if (createdBy != null) 'created_by': createdBy,
@@ -3199,6 +3242,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<String?>? categoryId,
     Value<String?>? toAccountId,
     Value<int?>? toAmount,
+    Value<String?>? debtId,
     Value<DateTime>? date,
     Value<String>? note,
     Value<String>? createdBy,
@@ -3217,6 +3261,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       categoryId: categoryId ?? this.categoryId,
       toAccountId: toAccountId ?? this.toAccountId,
       toAmount: toAmount ?? this.toAmount,
+      debtId: debtId ?? this.debtId,
       date: date ?? this.date,
       note: note ?? this.note,
       createdBy: createdBy ?? this.createdBy,
@@ -3254,6 +3299,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     }
     if (toAmount.present) {
       map['to_amount'] = Variable<int>(toAmount.value);
+    }
+    if (debtId.present) {
+      map['debt_id'] = Variable<String>(debtId.value);
     }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
@@ -3293,6 +3341,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('categoryId: $categoryId, ')
           ..write('toAccountId: $toAccountId, ')
           ..write('toAmount: $toAmount, ')
+          ..write('debtId: $debtId, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('createdBy: $createdBy, ')
@@ -4481,6 +4530,764 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
   }
 }
 
+class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DebtsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _directionMeta = const VerificationMeta(
+    'direction',
+  );
+  @override
+  late final GeneratedColumn<String> direction = GeneratedColumn<String>(
+    'direction',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _personNameMeta = const VerificationMeta(
+    'personName',
+  );
+  @override
+  late final GeneratedColumn<String> personName = GeneratedColumn<String>(
+    'person_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyIdMeta = const VerificationMeta(
+    'currencyId',
+  );
+  @override
+  late final GeneratedColumn<String> currencyId = GeneratedColumn<String>(
+    'currency_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueDateMeta = const VerificationMeta(
+    'dueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dueDate = GeneratedColumn<DateTime>(
+    'due_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    direction,
+    personName,
+    amount,
+    currencyId,
+    date,
+    dueDate,
+    note,
+    createdBy,
+    createdAt,
+    updatedAt,
+    deleted,
+    dirty,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'debts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Debt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('direction')) {
+      context.handle(
+        _directionMeta,
+        direction.isAcceptableOrUnknown(data['direction']!, _directionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_directionMeta);
+    }
+    if (data.containsKey('person_name')) {
+      context.handle(
+        _personNameMeta,
+        personName.isAcceptableOrUnknown(data['person_name']!, _personNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_personNameMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency_id')) {
+      context.handle(
+        _currencyIdMeta,
+        currencyId.isAcceptableOrUnknown(data['currency_id']!, _currencyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('due_date')) {
+      context.handle(
+        _dueDateMeta,
+        dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Debt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Debt(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      direction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}direction'],
+      )!,
+      personName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_name'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      currencyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      dueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_date'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $DebtsTable createAlias(String alias) {
+    return $DebtsTable(attachedDatabase, alias);
+  }
+}
+
+class Debt extends DataClass implements Insertable<Debt> {
+  final String id;
+
+  /// lent or borrowed.
+  final String direction;
+
+  /// Who the money went to or came from, as typed.
+  final String personName;
+
+  /// How much was lent or borrowed, in the currency's smallest unit.
+  final int amount;
+  final String currencyId;
+
+  /// The day it was lent or borrowed.
+  final DateTime date;
+
+  /// The day it should be paid back, if one was agreed.
+  final DateTime? dueDate;
+  final String note;
+  final String createdBy;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
+  const Debt({
+    required this.id,
+    required this.direction,
+    required this.personName,
+    required this.amount,
+    required this.currencyId,
+    required this.date,
+    this.dueDate,
+    required this.note,
+    required this.createdBy,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deleted,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['direction'] = Variable<String>(direction);
+    map['person_name'] = Variable<String>(personName);
+    map['amount'] = Variable<int>(amount);
+    map['currency_id'] = Variable<String>(currencyId);
+    map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || dueDate != null) {
+      map['due_date'] = Variable<DateTime>(dueDate);
+    }
+    map['note'] = Variable<String>(note);
+    map['created_by'] = Variable<String>(createdBy);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  DebtsCompanion toCompanion(bool nullToAbsent) {
+    return DebtsCompanion(
+      id: Value(id),
+      direction: Value(direction),
+      personName: Value(personName),
+      amount: Value(amount),
+      currencyId: Value(currencyId),
+      date: Value(date),
+      dueDate: dueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueDate),
+      note: Value(note),
+      createdBy: Value(createdBy),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory Debt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Debt(
+      id: serializer.fromJson<String>(json['id']),
+      direction: serializer.fromJson<String>(json['direction']),
+      personName: serializer.fromJson<String>(json['personName']),
+      amount: serializer.fromJson<int>(json['amount']),
+      currencyId: serializer.fromJson<String>(json['currencyId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
+      note: serializer.fromJson<String>(json['note']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'direction': serializer.toJson<String>(direction),
+      'personName': serializer.toJson<String>(personName),
+      'amount': serializer.toJson<int>(amount),
+      'currencyId': serializer.toJson<String>(currencyId),
+      'date': serializer.toJson<DateTime>(date),
+      'dueDate': serializer.toJson<DateTime?>(dueDate),
+      'note': serializer.toJson<String>(note),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  Debt copyWith({
+    String? id,
+    String? direction,
+    String? personName,
+    int? amount,
+    String? currencyId,
+    DateTime? date,
+    Value<DateTime?> dueDate = const Value.absent(),
+    String? note,
+    String? createdBy,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? deleted,
+    bool? dirty,
+  }) => Debt(
+    id: id ?? this.id,
+    direction: direction ?? this.direction,
+    personName: personName ?? this.personName,
+    amount: amount ?? this.amount,
+    currencyId: currencyId ?? this.currencyId,
+    date: date ?? this.date,
+    dueDate: dueDate.present ? dueDate.value : this.dueDate,
+    note: note ?? this.note,
+    createdBy: createdBy ?? this.createdBy,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
+  );
+  Debt copyWithCompanion(DebtsCompanion data) {
+    return Debt(
+      id: data.id.present ? data.id.value : this.id,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      personName: data.personName.present
+          ? data.personName.value
+          : this.personName,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currencyId: data.currencyId.present
+          ? data.currencyId.value
+          : this.currencyId,
+      date: data.date.present ? data.date.value : this.date,
+      dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      note: data.note.present ? data.note.value : this.note,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Debt(')
+          ..write('id: $id, ')
+          ..write('direction: $direction, ')
+          ..write('personName: $personName, ')
+          ..write('amount: $amount, ')
+          ..write('currencyId: $currencyId, ')
+          ..write('date: $date, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('note: $note, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    direction,
+    personName,
+    amount,
+    currencyId,
+    date,
+    dueDate,
+    note,
+    createdBy,
+    createdAt,
+    updatedAt,
+    deleted,
+    dirty,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Debt &&
+          other.id == this.id &&
+          other.direction == this.direction &&
+          other.personName == this.personName &&
+          other.amount == this.amount &&
+          other.currencyId == this.currencyId &&
+          other.date == this.date &&
+          other.dueDate == this.dueDate &&
+          other.note == this.note &&
+          other.createdBy == this.createdBy &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
+}
+
+class DebtsCompanion extends UpdateCompanion<Debt> {
+  final Value<String> id;
+  final Value<String> direction;
+  final Value<String> personName;
+  final Value<int> amount;
+  final Value<String> currencyId;
+  final Value<DateTime> date;
+  final Value<DateTime?> dueDate;
+  final Value<String> note;
+  final Value<String> createdBy;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const DebtsCompanion({
+    this.id = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.personName = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currencyId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.dueDate = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DebtsCompanion.insert({
+    required String id,
+    required String direction,
+    required String personName,
+    required int amount,
+    required String currencyId,
+    required DateTime date,
+    this.dueDate = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       direction = Value(direction),
+       personName = Value(personName),
+       amount = Value(amount),
+       currencyId = Value(currencyId),
+       date = Value(date),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<Debt> custom({
+    Expression<String>? id,
+    Expression<String>? direction,
+    Expression<String>? personName,
+    Expression<int>? amount,
+    Expression<String>? currencyId,
+    Expression<DateTime>? date,
+    Expression<DateTime>? dueDate,
+    Expression<String>? note,
+    Expression<String>? createdBy,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (direction != null) 'direction': direction,
+      if (personName != null) 'person_name': personName,
+      if (amount != null) 'amount': amount,
+      if (currencyId != null) 'currency_id': currencyId,
+      if (date != null) 'date': date,
+      if (dueDate != null) 'due_date': dueDate,
+      if (note != null) 'note': note,
+      if (createdBy != null) 'created_by': createdBy,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DebtsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? direction,
+    Value<String>? personName,
+    Value<int>? amount,
+    Value<String>? currencyId,
+    Value<DateTime>? date,
+    Value<DateTime?>? dueDate,
+    Value<String>? note,
+    Value<String>? createdBy,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<bool>? deleted,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return DebtsCompanion(
+      id: id ?? this.id,
+      direction: direction ?? this.direction,
+      personName: personName ?? this.personName,
+      amount: amount ?? this.amount,
+      currencyId: currencyId ?? this.currencyId,
+      date: date ?? this.date,
+      dueDate: dueDate ?? this.dueDate,
+      note: note ?? this.note,
+      createdBy: createdBy ?? this.createdBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(direction.value);
+    }
+    if (personName.present) {
+      map['person_name'] = Variable<String>(personName.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (currencyId.present) {
+      map['currency_id'] = Variable<String>(currencyId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (dueDate.present) {
+      map['due_date'] = Variable<DateTime>(dueDate.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DebtsCompanion(')
+          ..write('id: $id, ')
+          ..write('direction: $direction, ')
+          ..write('personName: $personName, ')
+          ..write('amount: $amount, ')
+          ..write('currencyId: $currencyId, ')
+          ..write('date: $date, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('note: $note, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -4696,6 +5503,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EntriesTable entries = $EntriesTable(this);
   late final $BudgetsTable budgets = $BudgetsTable(this);
   late final $GoalsTable goals = $GoalsTable(this);
+  late final $DebtsTable debts = $DebtsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -4709,6 +5517,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     entries,
     budgets,
     goals,
+    debts,
     settings,
   ];
 }
@@ -5924,6 +6733,7 @@ typedef $$EntriesTableCreateCompanionBuilder =
       Value<String?> categoryId,
       Value<String?> toAccountId,
       Value<int?> toAmount,
+      Value<String?> debtId,
       required DateTime date,
       Value<String> note,
       Value<String> createdBy,
@@ -5943,6 +6753,7 @@ typedef $$EntriesTableUpdateCompanionBuilder =
       Value<String?> categoryId,
       Value<String?> toAccountId,
       Value<int?> toAmount,
+      Value<String?> debtId,
       Value<DateTime> date,
       Value<String> note,
       Value<String> createdBy,
@@ -5999,6 +6810,11 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<int> get toAmount => $composableBuilder(
     column: $table.toAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get debtId => $composableBuilder(
+    column: $table.debtId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6087,6 +6903,11 @@ class $$EntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get debtId => $composableBuilder(
+    column: $table.debtId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnOrderings(column),
@@ -6162,6 +6983,9 @@ class $$EntriesTableAnnotationComposer
   GeneratedColumn<int> get toAmount =>
       $composableBuilder(column: $table.toAmount, builder: (column) => column);
 
+  GeneratedColumn<String> get debtId =>
+      $composableBuilder(column: $table.debtId, builder: (column) => column);
+
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
@@ -6220,6 +7044,7 @@ class $$EntriesTableTableManager
                 Value<String?> categoryId = const Value.absent(),
                 Value<String?> toAccountId = const Value.absent(),
                 Value<int?> toAmount = const Value.absent(),
+                Value<String?> debtId = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
@@ -6237,6 +7062,7 @@ class $$EntriesTableTableManager
                 categoryId: categoryId,
                 toAccountId: toAccountId,
                 toAmount: toAmount,
+                debtId: debtId,
                 date: date,
                 note: note,
                 createdBy: createdBy,
@@ -6256,6 +7082,7 @@ class $$EntriesTableTableManager
                 Value<String?> categoryId = const Value.absent(),
                 Value<String?> toAccountId = const Value.absent(),
                 Value<int?> toAmount = const Value.absent(),
+                Value<String?> debtId = const Value.absent(),
                 required DateTime date,
                 Value<String> note = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
@@ -6273,6 +7100,7 @@ class $$EntriesTableTableManager
                 categoryId: categoryId,
                 toAccountId: toAccountId,
                 toAmount: toAmount,
+                debtId: debtId,
                 date: date,
                 note: note,
                 createdBy: createdBy,
@@ -6897,6 +7725,364 @@ typedef $$GoalsTableProcessedTableManager =
       Goal,
       PrefetchHooks Function()
     >;
+typedef $$DebtsTableCreateCompanionBuilder =
+    DebtsCompanion Function({
+      required String id,
+      required String direction,
+      required String personName,
+      required int amount,
+      required String currencyId,
+      required DateTime date,
+      Value<DateTime?> dueDate,
+      Value<String> note,
+      Value<String> createdBy,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+typedef $$DebtsTableUpdateCompanionBuilder =
+    DebtsCompanion Function({
+      Value<String> id,
+      Value<String> direction,
+      Value<String> personName,
+      Value<int> amount,
+      Value<String> currencyId,
+      Value<DateTime> date,
+      Value<DateTime?> dueDate,
+      Value<String> note,
+      Value<String> createdBy,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+
+class $$DebtsTableFilterComposer extends Composer<_$AppDatabase, $DebtsTable> {
+  $$DebtsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personName => $composableBuilder(
+    column: $table.personName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DebtsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DebtsTable> {
+  $$DebtsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get personName => $composableBuilder(
+    column: $table.personName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DebtsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DebtsTable> {
+  $$DebtsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get personName => $composableBuilder(
+    column: $table.personName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dueDate =>
+      $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$DebtsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DebtsTable,
+          Debt,
+          $$DebtsTableFilterComposer,
+          $$DebtsTableOrderingComposer,
+          $$DebtsTableAnnotationComposer,
+          $$DebtsTableCreateCompanionBuilder,
+          $$DebtsTableUpdateCompanionBuilder,
+          (Debt, BaseReferences<_$AppDatabase, $DebtsTable, Debt>),
+          Debt,
+          PrefetchHooks Function()
+        > {
+  $$DebtsTableTableManager(_$AppDatabase db, $DebtsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DebtsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DebtsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DebtsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> direction = const Value.absent(),
+                Value<String> personName = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> currencyId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<DateTime?> dueDate = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DebtsCompanion(
+                id: id,
+                direction: direction,
+                personName: personName,
+                amount: amount,
+                currencyId: currencyId,
+                date: date,
+                dueDate: dueDate,
+                note: note,
+                createdBy: createdBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String direction,
+                required String personName,
+                required int amount,
+                required String currencyId,
+                required DateTime date,
+                Value<DateTime?> dueDate = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DebtsCompanion.insert(
+                id: id,
+                direction: direction,
+                personName: personName,
+                amount: amount,
+                currencyId: currencyId,
+                date: date,
+                dueDate: dueDate,
+                note: note,
+                createdBy: createdBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DebtsTable, Debt>(table),
+                  BaseReferences<_$AppDatabase, $DebtsTable, Debt>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DebtsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DebtsTable,
+      Debt,
+      $$DebtsTableFilterComposer,
+      $$DebtsTableOrderingComposer,
+      $$DebtsTableAnnotationComposer,
+      $$DebtsTableCreateCompanionBuilder,
+      $$DebtsTableUpdateCompanionBuilder,
+      (Debt, BaseReferences<_$AppDatabase, $DebtsTable, Debt>),
+      Debt,
+      PrefetchHooks Function()
+    >;
 typedef $$SettingsTableCreateCompanionBuilder =
     SettingsCompanion Function({
       required String key,
@@ -7057,6 +8243,8 @@ class $AppDatabaseManager {
       $$BudgetsTableTableManager(_db, _db.budgets);
   $$GoalsTableTableManager get goals =>
       $$GoalsTableTableManager(_db, _db.goals);
+  $$DebtsTableTableManager get debts =>
+      $$DebtsTableTableManager(_db, _db.debts);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
 }

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
+import '../data/debt_math.dart';
 import '../data/rates.dart';
 
 /// The phone's currencies, accounts (with balances) and categories, kept up
@@ -16,6 +17,8 @@ class Catalog {
     required this.categories,
     required this.mainCurrencyId,
     this.rateList = const [],
+    this.debtList = const [],
+    this.debtEntries = const [],
   });
 
   final AppDatabase db;
@@ -26,6 +29,19 @@ class Catalog {
 
   /// The family's monthly rates, as saved.
   final List<Rate> rateList;
+
+  /// The debts this person may see, and the entries that moved their money.
+  final List<Debt> debtList;
+  final List<Entry> debtEntries;
+
+  /// Every debt with what is left of it, open ones first.
+  late final List<DebtStatus> debts = debtStatuses(debtList, debtEntries);
+
+  late final Map<String, DebtStatus> _debtById = {
+    for (final d in debts) d.debt.id: d,
+  };
+
+  DebtStatus? debt(String? id) => id == null ? null : _debtById[id];
 
   /// The rates, ready to turn other currencies into the main one.
   late final RateBook rates = RateBook(
@@ -87,6 +103,8 @@ class _CatalogScopeState extends State<CatalogScope> {
   List<AccountBalance>? _accounts;
   List<Category>? _categories;
   List<Rate>? _rates;
+  List<Debt>? _debts;
+  List<Entry>? _debtEntries;
   String? _main;
   bool _mainLoaded = false;
   Catalog? _catalog;
@@ -101,6 +119,8 @@ class _CatalogScopeState extends State<CatalogScope> {
       ..add(db.watchAccountBalances().listen((v) => _set(() => _accounts = v)))
       ..add(db.watchCategories().listen((v) => _set(() => _categories = v)))
       ..add(db.watchRates().listen((v) => _set(() => _rates = v)))
+      ..add(db.watchDebts().listen((v) => _set(() => _debts = v)))
+      ..add(db.watchDebtEntries().listen((v) => _set(() => _debtEntries = v)))
       ..add(
         db
             .watchSetting(settingMainCurrency)
@@ -121,6 +141,8 @@ class _CatalogScopeState extends State<CatalogScope> {
           _accounts != null &&
           _categories != null &&
           _rates != null &&
+          _debts != null &&
+          _debtEntries != null &&
           _mainLoaded) {
         _catalog = Catalog(
           db: widget.db,
@@ -129,6 +151,8 @@ class _CatalogScopeState extends State<CatalogScope> {
           categories: _categories!,
           mainCurrencyId: _main,
           rateList: _rates!,
+          debtList: _debts!,
+          debtEntries: _debtEntries!,
         );
       }
     });

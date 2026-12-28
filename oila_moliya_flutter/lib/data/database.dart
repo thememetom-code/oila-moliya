@@ -97,8 +97,48 @@ class Entries extends Table {
   TextColumn get toAccountId => text().nullable()();
   IntColumn get toAmount => integer().nullable()();
 
+  /// Debt entries only (debtOut, debtIn): the debt whose money moved.
+  TextColumn get debtId => text().nullable()();
+
   /// The day the money moved (local date at midnight).
   DateTimeColumn get date => dateTime()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  TextColumn get createdBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Money lent to someone ("lent") or borrowed from someone ("borrowed").
+/// Each family member keeps their own; a debt between two members is written
+/// by each of them on their own side. The money that moved is kept as
+/// entries with the debt's id: lending and paying back a borrowed debt take
+/// money out of an account (debtOut), borrowing and being paid back put it in
+/// (debtIn). Debts never count as spending or income.
+class Debts extends Table {
+  TextColumn get id => text()();
+
+  /// lent or borrowed.
+  TextColumn get direction => text()();
+
+  /// Who the money went to or came from, as typed.
+  TextColumn get personName => text()();
+
+  /// How much was lent or borrowed, in the currency's smallest unit.
+  IntColumn get amount => integer()();
+  TextColumn get currencyId => text()();
+
+  /// The day it was lent or borrowed.
+  DateTimeColumn get date => dateTime()();
+
+  /// The day it should be paid back, if one was agreed.
+  DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get note => text().withDefault(const Constant(''))();
   TextColumn get createdBy => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime()();
@@ -198,7 +238,19 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-enum EntryType { expense, income, transfer }
+/// debtOut and debtIn move a debt's money; they are made from the Qarzlar
+/// screen, never from the Add sheet.
+enum EntryType {
+  expense,
+  income,
+  transfer,
+  debtOut,
+  debtIn;
+
+  bool get isDebt => this == debtOut || this == debtIn;
+}
+
+enum DebtDirection { lent, borrowed }
 
 enum AccountType { cash, card, savings }
 
@@ -223,6 +275,7 @@ const kindCategory = 'category';
 const kindBudget = 'budget';
 const kindGoal = 'goal';
 const kindRate = 'rate';
+const kindDebt = 'debt';
 const kindEntry = 'entry';
 
 /// "2026-12" for December 2026.
@@ -293,6 +346,7 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
     Entries,
     Budgets,
     Goals,
+    Debts,
     Settings,
   ],
 )
@@ -312,7 +366,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -342,6 +396,15 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         // Stage 5: monthly rates, which the app before this one skipped.
         await m.createTable(rates);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
+      }
+      if (from < 5) {
+        // Debts. The server sends them only to this version of the app, so
+        // everything is fetched again to get them.
+        await m.createTable(debts);
+        await m.addColumn(entries, entries.debtId);
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );
@@ -485,7 +548,7 @@ class AppDatabase extends _$AppDatabase {
       '''
 SELECT a.*,
   a.opening_balance
-  + COALESCE((SELECT SUM(CASE e.type WHEN 'income' THEN e.amount ELSE -e.amount END)
+  + COALESCE((SELECT SUM(CASE WHEN e.type IN ('income', 'debtIn') THEN e.amount ELSE -e.amount END)
       FROM entries e WHERE e.account_id = a.id AND e.deleted = 0), 0)
   + COALESCE((SELECT SUM(e.to_amount)
       FROM entries e WHERE e.to_account_id = a.id AND e.type = 'transfer'
@@ -834,6 +897,210 @@ ORDER BY a.sort_order, a.created_at
         ),
       );
 
+  // ------------------------------------------------------------------- debts
+
+  Stream<List<Debt>> watchDebts() =>
+      (select(debts)
+            ..where((d) => d.deleted.equals(false))
+            ..orderBy([(d) => OrderingTerm.desc(d.date)]))
+          .watch();
+
+  /// Every entry that moved a debt's money, oldest first.
+  Stream<List<Entry>> watchDebtEntries() =>
+      (select(entries)
+            ..where((e) => e.deleted.equals(false) & e.debtId.isNotNull())
+            ..orderBy([
+              (e) => OrderingTerm(expression: e.date),
+              (e) => OrderingTerm(expression: e.createdAt),
+            ]))
+          .watch();
+
+  /// The entry type that opens [direction]'s debt: lending takes money out,
+  /// borrowing puts it in. A repayment is the other one.
+  static EntryType openingType(DebtDirection direction) =>
+      direction == DebtDirection.lent ? EntryType.debtOut : EntryType.debtIn;
+
+  static EntryType repaymentType(DebtDirection direction) =>
+      direction == DebtDirection.lent ? EntryType.debtIn : EntryType.debtOut;
+
+  /// Adds a debt, or changes the one with [id]. With [accountId], the money
+  /// moves through that account (lent money leaves it, borrowed money
+  /// arrives in it) and the debt takes the account's currency; without one,
+  /// it is only written down, for a debt from before the app.
+  Future<String> saveDebt({
+    String? id,
+    required DebtDirection direction,
+    required String personName,
+    required int amount,
+    String? currencyId,
+    String? accountId,
+    required DateTime date,
+    DateTime? dueDate,
+    String note = '',
+  }) async {
+    if (amount <= 0) throw ArgumentError('amount must be positive');
+    if (personName.trim().isEmpty) throw ArgumentError('a debt needs a name');
+    String currency;
+    if (accountId != null) {
+      final account = await (select(
+        accounts,
+      )..where((a) => a.id.equals(accountId))).getSingle();
+      currency = account.currencyId;
+    } else if (currencyId != null) {
+      currency = currencyId;
+    } else {
+      throw ArgumentError('a debt needs an account or a currency');
+    }
+    final now = DateTime.now();
+    final debtId = id ?? newId();
+    final opening = openingType(direction);
+    await transaction(() async {
+      final values = DebtsCompanion(
+        dirty: const Value(true),
+        direction: Value(direction.name),
+        personName: Value(personName.trim()),
+        amount: Value(amount),
+        currencyId: Value(currency),
+        date: Value(dayOf(date)),
+        dueDate: Value(dueDate == null ? null : dayOf(dueDate)),
+        note: Value(note.trim()),
+        updatedAt: Value(now),
+      );
+      if (id == null) {
+        await into(debts).insert(
+          values.copyWith(
+            id: Value(debtId),
+            createdBy: Value(currentUser()),
+            createdAt: Value(now),
+          ),
+        );
+      } else {
+        await (update(debts)..where((d) => d.id.equals(id))).write(values);
+      }
+      // The entry that moved the money when the debt was made.
+      final existing =
+          await (select(entries)..where(
+                (e) =>
+                    e.debtId.equals(debtId) &
+                    e.type.isIn([
+                      EntryType.debtOut.name,
+                      EntryType.debtIn.name,
+                    ]) &
+                    e.deleted.equals(false),
+              ))
+              .get();
+      final openingEntry = existing
+          .where((e) => e.type == opening.name)
+          .fold<Entry?>(
+            null,
+            (a, e) => a == null || e.createdAt.isBefore(a.createdAt) ? e : a,
+          );
+      if (accountId == null) {
+        if (openingEntry != null) {
+          await (update(
+            entries,
+          )..where((e) => e.id.equals(openingEntry.id))).write(
+            EntriesCompanion(
+              dirty: const Value(true),
+              deleted: const Value(true),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+        return;
+      }
+      final entryValues = EntriesCompanion(
+        dirty: const Value(true),
+        type: Value(opening.name),
+        amount: Value(amount),
+        currencyId: Value(currency),
+        accountId: Value(accountId),
+        categoryId: const Value(null),
+        toAccountId: const Value(null),
+        toAmount: const Value(null),
+        debtId: Value(debtId),
+        date: Value(dayOf(date)),
+        updatedAt: Value(now),
+      );
+      if (openingEntry == null) {
+        await into(entries).insert(
+          entryValues.copyWith(
+            id: Value(newId()),
+            createdBy: Value(currentUser()),
+            createdAt: Value(now),
+          ),
+        );
+      } else {
+        await (update(
+          entries,
+        )..where((e) => e.id.equals(openingEntry.id))).write(entryValues);
+      }
+    });
+    return debtId;
+  }
+
+  /// Records [amount] of the debt [debtId] paid back through [accountId]:
+  /// money comes in for a debt someone owes you, and goes out for one you
+  /// owe. The account must be in the debt's currency.
+  Future<String> addRepayment({
+    required String debtId,
+    required int amount,
+    required String accountId,
+    required DateTime date,
+    String note = '',
+  }) async {
+    if (amount <= 0) throw ArgumentError('amount must be positive');
+    final debt = await (select(
+      debts,
+    )..where((d) => d.id.equals(debtId))).getSingle();
+    final account = await (select(
+      accounts,
+    )..where((a) => a.id.equals(accountId))).getSingle();
+    if (account.currencyId != debt.currencyId) {
+      throw ArgumentError('the account must be in the debt\'s currency');
+    }
+    final now = DateTime.now();
+    final entryId = newId();
+    await into(entries).insert(
+      EntriesCompanion.insert(
+        id: entryId,
+        type: repaymentType(DebtDirection.values.byName(debt.direction)).name,
+        amount: amount,
+        currencyId: debt.currencyId,
+        accountId: accountId,
+        debtId: Value(debtId),
+        date: dayOf(date),
+        note: Value(note.trim()),
+        createdBy: Value(currentUser()),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return entryId;
+  }
+
+  /// Removes the debt and every movement of its money, so the accounts go
+  /// back to what they were without it.
+  Future<void> deleteDebt(String id) => transaction(() async {
+    final now = DateTime.now();
+    await (update(debts)..where((d) => d.id.equals(id))).write(
+      DebtsCompanion(
+        dirty: const Value(true),
+        deleted: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+    await (update(
+      entries,
+    )..where((e) => e.debtId.equals(id) & e.deleted.equals(false))).write(
+      EntriesCompanion(
+        dirty: const Value(true),
+        deleted: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+  });
+
   // -------------------------------------------------------------------- sync
 
   /// Records the server does not have yet: setup first, then entries, at
@@ -897,6 +1164,15 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(debts)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindDebt, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(entries)
                 ..where((x) => x.dirty.equals(true))
                 ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
@@ -938,6 +1214,10 @@ ORDER BY a.sort_order, a.created_at
           await (update(goals)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const GoalsCompanion(dirty: Value(false)));
+        case kindDebt:
+          await (update(debts)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const DebtsCompanion(dirty: Value(false)));
         case kindEntry:
           await (update(entries)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -1000,6 +1280,13 @@ ORDER BY a.sort_order, a.created_at
             )..where((x) => x.id.equals(r.id))).getSingleOrNull();
             if (keepLocal(local?.dirty, local?.updatedAt)) continue;
             await into(goals).insertOnConflictUpdate(Goal.fromJson(json));
+          case kindDebt:
+            final local = await (select(
+              debts,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
+            await into(debts).insertOnConflictUpdate(Debt.fromJson(json));
           case kindEntry:
             final local = await (select(
               entries,
@@ -1019,6 +1306,7 @@ ORDER BY a.sort_order, a.created_at
   /// (when what this person may see has changed). Unsent changes stay.
   Future<void> dropSynced() => transaction(() async {
     await (delete(entries)..where((x) => x.dirty.equals(false))).go();
+    await (delete(debts)..where((x) => x.dirty.equals(false))).go();
     await (delete(goals)..where((x) => x.dirty.equals(false))).go();
     await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
@@ -1031,6 +1319,7 @@ ORDER BY a.sort_order, a.created_at
   /// from the server.
   Future<void> wipeAll() => transaction(() async {
     await delete(entries).go();
+    await delete(debts).go();
     await delete(goals).go();
     await delete(budgets).go();
     await delete(accounts).go();

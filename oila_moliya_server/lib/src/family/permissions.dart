@@ -119,7 +119,12 @@ const kindCategory = 'category';
 const kindBudget = 'budget';
 const kindGoal = 'goal';
 const kindRate = 'rate';
+const kindDebt = 'debt';
 const kindEntry = 'entry';
+
+/// Entry types that move money for a debt: lending or paying back what was
+/// borrowed takes money out, borrowing or being paid back puts it in.
+const debtEntryTypes = ['debtOut', 'debtIn'];
 
 /// In the order they are saved, so a record arrives after the ones it uses.
 const syncKinds = [
@@ -129,6 +134,7 @@ const syncKinds = [
   kindRate,
   kindBudget,
   kindGoal,
+  kindDebt,
   kindEntry,
 ];
 
@@ -142,3 +148,7 @@ bool isSetupKind(String kind) =>
 
 /// Monthly limits and savings goals, changed by those who manage budgets.
 bool isBudgetKind(String kind) => kind == kindBudget || kind == kindGoal;
+
+/// Everyone keeps their own debts; the owner and those who see every
+/// account (Admins) see the whole family's.
+bool seesAllDebts(FamilyMember m) => isOwner(m) || m.seesAllAccounts;

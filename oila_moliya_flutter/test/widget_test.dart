@@ -351,4 +351,101 @@ void main() {
     expect(food, lessThan(market));
     expect(find.text('88%'), findsOneWidget);
   });
+
+  testWidgets('a debt is lent from the Qarzlar screen, shows under the Home '
+      'total and is paid back in part', (tester) async {
+    final db = await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Qarzlar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hali qarz yoʻq'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('debt-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debt-save')));
+    await tester.pump();
+    expect(find.byKey(const Key('debt-problem')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('debt-name')), 'Akmal');
+    await tester.enterText(find.byKey(const Key('debt-amount')), '500 000');
+    await tester.ensureVisible(find.byKey(const Key('debt-save')));
+    await tester.tap(find.byKey(const Key('debt-save')));
+    await settle(tester);
+
+    expect(find.text('Akmal'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('debts-lent-total')),
+        matching: find.text('500\u00A0000\u00A0soʻm'),
+      ),
+      findsOneWidget,
+    );
+
+    // Paid back in part from the debt's own screen.
+    await tester.tap(find.text('Akmal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debt-repay')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('repay-amount')), '600 000');
+    await tester.tap(find.byKey(const Key('repay-save')));
+    await tester.pump();
+    expect(find.byKey(const Key('repay-problem')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('repay-amount')), '200 000');
+    await tester.tap(find.byKey(const Key('repay-save')));
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('debt-left'))).data,
+      '300\u00A0000\u00A0soʻm',
+    );
+
+    // Home: the cash went out and back in part; the debt is under the total.
+    // (The back button's tooltip is in Uzbek, so pageBack cannot find it.)
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('home-total'))).data,
+      '−300\u00A0000\u00A0soʻm',
+    );
+    expect(
+      find.text('Sizga qarzdorlar: 300\u00A0000\u00A0soʻm'),
+      findsOneWidget,
+    );
+    // Not spending or income this month.
+    expect(find.text('0\u00A0soʻm'), findsNWidgets(2));
+
+    await tester.tap(find.text('Amallar').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Qarz berildi: Akmal'), findsOneWidget);
+    expect(find.text('Qarz qaytdi: Akmal'), findsOneWidget);
+    expect(await tester.runAsync(db.entryCount), 2);
+  });
+
+  testWidgets('a debt whose day has come shows a banner on Home', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    await tester.runAsync(() async {
+      final cash = (await db.watchAccountBalances().first).single.account;
+      await db.saveDebt(
+        direction: DebtDirection.borrowed,
+        personName: 'Akam',
+        amount: 100000,
+        accountId: cash.id,
+        date: DateTime.now().subtract(const Duration(days: 30)),
+        dueDate: DateTime.now().subtract(const Duration(days: 2)),
+      );
+    });
+    await settle(tester);
+    expect(find.byKey(const Key('debt-due-banner')), findsOneWidget);
+    expect(find.text('Qarz qaytarish kuni keldi'), findsOneWidget);
+    expect(
+      find.text('Sizning qarzingiz: 100\u00A0000\u00A0soʻm'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('debt-due-banner')));
+    await tester.pumpAndSettle();
+    expect(find.text('Muddati 2 kun oʻtdi'), findsOneWidget);
+  });
 }

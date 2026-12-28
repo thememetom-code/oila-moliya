@@ -128,11 +128,29 @@ class SyncEndpoint extends Endpoint {
   /// Records changed since [since] that the caller may see, with their
   /// family. When [knownPermissionsVersion] is not the caller's current one,
   /// nothing is sent and the phone is told to fetch everything again.
+  /// Debts and the entries that move their money are left out: apps before
+  /// 0.7.0 use this and cannot show them.
   Future<PullResult> pull(
     Session session,
     int since,
     int knownPermissionsVersion,
-  ) async {
+  ) => _pull(session, since, knownPermissionsVersion, withDebts: false);
+
+  /// The same as [pull], with debts (the caller's own, or everyone's for the
+  /// owner and Admins) and the entries that move their money. Used from app
+  /// version 0.7.0 on.
+  Future<PullResult> pullWithDebts(
+    Session session,
+    int since,
+    int knownPermissionsVersion,
+  ) => _pull(session, since, knownPermissionsVersion, withDebts: true);
+
+  Future<PullResult> _pull(
+    Session session,
+    int since,
+    int knownPermissionsVersion, {
+    required bool withDebts,
+  }) async {
     final ctx = await loadContext(session);
     final state = await buildState(session, ctx);
     if (knownPermissionsVersion != ctx.me.permissionsVersion) {
@@ -165,9 +183,14 @@ class SyncEndpoint extends Endpoint {
           kindAccount => level(r.recordId) != Level.none,
           // A goal is seen by those who see the account its money is in.
           kindGoal => level(r.accountId) != Level.none,
+          kindDebt =>
+            withDebts &&
+                (r.createdBy == ctx.me.userId.toString() ||
+                    seesAllDebts(ctx.me)),
           kindEntry =>
-            level(r.accountId) != Level.none ||
-                level(r.toAccountId) != Level.none,
+            (withDebts || !_movesDebt(r.data)) &&
+                (level(r.accountId) != Level.none ||
+                    level(r.toAccountId) != Level.none),
           _ => true,
         })
           SyncChange(
@@ -234,13 +257,21 @@ class SyncEndpoint extends Endpoint {
             isInt('target') &&
             isText('currencyId') &&
             isText('accountId'),
+      kindDebt =>
+        (decoded['direction'] == 'lent' ||
+                decoded['direction'] == 'borrowed') &&
+            isText('personName') &&
+            isInt('amount') &&
+            (decoded['amount'] as int) > 0 &&
+            isText('currencyId'),
       kindEntry =>
         isText('type') &&
             isInt('amount') &&
             isText('accountId') &&
             isText('currencyId') &&
             (decoded['type'] != 'transfer' ||
-                (isText('toAccountId') && isInt('toAmount'))),
+                (isText('toAccountId') && isInt('toAmount'))) &&
+            (!debtEntryTypes.contains(decoded['type']) || isText('debtId')),
       _ => false,
     };
     return ok ? decoded : null;
@@ -265,6 +296,14 @@ class SyncEndpoint extends Endpoint {
             overrides: ctx.overrides,
           );
     if (c.kind == kindBudget) return ctx.canManageBudgets;
+    if (c.kind == kindDebt) {
+      // Their own debts, or anyone's for the owner and Admins who may
+      // change others' records.
+      if (!isOwner(ctx.me) && !ctx.me.canAddEntries) return false;
+      final mine = existing == null || existing.createdBy == userId;
+      return mine ||
+          (seesAllDebts(ctx.me) && (isOwner(ctx.me) || ctx.me.canEditOthers));
+    }
     if (c.kind == kindGoal) {
       // They must also see the account the goal's money is in, now and
       // before the change.
@@ -286,4 +325,15 @@ class SyncEndpoint extends Endpoint {
   }
 
   static String? _nonEmpty(Object? v) => v is String && v.isNotEmpty ? v : null;
+
+  /// Whether a saved entry moves money for a debt.
+  static bool _movesDebt(String data) {
+    if (!data.contains('debt')) return false;
+    try {
+      final d = jsonDecode(data);
+      return d is Map && debtEntryTypes.contains(d['type']);
+    } on FormatException {
+      return false;
+    }
+  }
 }

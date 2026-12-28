@@ -6,6 +6,7 @@ import '../data/database.dart';
 import '../money.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
+import 'debts_screen.dart';
 import 'icons.dart';
 
 /// Accounts in use that the signed-in member may add entries to.
@@ -29,6 +30,11 @@ Future<void> showEntrySheet(
 }) async {
   final catalog = Catalog.of(context);
   final access = FamilyScope.of(context);
+  if (entry != null && entry.debtId != null) {
+    // A debt's money is changed from the debt's own screen.
+    if (catalog.debt(entry.debtId) != null) openDebt(context, entry.debtId!);
+    return;
+  }
   if (entry != null &&
       !access.canChange(entry, (id) => catalog.account(id)?.account)) {
     _say(
@@ -440,6 +446,7 @@ class _EntrySheetState extends State<EntrySheet> {
       EntryType.expense => scheme.onSurface,
       EntryType.income => scheme.primary,
       EntryType.transfer => scheme.tertiary,
+      EntryType.debtOut || EntryType.debtIn => scheme.secondary,
     };
 
     return Padding(

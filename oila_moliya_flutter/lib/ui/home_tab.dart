@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../data/database.dart';
+import '../data/debt_math.dart';
 import '../money.dart';
 import '../sync/sync_service.dart';
 import '../theme.dart';
@@ -10,6 +11,7 @@ import '../update/app_update.dart';
 import '../update/update_banner.dart';
 import 'accounts_screen.dart';
 import 'catalog.dart';
+import 'debts_screen.dart';
 import 'entry_tile.dart';
 import 'icons.dart';
 
@@ -78,10 +80,41 @@ class _HomeTabState extends State<HomeTab> {
     }
     final mainTotal = main == null ? 0 : totals.remove(main.id) ?? 0;
 
+    // Debts stay out of the total: what people owe and what is owed is
+    // shown under it.
+    final owedToYou = debtTotals(catalog.debts, DebtDirection.lent);
+    final youOwe = debtTotals(catalog.debts, DebtDirection.borrowed);
+    Widget debtLine(String label, Map<String, int> amounts, Key key) => InkWell(
+      key: key,
+      onTap: () => openDebtsScreen(context),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$label: ${moneyByCurrency(catalog, amounts)}',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         UpdateBanner(checker: _updates),
+        const DebtDueBanner(),
         Text(today, style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         Card(
@@ -121,6 +154,26 @@ class _HomeTabState extends State<HomeTab> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                if (owedToYou.isNotEmpty || youOwe.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Divider(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.3),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                if (owedToYou.isNotEmpty)
+                  debtLine(
+                    'Sizga qarzdorlar',
+                    owedToYou,
+                    const Key('home-owed-to-you'),
+                  ),
+                if (youOwe.isNotEmpty)
+                  debtLine(
+                    'Sizning qarzingiz',
+                    youOwe,
+                    const Key('home-you-owe'),
+                  ),
               ],
             ),
           ),

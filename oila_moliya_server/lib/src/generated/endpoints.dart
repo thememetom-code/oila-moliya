@@ -485,6 +485,31 @@ class Endpoints extends _is.EndpointDispatch {
                 params['knownPermissionsVersion'],
               ),
         ),
+        'pullWithDebts': _is.MethodConnector(
+          name: 'pullWithDebts',
+          params: {
+            'since': _is.ParameterDescription(
+              name: 'since',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'knownPermissionsVersion': _is.ParameterDescription(
+              name: 'knownPermissionsVersion',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['sync'] as _imb49tzk.SyncEndpoint).pullWithDebts(
+                    session,
+                    params['since'],
+                    params['knownPermissionsVersion'],
+                  ),
+        ),
       },
     );
   }

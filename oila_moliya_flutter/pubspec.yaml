@@ -15,7 +15,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 0.6.0+1
+version: 0.7.0+1
 
 environment:
   sdk: '^3.12.2'
@@ -31,6 +31,7 @@ dependencies:
   drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
+  flutter_local_notifications: ^23.2.0
   flutter_localizations:
     sdk: flutter
   intl: any
@@ -38,6 +39,7 @@ dependencies:
     path: ../oila_moliya_client
   serverpod_auth_idp_flutter: 4.2.0
   serverpod_flutter: 4.2.0
+  timezone: ^0.11.2
   url_launcher: ^6.3.0
   uuid: ^4.7.0
 

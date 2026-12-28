@@ -32,6 +32,15 @@ first version plan".
   other currencies at the month's rate. Members allowed the full report who cannot open every
   account get the totals from the server (`ReportEndpoint.totals`); a child sees only the entries
   they made themselves.
+- **Stage 6:** final colours, icon, Inter font, dark mode, empty-screen hints, update banner.
+- **Debts (0.7.0):** money lent to people and borrowed from them, under Menyu > Qarzlar
+  (`debt` records; the money moves as `debtOut`/`debtIn` entries with the debt's id, so
+  balances stay true and debts never count as spending or income). Each person writes their
+  own debts, and the owner and Admins see everyone's; a debt between two members is written by
+  each on their own side. Home shows what people owe and what is owed under the total, not in
+  it, and a banner when a repayment day has come; the phone also shows a notification at 9:00
+  on that day (`lib/notify`). Apps before 0.7.0 use `SyncEndpoint.pull`, which leaves debts
+  out; 0.7.0 uses `pullWithDebts`.
 
 ## Working on it
 

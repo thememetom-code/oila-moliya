@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:oila_moliya/data/database.dart';
 import 'package:oila_moliya/main.dart';
 import 'package:oila_moliya/ui/home_tab.dart';
@@ -132,6 +133,77 @@ void main() {
     );
     expect(find.text('Oxirgi 6 oy'), findsOneWidget);
     await binding.takeScreenshot('7-hisobot');
+
+    // Qarzlar: lend 300 000 from cash, get 100 000 back.
+    await tester.tap(find.text('Asosiy').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Qarzlar'));
+    await pumpUntil(tester, find.byKey(const Key('debt-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debt-add')));
+    await pumpUntil(tester, find.byKey(const Key('debt-name')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('debt-name')), 'Akmal');
+    await tester.enterText(find.byKey(const Key('debt-amount')), '300 000');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('debt-save')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('A-yangi-qarz');
+    await tester.tap(find.byKey(const Key('debt-save')));
+    await pumpUntil(tester, find.text('Akmal'));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('B-qarzlar');
+    await tester.tap(find.text('Akmal'));
+    await pumpUntil(tester, find.byKey(const Key('debt-repay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debt-repay')));
+    await pumpUntil(tester, find.byKey(const Key('repay-amount')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('repay-amount')), '100 000');
+    await tester.tap(find.byKey(const Key('repay-save')));
+    await pumpUntil(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            w.key == const Key('debt-left') &&
+            w.data == '200\u00A0000\u00A0soʻm',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('C-qarz');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await pumpUntil(tester, find.byKey(const Key('home-owed-to-you')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('D-asosiy-qarz');
+
+    // A debt due tomorrow gets a phone reminder set on the phone itself.
+    final cash = (await db.watchAccountBalances().first).first.account;
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final debtId = await db.saveDebt(
+      direction: DebtDirection.borrowed,
+      personName: 'Akam',
+      amount: 50000,
+      accountId: cash.id,
+      date: DateTime.now(),
+      dueDate: tomorrow,
+    );
+    List<PendingNotificationRequest> pending = [];
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      pending = await FlutterLocalNotificationsPlugin()
+          .pendingNotificationRequests();
+      if (pending.any((p) => p.payload == 'debt:$debtId')) break;
+    }
+    expect(
+      pending.any((p) => p.payload == 'debt:$debtId'),
+      isTrue,
+      reason: 'the reminder for the debt due tomorrow was not set',
+    );
 
     // Dark mode follows the phone's setting.
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
