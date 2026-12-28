@@ -4,6 +4,10 @@ import 'package:intl/intl.dart';
 
 import '../data/database.dart';
 import '../money.dart';
+import '../sync/sync_service.dart';
+import '../theme.dart';
+import '../update/app_update.dart';
+import '../update/update_banner.dart';
 import 'accounts_screen.dart';
 import 'catalog.dart';
 import 'entry_tile.dart';
@@ -11,10 +15,13 @@ import 'icons.dart';
 
 /// Asosiy: total money, each account, this month and the last 5 entries.
 class HomeTab extends StatefulWidget {
-  const HomeTab({super.key, this.onShowAll});
+  const HomeTab({super.key, this.onShowAll, this.updates});
 
   /// Opens the Amallar tab.
   final VoidCallback? onShowAll;
+
+  /// Checks the server for a newer install file; the app's own by default.
+  final UpdateChecker? updates;
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -24,6 +31,22 @@ class _HomeTabState extends State<HomeTab> {
   AppDatabase? _db;
   late Stream<List<Entry>> _recent;
   late Stream<List<Entry>> _month;
+  late final UpdateChecker _updates = widget.updates ?? UpdateChecker.instance;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _updates.check();
+    // Looks again when the app comes back to the front after a while.
+    _lifecycle = AppLifecycleListener(onResume: _updates.check);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -58,10 +81,11 @@ class _HomeTabState extends State<HomeTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
+        UpdateBanner(checker: _updates),
         Text(today, style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         Card(
-          color: scheme.primary,
+          color: brandGreen,
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -70,7 +94,7 @@ class _HomeTabState extends State<HomeTab> {
                 Text(
                   'Jami pul',
                   style: TextStyle(
-                    color: scheme.onPrimary.withValues(alpha: 0.85),
+                    color: Colors.white.withValues(alpha: 0.85),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -81,7 +105,7 @@ class _HomeTabState extends State<HomeTab> {
                     main == null ? '0' : formatMoney(mainTotal, main),
                     key: const Key('home-total'),
                     style: TextStyle(
-                      color: scheme.onPrimary,
+                      color: Colors.white,
                       fontSize: 34,
                       fontWeight: FontWeight.w800,
                     ),
@@ -92,7 +116,7 @@ class _HomeTabState extends State<HomeTab> {
                     Text(
                       '+ ${formatMoney(t.value, catalog.currency(t.key)!)}',
                       style: TextStyle(
-                        color: scheme.onPrimary,
+                        color: Colors.white,
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
                       ),
@@ -232,7 +256,26 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                 ),
               if (catalog.activeAccounts.isEmpty)
-                const ListTile(title: Text('Hisoblar yoʻq')),
+                ListTile(
+                  key: const Key('home-no-accounts'),
+                  leading: Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: scheme.primary,
+                  ),
+                  title: const Text('Hali hisob yoʻq'),
+                  subtitle: Text(
+                    FamilyScope.of(context).canManageSetup
+                        ? 'Naqd pul yoki karta hisobini qoʻshing, '
+                              'keyin amallarni kiritasiz.'
+                        : 'Sizga hali hisob ochilmagan. Oila egasidan '
+                              'hisob ochib berishini soʻrang.',
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccountsScreen(),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

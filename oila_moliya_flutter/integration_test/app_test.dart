@@ -133,6 +133,21 @@ void main() {
     expect(find.text('Oxirgi 6 oy'), findsOneWidget);
     await binding.takeScreenshot('7-hisobot');
 
+    // Dark mode follows the phone's setting.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.tap(find.text('Asosiy').last);
+    await pumpUntil(tester, find.text('Jami pul'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Jami pul'))).brightness,
+      Brightness.dark,
+    );
+    await binding.takeScreenshot('8-tungi-asosiy');
+    await tester.tap(find.text('Byudjet').last);
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('9-tungi-byudjet');
+    tester.platformDispatcher.clearPlatformBrightnessTestValue();
+
     await db.close();
   });
 }

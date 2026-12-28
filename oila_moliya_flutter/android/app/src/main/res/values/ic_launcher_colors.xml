@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fresh green of the app (look 1, chosen by Tom on Dec 28). -->
+    <color name="ic_launcher_background">#12A150</color>
+</resources>

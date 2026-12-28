@@ -387,12 +387,11 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final left = limit - spent;
     final over = left < 0;
     final share = limit == 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
     return Card(
-      color: scheme.primary,
+      color: brandGreen,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -400,7 +399,7 @@ class _SummaryCard extends StatelessWidget {
           children: [
             Text(
               over ? 'Chegaradan oshdi' : 'Qoldi',
-              style: TextStyle(color: scheme.onPrimary.withValues(alpha: 0.85)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
             ),
             const SizedBox(height: 4),
             FittedBox(
@@ -410,7 +409,7 @@ class _SummaryCard extends StatelessWidget {
                 formatMoney(left.abs(), currency),
                 key: const Key('budget-left-total'),
                 style: TextStyle(
-                  color: scheme.onPrimary,
+                  color: Colors.white,
                   fontSize: 30,
                   fontWeight: FontWeight.w800,
                 ),
@@ -422,15 +421,15 @@ class _SummaryCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: share.toDouble(),
                 minHeight: 8,
-                color: over ? const Color(0xFFFFB4AB) : scheme.onPrimary,
-                backgroundColor: scheme.onPrimary.withValues(alpha: 0.25),
+                color: over ? const Color(0xFFFFB4AB) : Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: 0.25),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               '${formatMoney(spent, currency)} sarflandi, '
               'chegara ${formatMoney(limit, currency)}',
-              style: TextStyle(color: scheme.onPrimary.withValues(alpha: 0.9)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import '../data/database.dart';
 import '../money.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
+import 'empty_state.dart';
 import 'icons.dart';
 
 /// Hisoblar: every account with its balance; add, rename, archive.
@@ -64,10 +65,24 @@ class AccountsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [for (final a in active) tile(a)]),
-          ),
+          if (active.isEmpty)
+            SizedBox(
+              height: 360,
+              child: EmptyState(
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'Hali hisob yoʻq',
+                message: canManage
+                    ? 'Naqd pul, karta yoki jamgʻarma hisobini pastdagi '
+                          'tugma bilan qoʻshing.'
+                    : 'Sizga hali hisob ochilmagan. Oila egasidan hisob '
+                          'ochib berishini soʻrang.',
+              ),
+            )
+          else
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [for (final a in active) tile(a)]),
+            ),
           if (archived.isNotEmpty) ...[
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 20, 4, 6),

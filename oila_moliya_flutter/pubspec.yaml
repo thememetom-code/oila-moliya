@@ -15,7 +15,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 0.5.0+1
+version: 0.6.0+1
 
 environment:
   sdk: '^3.12.2'
@@ -38,6 +38,7 @@ dependencies:
     path: ../oila_moliya_client
   serverpod_auth_idp_flutter: 4.2.0
   serverpod_flutter: 4.2.0
+  url_launcher: ^6.3.0
   uuid: ^4.7.0
 
 dev_dependencies:
@@ -79,6 +80,22 @@ flutter:
   # https://flutter.dev/assets-and-images/#from-packages
   assets:
     - assets/config.json
+
+  # Inter shows the Uzbek letters oʻ and gʻ (U+02BB) correctly. Latin subset only,
+  # to keep the install file small. Licence: assets/fonts/Inter-OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-700.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-800.ttf
+          weight: 800
 
   # To add custom fonts to your application, add a fonts section here,
   # in this "flutter" section. Each entry in this list should have a

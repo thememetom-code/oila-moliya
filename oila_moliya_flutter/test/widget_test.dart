@@ -37,6 +37,20 @@ void main() {
     return db;
   }
 
+  testWidgets('the app follows the phone into dark mode, in Inter', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester);
+    final home = tester.element(find.text('Jami pul'));
+    expect(Theme.of(home).brightness, Brightness.dark);
+    expect(Theme.of(home).textTheme.bodyMedium?.fontFamily, 'Inter');
+    expect(find.text('Shu oy'), findsOneWidget);
+    // No update banner in a build without a build number.
+    expect(find.byKey(const Key('update-banner')), findsNothing);
+  });
+
   testWidgets('adding an expense shows it on Home and in Amallar', (
     tester,
   ) async {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:oila_moliya_client/oila_moliya_client.dart';
 
 import '../client.dart';
+import '../update/app_update.dart';
 
 /// Ilova haqida: where the data is kept and whether the server answers.
 class AboutScreen extends StatefulWidget {
@@ -43,6 +44,29 @@ class _AboutScreenState extends State<AboutScreen> {
                 'kutib turadi va internet paydo boʻlganda serverga '
                 'yuboriladi. Oila aʼzolari ruxsatiga qarab bir-birining '
                 'amallarini koʻradi.',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 8,
+              ),
+              leading: Icon(
+                Icons.info_outline_rounded,
+                color: scheme.primary,
+                size: 32,
+              ),
+              title: Text(
+                appVersion.isEmpty
+                    ? 'Ilova versiyasi: sinov'
+                    : 'Ilova versiyasi $appVersion ($appBuild)',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'Yangi versiya chiqsa, Asosiy oynada xabar chiqadi.',
               ),
             ),
           ),
