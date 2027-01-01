@@ -5,6 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:oila_moliya/cheque/cheque_screen.dart';
 import 'package:oila_moliya/data/database.dart';
 import 'package:oila_moliya/main.dart';
 import 'package:oila_moliya/ui/home_tab.dart';
@@ -232,6 +233,79 @@ void main() {
     await binding.takeScreenshot('G-amallar-ichki-toifa');
     await tester.tap(find.text('Asosiy').last);
     await tester.pumpAndSettle();
+
+    // A cheque's QR code fills the entry from the cheque's page. The camera
+    // and the tax site are stood in for: the page text is made up.
+    String page(String total) =>
+        'Savdo cheki/Sotuv\n"NAMUNA FOOD" MAS`ULIYATI CHEKLANGAN JAMIYAT\n'
+        'LG000000000001\nChek raqami: 1\n13.11.2026 17:45:00\n'
+        'Nomi\tSoni\tNarxi\nKartoshka\t1\t$total\n'
+        "Jami to'lov\t$total\n";
+    const link = 'https://ofd.soliq.uz/check?t=LG000000000001&r=';
+    ChequeTestHooks.fakeScan = () => '${link}1&c=20261113174500&s=1';
+    ChequeTestHooks.fakePageText = (_) async => page('68,790.00');
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-scan-cheque')));
+    await pumpUntil(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            w.key == const Key('entry-amount') &&
+            w.data == '68\u00A0790 soʻm',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('NAMUNA FOOD'), findsOneWidget);
+    expect(find.text('13-noyabr 2026'), findsOneWidget);
+    await tester.tap(find.text('Bozor'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('H-chekdan-amal');
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
+
+    // With no internet the cheque waits on Home, then fills in later.
+    ChequeTestHooks.fakeScan = () => '${link}2&c=20261114100000&s=2';
+    ChequeTestHooks.fakePageText = (_) async => null;
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-scan-cheque')));
+    await pumpUntil(tester, find.byKey(const Key('cheque-later')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('I-chek-internetsiz');
+    await tester.tap(find.byKey(const Key('cheque-later')));
+    await pumpUntil(tester, find.byKey(const Key('pending-cheques-banner')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('J-chek-kutmoqda');
+    ChequeTestHooks.fakePageText = (_) async => page('12,500.00');
+    await tester.tap(find.byKey(const Key('pending-cheques-banner')));
+    await pumpUntil(
+      tester,
+      find.byKey(const ValueKey('pending-cheque-LG000000000001/2')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('pending-cheque-LG000000000001/2')),
+    );
+    await pumpUntil(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            w.key == const Key('entry-amount') &&
+            w.data == '12\u00A0500 soʻm',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await pumpUntil(tester, find.text('Hamma cheklar toʻldirilgan.'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pending-cheques-banner')), findsNothing);
+    ChequeTestHooks.fakeScan = null;
+    ChequeTestHooks.fakePageText = null;
 
     // A debt due tomorrow gets a phone reminder set on the phone itself.
     final cash = (await db.watchAccountBalances().first).first.account;

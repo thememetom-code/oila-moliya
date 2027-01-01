@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../cheque/cheque.dart';
+import '../cheque/cheque_screen.dart';
 import '../data/database.dart';
 import '../money.dart';
 import '../sync/sync_service.dart';
@@ -27,6 +29,7 @@ Future<void> showEntrySheet(
   Entry? entry,
   EntryType type = EntryType.expense,
   String? toAccountId,
+  ChequeOutcome? cheque,
 }) async {
   final catalog = Catalog.of(context);
   final access = FamilyScope.of(context);
@@ -70,6 +73,7 @@ Future<void> showEntrySheet(
       initialToAccountId: toAccountId,
       lastAccountId: lastAccount,
       lastCategoryIds: lastCategories,
+      cheque: cheque,
     ),
   );
   if (saved != null && context.mounted) {
@@ -115,6 +119,7 @@ class EntrySheet extends StatefulWidget {
     this.initialToAccountId,
     this.lastAccountId,
     this.lastCategoryIds = const {},
+    this.cheque,
   });
 
   final Entry? entry;
@@ -124,6 +129,9 @@ class EntrySheet extends StatefulWidget {
   final String? initialToAccountId;
   final String? lastAccountId;
   final Map<EntryType, String?> lastCategoryIds;
+
+  /// A scanned cheque to fill the new entry from.
+  final ChequeOutcome? cheque;
 
   @override
   State<EntrySheet> createState() => _EntrySheetState();
@@ -142,6 +150,10 @@ class _EntrySheetState extends State<EntrySheet> {
   bool _saving = false;
   bool _started = false;
   String? _problem;
+
+  /// The cheque this entry was filled from, and what to tell about it.
+  String? _chequeKey;
+  String? _chequeNote;
 
   bool get _editing => widget.entry != null;
 
@@ -188,6 +200,77 @@ class _EntrySheetState extends State<EntrySheet> {
           ? wanted
           : (mains.isEmpty ? null : mains.first.id);
     }
+    final cheque = widget.cheque;
+    if (cheque != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _applyCheque(cheque);
+      });
+    }
+  }
+
+  Future<void> _scanCheque() async {
+    final outcome = await scanCheque(context);
+    if (outcome == null || !mounted) return;
+    if (outcome.later) {
+      await Catalog.of(context).db.addPendingCheque(outcome.qr);
+      if (mounted) {
+        Navigator.pop(
+          context,
+          'Chek saqlandi. Internet boʻlganda Asosiy oynadan toʻldirasiz.',
+        );
+      }
+      return;
+    }
+    await _applyCheque(outcome);
+  }
+
+  /// Fills the entry from a cheque: the total in soʻm, the day and the
+  /// store's name as the note. The category stays for the person to pick.
+  Future<void> _applyCheque(ChequeOutcome outcome) async {
+    final catalog = Catalog.of(context);
+    final details = outcome.details;
+    final before = await catalog.db.chequeSavedBefore(outcome.qr.key);
+    if (!mounted) return;
+    setState(() {
+      _problem = null;
+      _chequeKey = outcome.qr.key;
+      _type = details?.refund == true ? EntryType.income : EntryType.expense;
+      _field = _Field.amount;
+      final when = details?.dateTime ?? outcome.qr.dateTime;
+      if (when != null) _date = dayOf(when);
+      final notes = <String>[];
+      if (before) notes.add('Bu chek avval kiritilgan.');
+      if (details?.refund == true) {
+        notes.add('Bu qaytarish cheki: daromad sifatida toʻldirildi.');
+      }
+      if (details == null) {
+        notes.add('Summani oʻzingiz yozing.');
+      } else {
+        final uzs = _somAccountId(catalog);
+        if (uzs == null) {
+          notes.add('Chek soʻmda, soʻmdagi hisobingiz yoʻq.');
+        } else {
+          _accountId = uzs;
+          _amount = '${details.total}';
+        }
+        final store = details.store;
+        if (store != null && _note.isEmpty) _note = store;
+      }
+      _chequeNote = notes.isEmpty ? null : notes.join(' ');
+    });
+  }
+
+  /// The chosen account if it is in soʻm, or else the first soʻm account.
+  String? _somAccountId(Catalog catalog) {
+    if (_currencyOfAccount(catalog, _accountId)?.code == 'UZS') {
+      return _accountId;
+    }
+    for (final a in addableAccounts(context, catalog)) {
+      if (catalog.currency(a.account.currencyId)?.code == 'UZS') {
+        return a.account.id;
+      }
+    }
+    return null;
   }
 
   static String _rawFromMinor(int minor, int decimals) {
@@ -391,6 +474,8 @@ class _EntrySheetState extends State<EntrySheet> {
         date: _date,
         note: _note,
       );
+      final chequeKey = _chequeKey;
+      if (chequeKey != null) await catalog.db.markChequeSaved(chequeKey);
       if (mounted) {
         Navigator.pop(context, _editing ? 'Oʻzgartirildi' : 'Saqlandi');
       }
@@ -466,6 +551,13 @@ class _EntrySheetState extends State<EntrySheet> {
                   ),
                 ),
               ),
+              if (!_editing)
+                IconButton(
+                  key: const Key('entry-scan-cheque'),
+                  tooltip: 'Chekni skanerlash',
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  onPressed: _scanCheque,
+                ),
               if (_editing)
                 IconButton(
                   tooltip: 'Oʻchirish',
@@ -512,6 +604,16 @@ class _EntrySheetState extends State<EntrySheet> {
               color: accent,
               active: _field == _Field.toAmount,
               onTap: () => setState(() => _field = _Field.toAmount),
+            ),
+          if (_chequeNote != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                _chequeNote!,
+                key: const Key('entry-cheque-note'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.tertiary),
+              ),
             ),
           const SizedBox(height: 8),
           if (_type != EntryType.transfer)

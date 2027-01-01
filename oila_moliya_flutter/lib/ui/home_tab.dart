@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../cheque/pending_cheques.dart';
 import '../data/database.dart';
 import '../data/debt_math.dart';
 import '../money.dart';
@@ -115,6 +116,7 @@ class _HomeTabState extends State<HomeTab> {
       children: [
         UpdateBanner(checker: _updates),
         const DebtDueBanner(),
+        const PendingChequesBanner(),
         Text(today, style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         Card(
