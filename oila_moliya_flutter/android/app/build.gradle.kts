@@ -46,6 +46,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // The release build's quick lint check crashes on the web view plugin
+    // (cheque reading) under Java 17, a bug in lint itself. The code is still
+    // checked by dart analyze and the tests.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (releaseKeystore != null) {
