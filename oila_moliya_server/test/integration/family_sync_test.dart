@@ -668,6 +668,107 @@ void main() {
         });
       });
 
+      group('repeating payments', () {
+        Map<String, dynamic> plan(
+          String id,
+          String accountId, {
+          String frequency = 'monthly',
+          int amount = 600000,
+        }) => {
+          'id': id,
+          'type': 'expense',
+          'frequency': frequency,
+          'amount': amount,
+          'currencyId': 'uzs',
+          'accountId': accountId,
+          'categoryId': 'food',
+          'toAccountId': null,
+          'toAmount': null,
+          'startDate': t0.millisecondsSinceEpoch,
+          'note': 'Repetitor',
+        };
+
+        test('whoever adds to an account sets one up there; those who see '
+            'the account see it, others do not', () async {
+          final r = await endpoints.sync.push(as(memberId), [
+            rec('recurring', plan('r-member', 'acc-shared')),
+          ]);
+          expect(r.rejected, isEmpty);
+          final owner = await endpoints.sync.push(as(ownerId), [
+            rec('recurring', plan('r-owner', 'acc-owner')),
+          ]);
+          expect(owner.rejected, isEmpty);
+          final child = await endpoints.sync.push(as(childId), [
+            rec('recurring', plan('r-child', 'acc-shared')),
+          ]);
+          expect(child.rejected, ['r-child']);
+
+          final ownerSees = await seen(ownerId);
+          expect(ownerSees['r-member']!.createdBy, memberId.toString());
+          expect(
+            jsonDecode(ownerSees['r-member']!.data)['createdBy'],
+            memberId.toString(),
+          );
+          final memberSees = await seen(memberId);
+          expect(memberSees.keys, contains('r-member'));
+          expect(memberSees.keys, isNot(contains('r-owner')));
+          expect((await seen(childId)).keys, isNot(contains('r-member')));
+        });
+
+        test('only its maker, the owner and admins change it', () async {
+          await endpoints.sync.push(as(memberId), [
+            rec('recurring', plan('r-member', 'acc-shared')),
+          ]);
+          final later = t0.add(const Duration(hours: 1));
+          final byAdmin = await endpoints.sync.push(as(adminId), [
+            rec(
+              'recurring',
+              plan('r-member', 'acc-shared', amount: 1),
+              at: later,
+            ),
+          ]);
+          expect(byAdmin.rejected, isEmpty);
+          await endpoints.sync.push(as(ownerId), [
+            rec('recurring', plan('r-owner-shared', 'acc-shared')),
+          ]);
+          final byMember = await endpoints.sync.push(as(memberId), [
+            rec(
+              'recurring',
+              plan('r-owner-shared', 'acc-shared', amount: 1),
+              at: later,
+            ),
+          ]);
+          expect(byMember.rejected, ['r-owner-shared']);
+        });
+
+        test('a payment added from it is an ordinary entry, and a wrong '
+            'schedule is refused', () async {
+          await endpoints.sync.push(as(memberId), [
+            rec('recurring', plan('r-member', 'acc-shared')),
+          ]);
+          final due = {
+            ...entry('r-member@2026-12-24', 'acc-shared', amount: 600000),
+            'recurringId': 'r-member',
+            'date': t0.millisecondsSinceEpoch,
+          };
+          final added = await endpoints.sync.push(as(ownerId), [
+            rec('entry', due),
+          ]);
+          expect(added.rejected, isEmpty);
+          final bad = await endpoints.sync.push(as(ownerId), [
+            rec('recurring', plan('r-bad', 'acc-shared', frequency: 'daily')),
+          ]);
+          expect(bad.rejected, ['r-bad']);
+          final spent = await endpoints.budget.spent(
+            as(ownerId),
+            t0.subtract(const Duration(days: 40)).millisecondsSinceEpoch,
+            t0.add(const Duration(days: 40)).millisecondsSinceEpoch,
+          );
+          // The added payment counts; the repeating payment itself does not.
+          expect(spent.fold(0, (a, r) => a + r.amount), 600000);
+        });
+      });
+
       test('a removed member can no longer fetch anything', () async {
         final child = (await endpoints.family.mine(as(childId)))!.me;
         await endpoints.family.removeMember(as(ownerId), child.id!);

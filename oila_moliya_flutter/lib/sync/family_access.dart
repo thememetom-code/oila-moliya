@@ -105,6 +105,39 @@ class FamilyAccess {
     return true;
   }
 
+  /// Whether the signed-in member may change or stop [plan], a repeating
+  /// payment: the same rule as for an entry.
+  bool canChangeRecurring(
+    Recurring plan,
+    Account? Function(String id) accountById,
+  ) {
+    if (!inFamily) return true;
+    final mine = plan.createdBy == myUserId || plan.createdBy.isEmpty;
+    if (!mine && !canEditOthers) return false;
+    return canAddToAll([plan.accountId, ?plan.toAccountId], accountById);
+  }
+
+  /// Whether the signed-in member may add (or skip) [plan]'s due payments:
+  /// anyone who may add to its accounts.
+  bool canAddDue(Recurring plan, Account? Function(String id) accountById) =>
+      canAddToAll([plan.accountId, ?plan.toAccountId], accountById);
+
+  bool canAddToAll(
+    List<String> accountIds,
+    Account? Function(String id) accountById,
+  ) {
+    for (final id in accountIds) {
+      final a = accountById(id);
+      if (a == null || !canAddTo(a)) return false;
+    }
+    return true;
+  }
+
+  /// Whether [plan]'s reminders show on this phone: only for the person who
+  /// set it up.
+  bool remindsMe(Recurring plan) =>
+      !inFamily || plan.createdBy.isEmpty || plan.createdBy == myUserId;
+
   /// Whether the signed-in member may change or delete [debt]: their own,
   /// or anyone's for the owner and Admins who may change others' records.
   bool canChangeDebt(Debt debt) {

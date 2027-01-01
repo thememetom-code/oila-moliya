@@ -185,6 +185,8 @@ void main() {
     // Subcategories: Repetitor under Maktab, then an expense on it.
     await tester.tap(find.byKey(const Key('menu')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Toifalar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Toifalar'));
     await pumpUntil(
       tester,
@@ -330,6 +332,95 @@ void main() {
       isTrue,
       reason: 'the reminder for the debt due tomorrow was not set',
     );
+
+    // Repeating payments: an expense set to repeat every month, then one
+    // whose day has come, added from the Home banner with one tap.
+    await tester.tap(find.text('Asosiy').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await tester.pumpAndSettle();
+    for (final k in ['6', '0', '0', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('Maktab'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maktab'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('entry-repeat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-repeat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('repeat-monthly')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('K-takroriy-amal');
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-save')));
+    var plans = <Recurring>[];
+    for (var i = 0; i < 50 && plans.isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      plans = await db.watchRecurrings().first;
+    }
+    expect(plans.single.frequency, 'monthly');
+    final internet = await db.saveRecurring(
+      type: EntryType.expense,
+      frequency: Frequency.monthly,
+      amount: 120000,
+      accountId: cash.id,
+      categoryId: plans.single.categoryId,
+      startDate: dayOf(DateTime.now().subtract(const Duration(days: 1))),
+      note: 'Internet',
+    );
+    await pumpUntil(tester, find.byKey(const Key('recurring-due-banner')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('L-tolov-kuni');
+    await tester.tap(find.byKey(const Key('recurring-due-banner')));
+    await pumpUntil(tester, find.byKey(const Key('due-subtitle')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('M-tolovni-qoshish');
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('entry-save')));
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      if (find.byKey(const Key('recurring-due-banner')).evaluate().isEmpty) {
+        break;
+      }
+    }
+    expect(find.byKey(const Key('recurring-due-banner')), findsNothing);
+    final added = (await db.watchEntries().first).where(
+      (e) => e.recurringId == internet,
+    );
+    expect(added.single.amount, 120000);
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Takroriy toʻlovlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Takroriy toʻlovlar'));
+    await pumpUntil(tester, find.byKey(const Key('recurring-add')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('N-takroriy-royxat');
+    // Next month's reminder for the payment set up on this phone.
+    var reminders = <PendingNotificationRequest>[];
+    for (var i = 0; i < 50; i++) {
+      reminders =
+          (await FlutterLocalNotificationsPlugin()
+                  .pendingNotificationRequests())
+              .where(
+                (p) => p.payload?.startsWith('recurring:$internet') ?? false,
+              )
+              .toList();
+      if (reminders.isNotEmpty) break;
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(
+      reminders,
+      isNotEmpty,
+      reason: 'the reminder for the repeating payment was not set',
+    );
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
 
     // Dark mode follows the phone's setting.
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;

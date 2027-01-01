@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 import '../cheque/cheque.dart';
 import '../cheque/cheque_screen.dart';
 import '../data/database.dart';
+import '../data/recurring_math.dart';
 import '../money.dart';
+import '../notify/debt_reminders.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'debts_screen.dart';
@@ -83,6 +85,64 @@ Future<void> showEntrySheet(
   }
 }
 
+Future<void> _showSheet(BuildContext context, EntrySheet sheet) async {
+  final saved = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => sheet,
+  );
+  if (saved != null && context.mounted) _say(context, saved);
+}
+
+/// Opens the sheet that sets up a new repeating payment, or changes [plan].
+Future<void> showRecurringSheet(BuildContext context, {Recurring? plan}) async {
+  final catalog = Catalog.of(context);
+  final access = FamilyScope.of(context);
+  if (plan != null &&
+      !access.canChangeRecurring(plan, (id) => catalog.account(id)?.account)) {
+    _say(
+      context,
+      'Bu takroriy toʻlovni faqat uni qoʻshgan kishi yoki ruxsati borlar '
+      'oʻzgartiradi.',
+    );
+    return;
+  }
+  if (plan == null && addableAccounts(context, catalog).isEmpty) {
+    _say(
+      context,
+      access.inFamily
+          ? 'Sizga hali amal qoʻshish uchun hisob ochilmagan. Oila egasidan '
+                'soʻrang.'
+          : 'Avval hisob qoʻshing.',
+    );
+    return;
+  }
+  final lastAccount = await catalog.db.getSetting(settingLastAccount);
+  if (!context.mounted) return;
+  await _showSheet(
+    context,
+    EntrySheet(plan: plan, planMode: true, lastAccountId: lastAccount),
+  );
+}
+
+/// Opens the sheet that adds [status]'s payment due on [due], filled from
+/// the repeating payment, with a way to skip it.
+Future<void> showDuePaymentSheet(
+  BuildContext context,
+  RecurringStatus status,
+  DateTime due,
+) async {
+  final catalog = Catalog.of(context);
+  final access = FamilyScope.of(context);
+  if (!access.canAddDue(status.plan, (id) => catalog.account(id)?.account)) {
+    _say(context, 'Bu toʻlovni qoʻshishga ruxsatingiz yoʻq.');
+    return;
+  }
+  await _showSheet(context, EntrySheet(plan: status.plan, dueDay: due));
+}
+
 final _restored = <String, int>{};
 
 /// How many times the entry was brought back with undo since the app opened.
@@ -120,6 +180,9 @@ class EntrySheet extends StatefulWidget {
     this.lastAccountId,
     this.lastCategoryIds = const {},
     this.cheque,
+    this.plan,
+    this.planMode = false,
+    this.dueDay,
   });
 
   final Entry? entry;
@@ -132,6 +195,16 @@ class EntrySheet extends StatefulWidget {
 
   /// A scanned cheque to fill the new entry from.
   final ChequeOutcome? cheque;
+
+  /// A repeating payment: the one being changed ([planMode]), or the one
+  /// whose payment due on [dueDay] is being added.
+  final Recurring? plan;
+
+  /// Sets up or changes a repeating payment instead of an entry.
+  final bool planMode;
+
+  /// Adds [plan]'s payment due on this day.
+  final DateTime? dueDay;
 
   @override
   State<EntrySheet> createState() => _EntrySheetState();
@@ -155,7 +228,17 @@ class _EntrySheetState extends State<EntrySheet> {
   String? _chequeKey;
   String? _chequeNote;
 
-  bool get _editing => widget.entry != null;
+  /// How often the new entry (or the repeating payment) repeats; null for a
+  /// one-off entry.
+  Frequency? _frequency;
+
+  /// Whether the day was changed from a plan's own start.
+  bool _dateChanged = false;
+
+  bool get _editing => widget.entry != null || _editingPlan;
+  bool get _planMode => widget.planMode;
+  bool get _editingPlan => widget.planMode && widget.plan != null;
+  bool get _addingDue => widget.dueDay != null && widget.plan != null;
 
   @override
   void didChangeDependencies() {
@@ -164,7 +247,27 @@ class _EntrySheetState extends State<EntrySheet> {
     _started = true;
     final catalog = Catalog.of(context);
     final e = widget.entry;
-    if (e != null) {
+    final plan = widget.plan;
+    if (plan != null) {
+      _type = EntryType.values.byName(plan.type);
+      _frequency = Frequency.values.byName(plan.frequency);
+      final from = catalog.currency(plan.currencyId);
+      _amount = _rawFromMinor(plan.amount, from?.decimals ?? 0);
+      _accountId = plan.accountId;
+      _toAccountId = plan.toAccountId;
+      if (plan.toAmount != null && plan.toAccountId != null) {
+        final to = catalog.account(plan.toAccountId!);
+        final dec = to == null
+            ? 0
+            : catalog.currency(to.account.currencyId)?.decimals ?? 0;
+        _toAmount = _rawFromMinor(plan.toAmount!, dec);
+      }
+      if (plan.categoryId != null) _categoryIds[_type] = plan.categoryId;
+      _note = plan.note;
+      _date = _addingDue
+          ? widget.dueDay!
+          : catalog.recurring(plan.id)?.upcoming ?? dayOf(plan.startDate);
+    } else if (e != null) {
       _type = EntryType.values.byName(e.type);
       final from = catalog.currency(e.currencyId);
       _amount = _rawFromMinor(e.amount, from?.decimals ?? 0);
@@ -191,6 +294,7 @@ class _EntrySheetState extends State<EntrySheet> {
           ? last
           : (from.isEmpty ? null : from.first.account.id);
       if (to != null && _type == EntryType.transfer) _toAccountId = to;
+      if (_planMode) _frequency = Frequency.monthly;
     }
     for (final t in [EntryType.expense, EntryType.income]) {
       final options = catalog.categoriesFor(t);
@@ -396,7 +500,54 @@ class _EntrySheetState extends State<EntrySheet> {
       firstDate: DateTime(now.year - 10),
       lastDate: DateTime(now.year + 1, 12, 31),
     );
-    if (picked != null) setState(() => _date = dayOf(picked));
+    if (picked != null) {
+      setState(() {
+        _date = dayOf(picked);
+        _dateChanged = true;
+      });
+    }
+  }
+
+  Future<void> _pickFrequency() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'Qanchalik tez-tez',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (!_planMode)
+              ListTile(
+                key: const Key('repeat-none'),
+                leading: const Icon(Icons.block_rounded),
+                title: const Text('Takrorlanmaydi'),
+                selected: _frequency == null,
+                onTap: () => Navigator.pop(context, ''),
+              ),
+            for (final f in Frequency.values)
+              ListTile(
+                key: Key('repeat-${f.name}'),
+                leading: const Icon(Icons.event_repeat_rounded),
+                title: Text(frequencyLabel(f)),
+                selected: _frequency == f,
+                onTap: () => Navigator.pop(context, f.name),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(
+      () =>
+          _frequency = picked.isEmpty ? null : Frequency.values.byName(picked),
+    );
   }
 
   Future<void> _editNote() async {
@@ -463,22 +614,83 @@ class _EntrySheetState extends State<EntrySheet> {
       _saving = true;
     });
     try {
-      await catalog.db.saveEntry(
-        id: widget.entry?.id,
-        type: _type,
-        amount: amount!,
-        accountId: _accountId!,
-        categoryId: _type == EntryType.transfer ? null : _categoryIds[_type],
-        toAccountId: _type == EntryType.transfer ? _toAccountId : null,
-        toAmount: toAmount,
-        date: _date,
-        note: _note,
-      );
-      final chequeKey = _chequeKey;
-      if (chequeKey != null) await catalog.db.markChequeSaved(chequeKey);
-      if (mounted) {
-        Navigator.pop(context, _editing ? 'Oʻzgartirildi' : 'Saqlandi');
+      final categoryId = _type == EntryType.transfer
+          ? null
+          : _categoryIds[_type];
+      final toAccountId = _type == EntryType.transfer ? _toAccountId : null;
+      String message;
+      if (_planMode) {
+        final plan = widget.plan;
+        await catalog.db.saveRecurring(
+          id: plan?.id,
+          type: _type,
+          frequency: _frequency ?? Frequency.monthly,
+          amount: amount!,
+          accountId: _accountId!,
+          categoryId: categoryId,
+          toAccountId: toAccountId,
+          toAmount: toAmount,
+          // A change keeps the due days as they were unless the day was
+          // changed by hand.
+          startDate: plan != null && !_dateChanged ? plan.startDate : _date,
+          note: _note,
+        );
+        await DebtReminders.instance.askPermission();
+        message = plan == null
+            ? 'Takroriy toʻlov qoʻshildi'
+            : 'Takroriy toʻlov oʻzgartirildi';
+      } else if (_addingDue) {
+        await catalog.db.addDuePayment(
+          widget.plan!,
+          widget.dueDay!,
+          amount: amount,
+          toAmount: toAmount,
+          date: _date,
+          note: _note,
+          categoryId: categoryId,
+        );
+        message = 'Toʻlov qoʻshildi';
+      } else {
+        String? entryId = widget.entry?.id;
+        String? recurringId;
+        final frequency = _frequency;
+        if (!_editing && frequency != null) {
+          // This entry is the first payment of a new repeating payment.
+          recurringId = await catalog.db.saveRecurring(
+            type: _type,
+            frequency: frequency,
+            amount: amount!,
+            accountId: _accountId!,
+            categoryId: categoryId,
+            toAccountId: toAccountId,
+            toAmount: toAmount,
+            startDate: _date,
+            note: _note,
+          );
+          entryId = occurrenceId(recurringId, _date);
+          await DebtReminders.instance.askPermission();
+        }
+        await catalog.db.saveEntry(
+          id: entryId,
+          recurringId: recurringId,
+          type: _type,
+          amount: amount!,
+          accountId: _accountId!,
+          categoryId: categoryId,
+          toAccountId: toAccountId,
+          toAmount: toAmount,
+          date: _date,
+          note: _note,
+        );
+        final chequeKey = _chequeKey;
+        if (chequeKey != null) await catalog.db.markChequeSaved(chequeKey);
+        message = _editing
+            ? 'Oʻzgartirildi'
+            : recurringId != null
+            ? 'Saqlandi. Keyingi safar eslatamiz.'
+            : 'Saqlandi';
       }
+      if (mounted) Navigator.pop(context, message);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -489,6 +701,7 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   Future<void> _delete() async {
+    if (_editingPlan) return _stopPlan();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -510,14 +723,76 @@ class _EntrySheetState extends State<EntrySheet> {
     if (mounted) await deleteEntryWithUndo(context, widget.entry!);
   }
 
+  Future<void> _stopPlan() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Takroriy toʻlov toʻxtatilsinmi?'),
+        content: const Text('Avval qoʻshilgan amallar oʻz joyida qoladi.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Yoʻq'),
+          ),
+          FilledButton(
+            key: const Key('recurring-stop-yes'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Toʻxtatish'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await Catalog.of(context).db.deleteRecurring(widget.plan!.id);
+    if (mounted) Navigator.pop(context, 'Takroriy toʻlov toʻxtatildi');
+  }
+
+  Future<void> _skipDue() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Bu safar oʻtkazib yuborilsinmi?'),
+        content: const Text(
+          'Pul harakatlanmaydi. Keyingi toʻlov odatdagidek eslatiladi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Yoʻq'),
+          ),
+          FilledButton(
+            key: const Key('due-skip-yes'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Oʻtkazib yuborish'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await Catalog.of(
+      context,
+    ).db.skipDuePayment(widget.plan!, widget.dueDay!);
+    if (mounted) Navigator.pop(context, 'Bu safar oʻtkazib yuborildi');
+  }
+
   String _dateLabel() {
+    if (_planMode) return 'Keyingi toʻlov: ${_longDay(_date)}';
     final today = dayOf(DateTime.now());
     if (_date == today) return 'Bugun';
     if (_date == today.subtract(const Duration(days: 1))) return 'Kecha';
-    return DateFormat(
-      _date.year == today.year ? 'd-MMMM' : 'd-MMMM y',
-      'uz',
-    ).format(_date);
+    return _longDay(_date);
+  }
+
+  static String _longDay(DateTime d) => DateFormat(
+    d.year == DateTime.now().year ? 'd-MMMM' : 'd-MMMM y',
+    'uz',
+  ).format(d);
+
+  String get _title {
+    if (_addingDue) return 'Toʻlovni qoʻshish';
+    if (_editingPlan) return 'Takroriy toʻlov';
+    if (_planMode) return 'Yangi takroriy toʻlov';
+    return _editing ? 'Amalni oʻzgartirish' : 'Yangi amal';
   }
 
   @override
@@ -535,7 +810,8 @@ class _EntrySheetState extends State<EntrySheet> {
       EntryType.debtOut || EntryType.debtIn => scheme.secondary,
     };
 
-    return Padding(
+    // Scrolls on small screens, where the chips can take a second row.
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -545,13 +821,13 @@ class _EntrySheetState extends State<EntrySheet> {
             children: [
               Expanded(
                 child: Text(
-                  _editing ? 'Amalni oʻzgartirish' : 'Yangi amal',
+                  _title,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              if (!_editing)
+              if (!_editing && !_planMode && !_addingDue)
                 IconButton(
                   key: const Key('entry-scan-cheque'),
                   tooltip: 'Chekni skanerlash',
@@ -560,12 +836,20 @@ class _EntrySheetState extends State<EntrySheet> {
                 ),
               if (_editing)
                 IconButton(
-                  tooltip: 'Oʻchirish',
+                  key: const Key('entry-delete'),
+                  tooltip: _editingPlan ? 'Toʻxtatish' : 'Oʻchirish',
                   icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: _delete,
                 ),
             ],
           ),
+          if (_addingDue)
+            Text(
+              '${frequencyLabel(_frequency!)} · ${_longDay(widget.dueDay!)} '
+              'uchun',
+              key: const Key('due-subtitle'),
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
           const SizedBox(height: 8),
           SegmentedButton<EntryType>(
             segments: const [
@@ -575,17 +859,21 @@ class _EntrySheetState extends State<EntrySheet> {
             ],
             selected: {_type},
             showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() {
-              _type = s.first;
-              _field = _Field.amount;
-              if (_type == EntryType.transfer && _toAccountId == null) {
-                final other = addableAccounts(
-                  context,
-                  catalog,
-                ).where((a) => a.account.id != _accountId).toList();
-                if (other.isNotEmpty) _toAccountId = other.first.account.id;
-              }
-            }),
+            onSelectionChanged: _addingDue
+                ? null
+                : (s) => setState(() {
+                    _type = s.first;
+                    _field = _Field.amount;
+                    if (_type == EntryType.transfer && _toAccountId == null) {
+                      final other = addableAccounts(
+                        context,
+                        catalog,
+                      ).where((a) => a.account.id != _accountId).toList();
+                      if (other.isNotEmpty) {
+                        _toAccountId = other.first.account.id;
+                      }
+                    }
+                  }),
           ),
           const SizedBox(height: 12),
           _AmountDisplay(
@@ -637,7 +925,7 @@ class _EntrySheetState extends State<EntrySheet> {
                       : catalog.account(_accountId ?? '')?.account.name ??
                             'Hisob',
                 ),
-                onPressed: () => _pickAccount(to: false),
+                onPressed: _addingDue ? null : () => _pickAccount(to: false),
               ),
               if (_type == EntryType.transfer)
                 ActionChip(
@@ -646,13 +934,28 @@ class _EntrySheetState extends State<EntrySheet> {
                   label: Text(
                     'Qayerga: ${catalog.account(_toAccountId ?? '')?.account.name ?? '—'}',
                   ),
-                  onPressed: () => _pickAccount(to: true),
+                  onPressed: _addingDue ? null : () => _pickAccount(to: true),
                 ),
               ActionChip(
+                key: const Key('entry-date'),
                 avatar: const Icon(Icons.calendar_today_rounded),
                 label: Text(_dateLabel()),
                 onPressed: _pickDate,
               ),
+              if (_planMode || (!_editing && !_addingDue))
+                ActionChip(
+                  key: const Key('entry-repeat'),
+                  avatar: Icon(
+                    Icons.event_repeat_rounded,
+                    color: _frequency == null ? null : scheme.primary,
+                  ),
+                  label: Text(
+                    _frequency == null
+                        ? 'Takrorlanmaydi'
+                        : frequencyLabel(_frequency!),
+                  ),
+                  onPressed: _pickFrequency,
+                ),
               ActionChip(
                 avatar: const Icon(Icons.notes_rounded),
                 label: Text(
@@ -689,8 +992,14 @@ class _EntrySheetState extends State<EntrySheet> {
               ),
             ),
             onPressed: _saving ? null : _save,
-            child: const Text('Saqlash'),
+            child: Text(_addingDue ? 'Qoʻshish' : 'Saqlash'),
           ),
+          if (_addingDue)
+            TextButton(
+              key: const Key('due-skip'),
+              onPressed: _saving ? null : _skipDue,
+              child: const Text('Bu safar oʻtkazib yuborish'),
+            ),
         ],
       ),
     );

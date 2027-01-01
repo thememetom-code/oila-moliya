@@ -2596,6 +2596,17 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _recurringIdMeta = const VerificationMeta(
+    'recurringId',
+  );
+  @override
+  late final GeneratedColumn<String> recurringId = GeneratedColumn<String>(
+    'recurring_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -2688,6 +2699,7 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     toAccountId,
     toAmount,
     debtId,
+    recurringId,
     date,
     note,
     createdBy,
@@ -2770,6 +2782,15 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
       context.handle(
         _debtIdMeta,
         debtId.isAcceptableOrUnknown(data['debt_id']!, _debtIdMeta),
+      );
+    }
+    if (data.containsKey('recurring_id')) {
+      context.handle(
+        _recurringIdMeta,
+        recurringId.isAcceptableOrUnknown(
+          data['recurring_id']!,
+          _recurringIdMeta,
+        ),
       );
     }
     if (data.containsKey('date')) {
@@ -2865,6 +2886,10 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.string,
         data['${effectivePrefix}debt_id'],
       ),
+      recurringId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recurring_id'],
+      ),
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
@@ -2922,6 +2947,11 @@ class Entry extends DataClass implements Insertable<Entry> {
   /// Debt entries only (debtOut, debtIn): the debt whose money moved.
   final String? debtId;
 
+  /// An entry added from a repeating payment: that payment's id. Its own id
+  /// is the payment's id and the due day (see occurrenceId), so two phones
+  /// adding the same due payment change one entry.
+  final String? recurringId;
+
   /// The day the money moved (local date at midnight).
   final DateTime date;
   final String note;
@@ -2942,6 +2972,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     this.toAccountId,
     this.toAmount,
     this.debtId,
+    this.recurringId,
     required this.date,
     required this.note,
     required this.createdBy,
@@ -2969,6 +3000,9 @@ class Entry extends DataClass implements Insertable<Entry> {
     }
     if (!nullToAbsent || debtId != null) {
       map['debt_id'] = Variable<String>(debtId);
+    }
+    if (!nullToAbsent || recurringId != null) {
+      map['recurring_id'] = Variable<String>(recurringId);
     }
     map['date'] = Variable<DateTime>(date);
     map['note'] = Variable<String>(note);
@@ -2999,6 +3033,9 @@ class Entry extends DataClass implements Insertable<Entry> {
       debtId: debtId == null && nullToAbsent
           ? const Value.absent()
           : Value(debtId),
+      recurringId: recurringId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recurringId),
       date: Value(date),
       note: Value(note),
       createdBy: Value(createdBy),
@@ -3024,6 +3061,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       toAccountId: serializer.fromJson<String?>(json['toAccountId']),
       toAmount: serializer.fromJson<int?>(json['toAmount']),
       debtId: serializer.fromJson<String?>(json['debtId']),
+      recurringId: serializer.fromJson<String?>(json['recurringId']),
       date: serializer.fromJson<DateTime>(json['date']),
       note: serializer.fromJson<String>(json['note']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
@@ -3046,6 +3084,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       'toAccountId': serializer.toJson<String?>(toAccountId),
       'toAmount': serializer.toJson<int?>(toAmount),
       'debtId': serializer.toJson<String?>(debtId),
+      'recurringId': serializer.toJson<String?>(recurringId),
       'date': serializer.toJson<DateTime>(date),
       'note': serializer.toJson<String>(note),
       'createdBy': serializer.toJson<String>(createdBy),
@@ -3066,6 +3105,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     Value<String?> toAccountId = const Value.absent(),
     Value<int?> toAmount = const Value.absent(),
     Value<String?> debtId = const Value.absent(),
+    Value<String?> recurringId = const Value.absent(),
     DateTime? date,
     String? note,
     String? createdBy,
@@ -3083,6 +3123,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
     toAmount: toAmount.present ? toAmount.value : this.toAmount,
     debtId: debtId.present ? debtId.value : this.debtId,
+    recurringId: recurringId.present ? recurringId.value : this.recurringId,
     date: date ?? this.date,
     note: note ?? this.note,
     createdBy: createdBy ?? this.createdBy,
@@ -3108,6 +3149,9 @@ class Entry extends DataClass implements Insertable<Entry> {
           : this.toAccountId,
       toAmount: data.toAmount.present ? data.toAmount.value : this.toAmount,
       debtId: data.debtId.present ? data.debtId.value : this.debtId,
+      recurringId: data.recurringId.present
+          ? data.recurringId.value
+          : this.recurringId,
       date: data.date.present ? data.date.value : this.date,
       note: data.note.present ? data.note.value : this.note,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
@@ -3130,6 +3174,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('toAccountId: $toAccountId, ')
           ..write('toAmount: $toAmount, ')
           ..write('debtId: $debtId, ')
+          ..write('recurringId: $recurringId, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('createdBy: $createdBy, ')
@@ -3152,6 +3197,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     toAccountId,
     toAmount,
     debtId,
+    recurringId,
     date,
     note,
     createdBy,
@@ -3173,6 +3219,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.toAccountId == this.toAccountId &&
           other.toAmount == this.toAmount &&
           other.debtId == this.debtId &&
+          other.recurringId == this.recurringId &&
           other.date == this.date &&
           other.note == this.note &&
           other.createdBy == this.createdBy &&
@@ -3192,6 +3239,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<String?> toAccountId;
   final Value<int?> toAmount;
   final Value<String?> debtId;
+  final Value<String?> recurringId;
   final Value<DateTime> date;
   final Value<String> note;
   final Value<String> createdBy;
@@ -3210,6 +3258,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.toAccountId = const Value.absent(),
     this.toAmount = const Value.absent(),
     this.debtId = const Value.absent(),
+    this.recurringId = const Value.absent(),
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     this.createdBy = const Value.absent(),
@@ -3229,6 +3278,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.toAccountId = const Value.absent(),
     this.toAmount = const Value.absent(),
     this.debtId = const Value.absent(),
+    this.recurringId = const Value.absent(),
     required DateTime date,
     this.note = const Value.absent(),
     this.createdBy = const Value.absent(),
@@ -3255,6 +3305,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<String>? toAccountId,
     Expression<int>? toAmount,
     Expression<String>? debtId,
+    Expression<String>? recurringId,
     Expression<DateTime>? date,
     Expression<String>? note,
     Expression<String>? createdBy,
@@ -3274,6 +3325,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (toAccountId != null) 'to_account_id': toAccountId,
       if (toAmount != null) 'to_amount': toAmount,
       if (debtId != null) 'debt_id': debtId,
+      if (recurringId != null) 'recurring_id': recurringId,
       if (date != null) 'date': date,
       if (note != null) 'note': note,
       if (createdBy != null) 'created_by': createdBy,
@@ -3295,6 +3347,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<String?>? toAccountId,
     Value<int?>? toAmount,
     Value<String?>? debtId,
+    Value<String?>? recurringId,
     Value<DateTime>? date,
     Value<String>? note,
     Value<String>? createdBy,
@@ -3314,6 +3367,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       toAccountId: toAccountId ?? this.toAccountId,
       toAmount: toAmount ?? this.toAmount,
       debtId: debtId ?? this.debtId,
+      recurringId: recurringId ?? this.recurringId,
       date: date ?? this.date,
       note: note ?? this.note,
       createdBy: createdBy ?? this.createdBy,
@@ -3355,6 +3409,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     if (debtId.present) {
       map['debt_id'] = Variable<String>(debtId.value);
     }
+    if (recurringId.present) {
+      map['recurring_id'] = Variable<String>(recurringId.value);
+    }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
     }
@@ -3394,6 +3451,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('toAccountId: $toAccountId, ')
           ..write('toAmount: $toAmount, ')
           ..write('debtId: $debtId, ')
+          ..write('recurringId: $recurringId, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('createdBy: $createdBy, ')
@@ -5340,6 +5398,915 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
   }
 }
 
+class $RecurringsTable extends Recurrings
+    with TableInfo<$RecurringsTable, Recurring> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RecurringsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyIdMeta = const VerificationMeta(
+    'currencyId',
+  );
+  @override
+  late final GeneratedColumn<String> currencyId = GeneratedColumn<String>(
+    'currency_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toAccountIdMeta = const VerificationMeta(
+    'toAccountId',
+  );
+  @override
+  late final GeneratedColumn<String> toAccountId = GeneratedColumn<String>(
+    'to_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toAmountMeta = const VerificationMeta(
+    'toAmount',
+  );
+  @override
+  late final GeneratedColumn<int> toAmount = GeneratedColumn<int>(
+    'to_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    type,
+    frequency,
+    amount,
+    currencyId,
+    accountId,
+    categoryId,
+    toAccountId,
+    toAmount,
+    startDate,
+    note,
+    createdBy,
+    createdAt,
+    updatedAt,
+    deleted,
+    dirty,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recurrings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Recurring> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_frequencyMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency_id')) {
+      context.handle(
+        _currencyIdMeta,
+        currencyId.isAcceptableOrUnknown(data['currency_id']!, _currencyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyIdMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('to_account_id')) {
+      context.handle(
+        _toAccountIdMeta,
+        toAccountId.isAcceptableOrUnknown(
+          data['to_account_id']!,
+          _toAccountIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('to_amount')) {
+      context.handle(
+        _toAmountMeta,
+        toAmount.isAcceptableOrUnknown(data['to_amount']!, _toAmountMeta),
+      );
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Recurring map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Recurring(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      currencyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      toAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_account_id'],
+      ),
+      toAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}to_amount'],
+      ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $RecurringsTable createAlias(String alias) {
+    return $RecurringsTable(attachedDatabase, alias);
+  }
+}
+
+class Recurring extends DataClass implements Insertable<Recurring> {
+  final String id;
+
+  /// expense, income or transfer.
+  final String type;
+
+  /// weekly, monthly or yearly.
+  final String frequency;
+
+  /// Whole number in the account currency's smallest unit, always positive.
+  final int amount;
+  final String currencyId;
+  final String accountId;
+  final String? categoryId;
+  final String? toAccountId;
+  final int? toAmount;
+
+  /// The first due day; the later ones follow from it (a monthly payment on
+  /// the 31st falls on the last day of shorter months).
+  final DateTime startDate;
+  final String note;
+  final String createdBy;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool deleted;
+
+  /// True until the server has this version of the record.
+  final bool dirty;
+  const Recurring({
+    required this.id,
+    required this.type,
+    required this.frequency,
+    required this.amount,
+    required this.currencyId,
+    required this.accountId,
+    this.categoryId,
+    this.toAccountId,
+    this.toAmount,
+    required this.startDate,
+    required this.note,
+    required this.createdBy,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deleted,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['type'] = Variable<String>(type);
+    map['frequency'] = Variable<String>(frequency);
+    map['amount'] = Variable<int>(amount);
+    map['currency_id'] = Variable<String>(currencyId);
+    map['account_id'] = Variable<String>(accountId);
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    if (!nullToAbsent || toAccountId != null) {
+      map['to_account_id'] = Variable<String>(toAccountId);
+    }
+    if (!nullToAbsent || toAmount != null) {
+      map['to_amount'] = Variable<int>(toAmount);
+    }
+    map['start_date'] = Variable<DateTime>(startDate);
+    map['note'] = Variable<String>(note);
+    map['created_by'] = Variable<String>(createdBy);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  RecurringsCompanion toCompanion(bool nullToAbsent) {
+    return RecurringsCompanion(
+      id: Value(id),
+      type: Value(type),
+      frequency: Value(frequency),
+      amount: Value(amount),
+      currencyId: Value(currencyId),
+      accountId: Value(accountId),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      toAccountId: toAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAccountId),
+      toAmount: toAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toAmount),
+      startDate: Value(startDate),
+      note: Value(note),
+      createdBy: Value(createdBy),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory Recurring.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Recurring(
+      id: serializer.fromJson<String>(json['id']),
+      type: serializer.fromJson<String>(json['type']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      amount: serializer.fromJson<int>(json['amount']),
+      currencyId: serializer.fromJson<String>(json['currencyId']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      toAccountId: serializer.fromJson<String?>(json['toAccountId']),
+      toAmount: serializer.fromJson<int?>(json['toAmount']),
+      startDate: serializer.fromJson<DateTime>(json['startDate']),
+      note: serializer.fromJson<String>(json['note']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'type': serializer.toJson<String>(type),
+      'frequency': serializer.toJson<String>(frequency),
+      'amount': serializer.toJson<int>(amount),
+      'currencyId': serializer.toJson<String>(currencyId),
+      'accountId': serializer.toJson<String>(accountId),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'toAccountId': serializer.toJson<String?>(toAccountId),
+      'toAmount': serializer.toJson<int?>(toAmount),
+      'startDate': serializer.toJson<DateTime>(startDate),
+      'note': serializer.toJson<String>(note),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  Recurring copyWith({
+    String? id,
+    String? type,
+    String? frequency,
+    int? amount,
+    String? currencyId,
+    String? accountId,
+    Value<String?> categoryId = const Value.absent(),
+    Value<String?> toAccountId = const Value.absent(),
+    Value<int?> toAmount = const Value.absent(),
+    DateTime? startDate,
+    String? note,
+    String? createdBy,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? deleted,
+    bool? dirty,
+  }) => Recurring(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    frequency: frequency ?? this.frequency,
+    amount: amount ?? this.amount,
+    currencyId: currencyId ?? this.currencyId,
+    accountId: accountId ?? this.accountId,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
+    toAmount: toAmount.present ? toAmount.value : this.toAmount,
+    startDate: startDate ?? this.startDate,
+    note: note ?? this.note,
+    createdBy: createdBy ?? this.createdBy,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
+  );
+  Recurring copyWithCompanion(RecurringsCompanion data) {
+    return Recurring(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currencyId: data.currencyId.present
+          ? data.currencyId.value
+          : this.currencyId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      toAccountId: data.toAccountId.present
+          ? data.toAccountId.value
+          : this.toAccountId,
+      toAmount: data.toAmount.present ? data.toAmount.value : this.toAmount,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      note: data.note.present ? data.note.value : this.note,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Recurring(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('frequency: $frequency, ')
+          ..write('amount: $amount, ')
+          ..write('currencyId: $currencyId, ')
+          ..write('accountId: $accountId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('toAmount: $toAmount, ')
+          ..write('startDate: $startDate, ')
+          ..write('note: $note, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    type,
+    frequency,
+    amount,
+    currencyId,
+    accountId,
+    categoryId,
+    toAccountId,
+    toAmount,
+    startDate,
+    note,
+    createdBy,
+    createdAt,
+    updatedAt,
+    deleted,
+    dirty,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Recurring &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.frequency == this.frequency &&
+          other.amount == this.amount &&
+          other.currencyId == this.currencyId &&
+          other.accountId == this.accountId &&
+          other.categoryId == this.categoryId &&
+          other.toAccountId == this.toAccountId &&
+          other.toAmount == this.toAmount &&
+          other.startDate == this.startDate &&
+          other.note == this.note &&
+          other.createdBy == this.createdBy &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
+}
+
+class RecurringsCompanion extends UpdateCompanion<Recurring> {
+  final Value<String> id;
+  final Value<String> type;
+  final Value<String> frequency;
+  final Value<int> amount;
+  final Value<String> currencyId;
+  final Value<String> accountId;
+  final Value<String?> categoryId;
+  final Value<String?> toAccountId;
+  final Value<int?> toAmount;
+  final Value<DateTime> startDate;
+  final Value<String> note;
+  final Value<String> createdBy;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const RecurringsCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currencyId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.toAmount = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecurringsCompanion.insert({
+    required String id,
+    required String type,
+    required String frequency,
+    required int amount,
+    required String currencyId,
+    required String accountId,
+    this.categoryId = const Value.absent(),
+    this.toAccountId = const Value.absent(),
+    this.toAmount = const Value.absent(),
+    required DateTime startDate,
+    this.note = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       type = Value(type),
+       frequency = Value(frequency),
+       amount = Value(amount),
+       currencyId = Value(currencyId),
+       accountId = Value(accountId),
+       startDate = Value(startDate),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<Recurring> custom({
+    Expression<String>? id,
+    Expression<String>? type,
+    Expression<String>? frequency,
+    Expression<int>? amount,
+    Expression<String>? currencyId,
+    Expression<String>? accountId,
+    Expression<String>? categoryId,
+    Expression<String>? toAccountId,
+    Expression<int>? toAmount,
+    Expression<DateTime>? startDate,
+    Expression<String>? note,
+    Expression<String>? createdBy,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (frequency != null) 'frequency': frequency,
+      if (amount != null) 'amount': amount,
+      if (currencyId != null) 'currency_id': currencyId,
+      if (accountId != null) 'account_id': accountId,
+      if (categoryId != null) 'category_id': categoryId,
+      if (toAccountId != null) 'to_account_id': toAccountId,
+      if (toAmount != null) 'to_amount': toAmount,
+      if (startDate != null) 'start_date': startDate,
+      if (note != null) 'note': note,
+      if (createdBy != null) 'created_by': createdBy,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecurringsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? type,
+    Value<String>? frequency,
+    Value<int>? amount,
+    Value<String>? currencyId,
+    Value<String>? accountId,
+    Value<String?>? categoryId,
+    Value<String?>? toAccountId,
+    Value<int?>? toAmount,
+    Value<DateTime>? startDate,
+    Value<String>? note,
+    Value<String>? createdBy,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<bool>? deleted,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return RecurringsCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      frequency: frequency ?? this.frequency,
+      amount: amount ?? this.amount,
+      currencyId: currencyId ?? this.currencyId,
+      accountId: accountId ?? this.accountId,
+      categoryId: categoryId ?? this.categoryId,
+      toAccountId: toAccountId ?? this.toAccountId,
+      toAmount: toAmount ?? this.toAmount,
+      startDate: startDate ?? this.startDate,
+      note: note ?? this.note,
+      createdBy: createdBy ?? this.createdBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (currencyId.present) {
+      map['currency_id'] = Variable<String>(currencyId.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (toAccountId.present) {
+      map['to_account_id'] = Variable<String>(toAccountId.value);
+    }
+    if (toAmount.present) {
+      map['to_amount'] = Variable<int>(toAmount.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecurringsCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('frequency: $frequency, ')
+          ..write('amount: $amount, ')
+          ..write('currencyId: $currencyId, ')
+          ..write('accountId: $accountId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('toAmount: $toAmount, ')
+          ..write('startDate: $startDate, ')
+          ..write('note: $note, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -5556,6 +6523,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BudgetsTable budgets = $BudgetsTable(this);
   late final $GoalsTable goals = $GoalsTable(this);
   late final $DebtsTable debts = $DebtsTable(this);
+  late final $RecurringsTable recurrings = $RecurringsTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -5570,6 +6538,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     budgets,
     goals,
     debts,
+    recurrings,
     settings,
   ];
 }
@@ -6805,6 +7774,7 @@ typedef $$EntriesTableCreateCompanionBuilder =
       Value<String?> toAccountId,
       Value<int?> toAmount,
       Value<String?> debtId,
+      Value<String?> recurringId,
       required DateTime date,
       Value<String> note,
       Value<String> createdBy,
@@ -6825,6 +7795,7 @@ typedef $$EntriesTableUpdateCompanionBuilder =
       Value<String?> toAccountId,
       Value<int?> toAmount,
       Value<String?> debtId,
+      Value<String?> recurringId,
       Value<DateTime> date,
       Value<String> note,
       Value<String> createdBy,
@@ -6886,6 +7857,11 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<String> get debtId => $composableBuilder(
     column: $table.debtId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recurringId => $composableBuilder(
+    column: $table.recurringId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6979,6 +7955,11 @@ class $$EntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get recurringId => $composableBuilder(
+    column: $table.recurringId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnOrderings(column),
@@ -7057,6 +8038,11 @@ class $$EntriesTableAnnotationComposer
   GeneratedColumn<String> get debtId =>
       $composableBuilder(column: $table.debtId, builder: (column) => column);
 
+  GeneratedColumn<String> get recurringId => $composableBuilder(
+    column: $table.recurringId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
@@ -7116,6 +8102,7 @@ class $$EntriesTableTableManager
                 Value<String?> toAccountId = const Value.absent(),
                 Value<int?> toAmount = const Value.absent(),
                 Value<String?> debtId = const Value.absent(),
+                Value<String?> recurringId = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
@@ -7134,6 +8121,7 @@ class $$EntriesTableTableManager
                 toAccountId: toAccountId,
                 toAmount: toAmount,
                 debtId: debtId,
+                recurringId: recurringId,
                 date: date,
                 note: note,
                 createdBy: createdBy,
@@ -7154,6 +8142,7 @@ class $$EntriesTableTableManager
                 Value<String?> toAccountId = const Value.absent(),
                 Value<int?> toAmount = const Value.absent(),
                 Value<String?> debtId = const Value.absent(),
+                Value<String?> recurringId = const Value.absent(),
                 required DateTime date,
                 Value<String> note = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
@@ -7172,6 +8161,7 @@ class $$EntriesTableTableManager
                 toAccountId: toAccountId,
                 toAmount: toAmount,
                 debtId: debtId,
+                recurringId: recurringId,
                 date: date,
                 note: note,
                 createdBy: createdBy,
@@ -8154,6 +9144,427 @@ typedef $$DebtsTableProcessedTableManager =
       Debt,
       PrefetchHooks Function()
     >;
+typedef $$RecurringsTableCreateCompanionBuilder =
+    RecurringsCompanion Function({
+      required String id,
+      required String type,
+      required String frequency,
+      required int amount,
+      required String currencyId,
+      required String accountId,
+      Value<String?> categoryId,
+      Value<String?> toAccountId,
+      Value<int?> toAmount,
+      required DateTime startDate,
+      Value<String> note,
+      Value<String> createdBy,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+typedef $$RecurringsTableUpdateCompanionBuilder =
+    RecurringsCompanion Function({
+      Value<String> id,
+      Value<String> type,
+      Value<String> frequency,
+      Value<int> amount,
+      Value<String> currencyId,
+      Value<String> accountId,
+      Value<String?> categoryId,
+      Value<String?> toAccountId,
+      Value<int?> toAmount,
+      Value<DateTime> startDate,
+      Value<String> note,
+      Value<String> createdBy,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+
+class $$RecurringsTableFilterComposer
+    extends Composer<_$AppDatabase, $RecurringsTable> {
+  $$RecurringsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get toAmount => $composableBuilder(
+    column: $table.toAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RecurringsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RecurringsTable> {
+  $$RecurringsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get toAmount => $composableBuilder(
+    column: $table.toAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RecurringsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RecurringsTable> {
+  $$RecurringsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currencyId => $composableBuilder(
+    column: $table.currencyId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get toAccountId => $composableBuilder(
+    column: $table.toAccountId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get toAmount =>
+      $composableBuilder(column: $table.toAmount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$RecurringsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RecurringsTable,
+          Recurring,
+          $$RecurringsTableFilterComposer,
+          $$RecurringsTableOrderingComposer,
+          $$RecurringsTableAnnotationComposer,
+          $$RecurringsTableCreateCompanionBuilder,
+          $$RecurringsTableUpdateCompanionBuilder,
+          (
+            Recurring,
+            BaseReferences<_$AppDatabase, $RecurringsTable, Recurring>,
+          ),
+          Recurring,
+          PrefetchHooks Function()
+        > {
+  $$RecurringsTableTableManager(_$AppDatabase db, $RecurringsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RecurringsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RecurringsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RecurringsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> currencyId = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<int?> toAmount = const Value.absent(),
+                Value<DateTime> startDate = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringsCompanion(
+                id: id,
+                type: type,
+                frequency: frequency,
+                amount: amount,
+                currencyId: currencyId,
+                accountId: accountId,
+                categoryId: categoryId,
+                toAccountId: toAccountId,
+                toAmount: toAmount,
+                startDate: startDate,
+                note: note,
+                createdBy: createdBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String type,
+                required String frequency,
+                required int amount,
+                required String currencyId,
+                required String accountId,
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> toAccountId = const Value.absent(),
+                Value<int?> toAmount = const Value.absent(),
+                required DateTime startDate,
+                Value<String> note = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RecurringsCompanion.insert(
+                id: id,
+                type: type,
+                frequency: frequency,
+                amount: amount,
+                currencyId: currencyId,
+                accountId: accountId,
+                categoryId: categoryId,
+                toAccountId: toAccountId,
+                toAmount: toAmount,
+                startDate: startDate,
+                note: note,
+                createdBy: createdBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RecurringsTable, Recurring>(table),
+                  BaseReferences<_$AppDatabase, $RecurringsTable, Recurring>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RecurringsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RecurringsTable,
+      Recurring,
+      $$RecurringsTableFilterComposer,
+      $$RecurringsTableOrderingComposer,
+      $$RecurringsTableAnnotationComposer,
+      $$RecurringsTableCreateCompanionBuilder,
+      $$RecurringsTableUpdateCompanionBuilder,
+      (Recurring, BaseReferences<_$AppDatabase, $RecurringsTable, Recurring>),
+      Recurring,
+      PrefetchHooks Function()
+    >;
 typedef $$SettingsTableCreateCompanionBuilder =
     SettingsCompanion Function({
       required String key,
@@ -8316,6 +9727,8 @@ class $AppDatabaseManager {
       $$GoalsTableTableManager(_db, _db.goals);
   $$DebtsTableTableManager get debts =>
       $$DebtsTableTableManager(_db, _db.debts);
+  $$RecurringsTableTableManager get recurrings =>
+      $$RecurringsTableTableManager(_db, _db.recurrings);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
 }

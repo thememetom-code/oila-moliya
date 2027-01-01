@@ -6,6 +6,7 @@ import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart';
 import '../client.dart';
 import '../config.dart';
 import '../notify/debt_reminders.dart';
+import '../notify/recurring_reminders.dart';
 import '../sync/sync_service.dart';
 import 'about_screen.dart';
 import 'accounts_screen.dart';
@@ -18,6 +19,7 @@ import 'entry_sheet.dart';
 import 'home_tab.dart';
 import 'icons.dart';
 import 'members_screen.dart';
+import 'recurring_screen.dart';
 import 'reports_tab.dart';
 import 'transactions_tab.dart';
 
@@ -129,6 +131,13 @@ class _AppShellState extends State<AppShell> {
                           ? 'Bergan va olgan qarzlar'
                           : '${catalog.debts.where((d) => !d.closed).length} ta ochiq qarz · berilgan va olingan',
                       const DebtsScreen(),
+                    ),
+                    item(
+                      Icons.event_repeat_rounded,
+                      const Color(0xFF2E9E9A),
+                      'Takroriy toʻlovlar',
+                      recurringMenuLine(catalog),
+                      const RecurringScreen(),
                     ),
                     item(
                       Icons.currency_exchange_rounded,
@@ -246,14 +255,16 @@ class _AppShellState extends State<AppShell> {
       body: SafeArea(
         top: false,
         child: DebtReminderScope(
-          child: IndexedStack(
-            index: _index,
-            children: [
-              HomeTab(onShowAll: () => setState(() => _index = 1)),
-              const TransactionsTab(),
-              const BudgetTab(),
-              const ReportsTab(),
-            ],
+          child: RecurringReminderScope(
+            child: IndexedStack(
+              index: _index,
+              children: [
+                HomeTab(onShowAll: () => setState(() => _index = 1)),
+                const TransactionsTab(),
+                const BudgetTab(),
+                const ReportsTab(),
+              ],
+            ),
           ),
         ),
       ),

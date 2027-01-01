@@ -320,6 +320,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('menu')));
     await settle(tester);
+    await tester.ensureVisible(find.text('Valyutalar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Valyutalar'));
     await settle(tester);
     await tester.tap(find.text('Dollar'));
@@ -367,6 +369,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('menu')));
     await settle(tester);
+    await tester.ensureVisible(find.text('Toifalar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Toifalar'));
     await settle(tester);
     await tester.ensureVisible(
@@ -516,5 +520,138 @@ void main() {
     await tester.tap(find.byKey(const Key('debt-due-banner')));
     await tester.pumpAndSettle();
     expect(find.text('Muddati 2 kun oʻtdi'), findsOneWidget);
+  });
+
+  testWidgets('an expense set to repeat every month is added now and listed '
+      'under Takroriy toʻlovlar with its next day', (tester) async {
+    final db = await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await settle(tester);
+    for (final k in ['6', '0', '0', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+    }
+    await tester.ensureVisible(find.text('Maktab'));
+    await tester.tap(find.text('Maktab'));
+    await settle(tester);
+    expect(find.text('Takrorlanmaydi'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('entry-repeat')));
+    await tester.tap(find.byKey(const Key('entry-repeat')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('repeat-monthly')));
+    await settle(tester);
+    expect(find.text('Har oy'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+
+    final plans = (await tester.runAsync(() => db.watchRecurrings().first))!;
+    expect(plans, hasLength(1));
+    expect(plans.single.frequency, 'monthly');
+    expect(plans.single.amount, 600000);
+    final entry = (await tester.runAsync(
+      () => db.watchEntries().first,
+    ))!.single;
+    expect(entry.recurringId, plans.single.id);
+    // This month's payment is the entry just added, so nothing waits.
+    expect(find.byKey(const Key('recurring-due-banner')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('menu')));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Takroriy toʻlovlar'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 ta takroriy toʻlov'), findsOneWidget);
+    await tester.tap(find.text('Takroriy toʻlovlar'));
+    await settle(tester);
+    expect(find.textContaining('Har oy · Keyingisi:'), findsOneWidget);
+    expect(find.text('−600\u00A0000\u00A0soʻm'), findsOneWidget);
+  });
+
+  testWidgets('a repeating payment whose day has come shows a banner; one '
+      'tap adds it with a changed amount, and a skip moves no money', (
+    tester,
+  ) async {
+    final db = await pumpApp(tester);
+    late String internet;
+    // One save per runAsync: the screens' database queries wait for a frame
+    // between them.
+    final cash = (await tester.runAsync(
+      () => db.watchAccountBalances().first,
+    ))!.single.account;
+    final utilities = (await tester.runAsync(
+      () => db.watchCategories().first,
+    ))!.firstWhere((c) => c.kind == 'expense');
+    final start = dayOf(DateTime.now().subtract(const Duration(days: 2)));
+    internet = (await tester.runAsync(
+      () => db.saveRecurring(
+        type: EntryType.expense,
+        frequency: Frequency.monthly,
+        amount: 120000,
+        accountId: cash.id,
+        categoryId: utilities.id,
+        startDate: start,
+        note: 'Internet',
+      ),
+    ))!;
+    await settle(tester);
+    await tester.runAsync(
+      () => db.saveRecurring(
+        type: EntryType.expense,
+        frequency: Frequency.weekly,
+        amount: 50000,
+        accountId: cash.id,
+        categoryId: utilities.id,
+        startDate: start,
+        note: 'Suzish',
+      ),
+    );
+    await settle(tester);
+    expect(find.byKey(const Key('recurring-due-banner')), findsOneWidget);
+    expect(find.text('Toʻlov kuni keldi'), findsOneWidget);
+    expect(
+      find.text('Internet · 120\u00A0000\u00A0soʻm · 2 kun oʻtdi'),
+      findsOneWidget,
+    );
+
+    // Two are due, so the banner opens the list.
+    await tester.tap(find.byKey(const Key('recurring-due-banner')));
+    await settle(tester);
+    expect(find.text('Takroriy toʻlovlar'), findsOneWidget);
+    await tester.tap(find.byKey(Key('recurring-pay-$internet')));
+    await settle(tester);
+    expect(find.text('Toʻlovni qoʻshish'), findsOneWidget);
+    expect(find.byKey(const Key('due-subtitle')), findsOneWidget);
+    // The tutor charged more this time.
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.byKey(const Key('key-⌫')));
+    }
+    for (final k in ['1', '3', '0', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+    }
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+    final entries = (await tester.runAsync(() => db.watchEntries().first))!;
+    expect(entries.single.amount, 130000);
+    expect(entries.single.recurringId, internet);
+
+    // The weekly one is skipped.
+    final swim = (await tester.runAsync(
+      () => db.watchRecurrings().first,
+    ))!.firstWhere((p) => p.note == 'Suzish');
+    await tester.tap(find.byKey(Key('recurring-pay-${swim.id}')));
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('due-skip')));
+    await tester.tap(find.byKey(const Key('due-skip')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('due-skip-yes')));
+    await settle(tester);
+    expect(
+      (await tester.runAsync(() => db.watchEntries().first))!,
+      hasLength(1),
+    );
+    expect(find.byKey(Key('recurring-pay-${swim.id}')), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.byKey(const Key('recurring-due-banner')), findsNothing);
   });
 }

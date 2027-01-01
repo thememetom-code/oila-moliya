@@ -80,8 +80,9 @@ class SyncEndpoint extends Endpoint {
         }
         final isEntry = c.kind == kindEntry;
         final isGoal = c.kind == kindGoal;
+        final isRecurring = c.kind == kindRecurring;
         final createdBy = existing?.createdBy ?? userId;
-        if (isEntry) data['createdBy'] = createdBy;
+        if (isEntry || isRecurring) data['createdBy'] = createdBy;
         final owner = c.kind == kindAccount
             ? _nonEmpty(data['ownerUserId'])
             : null;
@@ -94,8 +95,12 @@ class SyncEndpoint extends Endpoint {
           seq: counter,
           deleted: c.deleted,
           createdBy: createdBy,
-          accountId: isEntry || isGoal ? data['accountId'] as String : null,
-          toAccountId: isEntry ? _nonEmpty(data['toAccountId']) : null,
+          accountId: isEntry || isGoal || isRecurring
+              ? data['accountId'] as String
+              : null,
+          toAccountId: isEntry || isRecurring
+              ? _nonEmpty(data['toAccountId'])
+              : null,
           ownerUserId: owner,
           updatedAt: c.updatedAt,
         );
@@ -187,6 +192,11 @@ class SyncEndpoint extends Endpoint {
             withDebts &&
                 (r.createdBy == ctx.me.userId.toString() ||
                     seesAllDebts(ctx.me)),
+          // A repeating payment is seen, like an entry, by those who see
+          // one of its accounts.
+          kindRecurring =>
+            level(r.accountId) != Level.none ||
+                level(r.toAccountId) != Level.none,
           kindEntry =>
             (withDebts || !_movesDebt(r.data)) &&
                 (level(r.accountId) != Level.none ||
@@ -264,6 +274,16 @@ class SyncEndpoint extends Endpoint {
             isInt('amount') &&
             (decoded['amount'] as int) > 0 &&
             isText('currencyId'),
+      kindRecurring =>
+        recurringEntryTypes.contains(decoded['type']) &&
+            recurringFrequencies.contains(decoded['frequency']) &&
+            isInt('amount') &&
+            (decoded['amount'] as int) > 0 &&
+            isText('accountId') &&
+            isText('currencyId') &&
+            isInt('startDate') &&
+            (decoded['type'] != 'transfer' ||
+                (isText('toAccountId') && isInt('toAmount'))),
       kindEntry =>
         isText('type') &&
             isInt('amount') &&

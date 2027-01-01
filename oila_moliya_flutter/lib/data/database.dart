@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import 'recurring_math.dart';
 import 'seed.dart';
 
 part 'database.g.dart';
@@ -104,6 +105,11 @@ class Entries extends Table {
   /// Debt entries only (debtOut, debtIn): the debt whose money moved.
   TextColumn get debtId => text().nullable()();
 
+  /// An entry added from a repeating payment: that payment's id. Its own id
+  /// is the payment's id and the due day (see occurrenceId), so two phones
+  /// adding the same due payment change one entry.
+  TextColumn get recurringId => text().nullable()();
+
   /// The day the money moved (local date at midnight).
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().withDefault(const Constant(''))();
@@ -143,6 +149,45 @@ class Debts extends Table {
 
   /// The day it should be paid back, if one was agreed.
   DateTimeColumn get dueDate => dateTime().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  TextColumn get createdBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A repeating payment ("takroriy toʻlov"): an expense, income or transfer
+/// that comes due every week, month or year from [startDate] on. Nothing is
+/// added by itself: on the due day the person who set it up is reminded, and
+/// whoever may add to its account adds it with one tap (or skips it). Each
+/// due day handled leaves an entry with the occurrence id, a deleted one for
+/// a skipped day.
+class Recurrings extends Table {
+  TextColumn get id => text()();
+
+  /// expense, income or transfer.
+  TextColumn get type => text()();
+
+  /// weekly, monthly or yearly.
+  TextColumn get frequency => text()();
+
+  /// Whole number in the account currency's smallest unit, always positive.
+  IntColumn get amount => integer()();
+  TextColumn get currencyId => text()();
+  TextColumn get accountId => text()();
+  TextColumn get categoryId => text().nullable()();
+  TextColumn get toAccountId => text().nullable()();
+  IntColumn get toAmount => integer().nullable()();
+
+  /// The first due day; the later ones follow from it (a monthly payment on
+  /// the 31st falls on the last day of shorter months).
+  DateTimeColumn get startDate => dateTime()();
   TextColumn get note => text().withDefault(const Constant(''))();
   TextColumn get createdBy => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime()();
@@ -256,6 +301,9 @@ enum EntryType {
 
 enum DebtDirection { lent, borrowed }
 
+/// How often a repeating payment comes due.
+enum Frequency { weekly, monthly, yearly }
+
 enum AccountType { cash, card, savings }
 
 const settingMainCurrency = 'main_currency';
@@ -280,6 +328,7 @@ const kindBudget = 'budget';
 const kindGoal = 'goal';
 const kindRate = 'rate';
 const kindDebt = 'debt';
+const kindRecurring = 'recurring';
 const kindEntry = 'entry';
 
 /// "2026-12" for December 2026.
@@ -370,6 +419,7 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
     Budgets,
     Goals,
     Debts,
+    Recurrings,
     Settings,
   ],
 )
@@ -389,7 +439,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -437,6 +487,15 @@ class AppDatabase extends _$AppDatabase {
         // parent when it came from the server, so categories are fetched
         // again to get it.
         await m.addColumn(categories, categories.parentId);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
+      }
+      if (from < 7) {
+        // Repeating payments, which the app before this one skipped when
+        // they came from the server, so everything is fetched again.
+        await m.createTable(recurrings);
+        await m.addColumn(entries, entries.recurringId);
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );
@@ -756,6 +815,7 @@ ORDER BY a.sort_order, a.created_at
     int? toAmount,
     required DateTime date,
     String note = '',
+    String? recurringId,
   }) async {
     if (amount <= 0) throw ArgumentError('amount must be positive');
     final account = await (select(
@@ -792,16 +852,27 @@ ORDER BY a.sort_order, a.created_at
     );
     final entryId = id ?? newId();
     await transaction(() async {
-      if (id == null) {
+      // An id given for an entry not on the phone yet is a repeating
+      // payment's due day being added.
+      final exists =
+          id != null &&
+          await (select(
+                entries,
+              )..where((e) => e.id.equals(id))).getSingleOrNull() !=
+              null;
+      if (!exists) {
         await into(entries).insert(
           values.copyWith(
             id: Value(entryId),
             createdBy: Value(currentUser()),
             createdAt: Value(now),
+            recurringId: Value(recurringId),
           ),
         );
       } else {
-        await (update(entries)..where((e) => e.id.equals(id))).write(values);
+        await (update(entries)..where((e) => e.id.equals(id))).write(
+          values.copyWith(deleted: const Value(false)),
+        );
       }
       await setSetting(settingLastAccount, accountId);
       if (!isTransfer) {
@@ -931,6 +1002,148 @@ ORDER BY a.sort_order, a.created_at
           updatedAt: Value(DateTime.now()),
         ),
       );
+
+  // -------------------------------------------------------------- recurring
+
+  Stream<List<Recurring>> watchRecurrings() =>
+      (select(recurrings)
+            ..where((r) => r.deleted.equals(false))
+            ..orderBy([(r) => OrderingTerm(expression: r.createdAt)]))
+          .watch();
+
+  /// The ids of every entry made from a repeating payment, deleted ones
+  /// included: each stands for a due day already handled (added or skipped).
+  Stream<Set<String>> watchRecurringEntryIds() {
+    final q = selectOnly(entries)
+      ..addColumns([entries.id])
+      ..where(entries.recurringId.isNotNull());
+    return q.watch().map((rows) => {for (final r in rows) r.read(entries.id)!});
+  }
+
+  /// Adds a repeating payment, or changes the one with [id]. A change
+  /// counts from [startDate] on; entries already added stay as they are.
+  Future<String> saveRecurring({
+    String? id,
+    required EntryType type,
+    required Frequency frequency,
+    required int amount,
+    required String accountId,
+    String? categoryId,
+    String? toAccountId,
+    int? toAmount,
+    required DateTime startDate,
+    String note = '',
+  }) async {
+    if (amount <= 0) throw ArgumentError('amount must be positive');
+    if (type.isDebt) throw ArgumentError('debts do not repeat');
+    final account = await (select(
+      accounts,
+    )..where((a) => a.id.equals(accountId))).getSingle();
+    final isTransfer = type == EntryType.transfer;
+    if (isTransfer) {
+      if (toAccountId == null || toAccountId == accountId) {
+        throw ArgumentError('a transfer needs two different accounts');
+      }
+      final to = await (select(
+        accounts,
+      )..where((a) => a.id.equals(toAccountId))).getSingle();
+      if (to.currencyId == account.currencyId) toAmount = amount;
+      if (toAmount == null || toAmount <= 0) {
+        throw ArgumentError('a transfer between currencies needs both amounts');
+      }
+    } else if (categoryId == null) {
+      throw ArgumentError('an expense or income needs a category');
+    }
+    final now = DateTime.now();
+    final values = RecurringsCompanion(
+      dirty: const Value(true),
+      type: Value(type.name),
+      frequency: Value(frequency.name),
+      amount: Value(amount),
+      currencyId: Value(account.currencyId),
+      accountId: Value(accountId),
+      categoryId: Value(isTransfer ? null : categoryId),
+      toAccountId: Value(isTransfer ? toAccountId : null),
+      toAmount: Value(isTransfer ? toAmount : null),
+      startDate: Value(dayOf(startDate)),
+      note: Value(note.trim()),
+      updatedAt: Value(now),
+    );
+    final planId = id ?? newId();
+    if (id == null) {
+      await into(recurrings).insert(
+        values.copyWith(
+          id: Value(planId),
+          createdBy: Value(currentUser()),
+          createdAt: Value(now),
+        ),
+      );
+    } else {
+      await (update(recurrings)..where((r) => r.id.equals(id))).write(values);
+    }
+    return planId;
+  }
+
+  /// Stops a repeating payment. Entries already added stay.
+  Future<void> deleteRecurring(String id) =>
+      (update(recurrings)..where((r) => r.id.equals(id))).write(
+        RecurringsCompanion(
+          dirty: const Value(true),
+          deleted: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Adds [plan]'s payment due on [due] with the amounts and day given (the
+  /// plan's own unless changed).
+  Future<String> addDuePayment(
+    Recurring plan,
+    DateTime due, {
+    int? amount,
+    int? toAmount,
+    DateTime? date,
+    String? note,
+    String? categoryId,
+  }) => saveEntry(
+    id: occurrenceId(plan.id, due),
+    recurringId: plan.id,
+    type: EntryType.values.byName(plan.type),
+    amount: amount ?? plan.amount,
+    accountId: plan.accountId,
+    categoryId: categoryId ?? plan.categoryId,
+    toAccountId: plan.toAccountId,
+    toAmount: toAmount ?? plan.toAmount,
+    date: date ?? due,
+    note: note ?? plan.note,
+  );
+
+  /// Skips [plan]'s payment due on [due]: a deleted entry marks the day as
+  /// handled on every phone, and no money moves.
+  Future<void> skipDuePayment(Recurring plan, DateTime due) async {
+    final id = occurrenceId(plan.id, due);
+    final now = DateTime.now();
+    await into(entries).insert(
+      EntriesCompanion.insert(
+        id: id,
+        type: plan.type,
+        amount: plan.amount,
+        currencyId: plan.currencyId,
+        accountId: plan.accountId,
+        categoryId: Value(plan.categoryId),
+        toAccountId: Value(plan.toAccountId),
+        toAmount: Value(plan.toAmount),
+        recurringId: Value(plan.id),
+        date: dayOf(due),
+        note: Value(plan.note),
+        createdBy: Value(currentUser()),
+        createdAt: now,
+        updatedAt: now,
+        deleted: const Value(true),
+        dirty: const Value(true),
+      ),
+      mode: InsertMode.insertOrIgnore,
+    );
+  }
 
   // ------------------------------------------------------------------- debts
 
@@ -1208,6 +1421,15 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(recurrings)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindRecurring, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(entries)
                 ..where((x) => x.dirty.equals(true))
                 ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
@@ -1253,6 +1475,10 @@ ORDER BY a.sort_order, a.created_at
           await (update(debts)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const DebtsCompanion(dirty: Value(false)));
+        case kindRecurring:
+          await (update(recurrings)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const RecurringsCompanion(dirty: Value(false)));
         case kindEntry:
           await (update(entries)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -1322,6 +1548,15 @@ ORDER BY a.sort_order, a.created_at
             if (keepLocal(local?.dirty, local?.updatedAt)) continue;
             json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
             await into(debts).insertOnConflictUpdate(Debt.fromJson(json));
+          case kindRecurring:
+            final local = await (select(
+              recurrings,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
+            await into(
+              recurrings,
+            ).insertOnConflictUpdate(Recurring.fromJson(json));
           case kindEntry:
             final local = await (select(
               entries,
@@ -1342,6 +1577,7 @@ ORDER BY a.sort_order, a.created_at
   Future<void> dropSynced() => transaction(() async {
     await (delete(entries)..where((x) => x.dirty.equals(false))).go();
     await (delete(debts)..where((x) => x.dirty.equals(false))).go();
+    await (delete(recurrings)..where((x) => x.dirty.equals(false))).go();
     await (delete(goals)..where((x) => x.dirty.equals(false))).go();
     await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
@@ -1355,6 +1591,7 @@ ORDER BY a.sort_order, a.created_at
   Future<void> wipeAll() => transaction(() async {
     await delete(entries).go();
     await delete(debts).go();
+    await delete(recurrings).go();
     await delete(goals).go();
     await delete(budgets).go();
     await delete(accounts).go();

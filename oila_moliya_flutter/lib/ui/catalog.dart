@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../data/debt_math.dart';
 import '../data/rates.dart';
+import '../data/recurring_math.dart';
 
 /// The phone's currencies, accounts (with balances) and categories, kept up
 /// to date from the local database and shared with every screen.
@@ -19,6 +20,8 @@ class Catalog {
     this.rateList = const [],
     this.debtList = const [],
     this.debtEntries = const [],
+    this.recurringList = const [],
+    this.handledDueIds = const {},
   });
 
   final AppDatabase db;
@@ -42,6 +45,26 @@ class Catalog {
   };
 
   DebtStatus? debt(String? id) => id == null ? null : _debtById[id];
+
+  /// The repeating payments this person may see, and the ids of the entries
+  /// made from them (added or skipped due days).
+  final List<Recurring> recurringList;
+  final Set<String> handledDueIds;
+
+  /// Every repeating payment with its due days, the due ones first. Worked
+  /// out for today when the catalog is made.
+  late final List<RecurringStatus> recurrings = recurringStatuses(
+    recurringList,
+    handledDueIds,
+    DateTime.now(),
+  );
+
+  RecurringStatus? recurring(String? id) {
+    for (final r in recurrings) {
+      if (r.plan.id == id) return r;
+    }
+    return null;
+  }
 
   /// The rates, ready to turn other currencies into the main one.
   late final RateBook rates = RateBook(
@@ -147,6 +170,8 @@ class _CatalogScopeState extends State<CatalogScope> {
   List<Rate>? _rates;
   List<Debt>? _debts;
   List<Entry>? _debtEntries;
+  List<Recurring>? _recurrings;
+  Set<String>? _handled;
   String? _main;
   bool _mainLoaded = false;
   Catalog? _catalog;
@@ -163,6 +188,8 @@ class _CatalogScopeState extends State<CatalogScope> {
       ..add(db.watchRates().listen((v) => _set(() => _rates = v)))
       ..add(db.watchDebts().listen((v) => _set(() => _debts = v)))
       ..add(db.watchDebtEntries().listen((v) => _set(() => _debtEntries = v)))
+      ..add(db.watchRecurrings().listen((v) => _set(() => _recurrings = v)))
+      ..add(db.watchRecurringEntryIds().listen((v) => _set(() => _handled = v)))
       ..add(
         db
             .watchSetting(settingMainCurrency)
@@ -185,6 +212,8 @@ class _CatalogScopeState extends State<CatalogScope> {
           _rates != null &&
           _debts != null &&
           _debtEntries != null &&
+          _recurrings != null &&
+          _handled != null &&
           _mainLoaded) {
         _catalog = Catalog(
           db: widget.db,
@@ -195,6 +224,8 @@ class _CatalogScopeState extends State<CatalogScope> {
           rateList: _rates!,
           debtList: _debts!,
           debtEntries: _debtEntries!,
+          recurringList: _recurrings!,
+          handledDueIds: _handled!,
         );
       }
     });

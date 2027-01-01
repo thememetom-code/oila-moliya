@@ -20,7 +20,10 @@ Future<void> pass(AppDatabase from, AppDatabase to, String fromUser) async {
         data: c.data,
         deleted: c.deleted,
         updatedAt: c.updatedAt,
-        createdBy: c.kind == kindEntry || c.kind == kindDebt ? fromUser : null,
+        createdBy:
+            c.kind == kindEntry || c.kind == kindDebt || c.kind == kindRecurring
+            ? fromUser
+            : null,
       ),
   ]);
   await from.markSent(changes);

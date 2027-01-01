@@ -120,6 +120,7 @@ const kindBudget = 'budget';
 const kindGoal = 'goal';
 const kindRate = 'rate';
 const kindDebt = 'debt';
+const kindRecurring = 'recurring';
 const kindEntry = 'entry';
 
 /// Entry types that move money for a debt: lending or paying back what was
@@ -135,6 +136,7 @@ const syncKinds = [
   kindBudget,
   kindGoal,
   kindDebt,
+  kindRecurring,
   kindEntry,
 ];
 
@@ -148,6 +150,12 @@ bool isSetupKind(String kind) =>
 
 /// Monthly limits and savings goals, changed by those who manage budgets.
 bool isBudgetKind(String kind) => kind == kindBudget || kind == kindGoal;
+
+/// How often a repeating payment comes due.
+const recurringFrequencies = ['weekly', 'monthly', 'yearly'];
+
+/// Entry types a repeating payment can make.
+const recurringEntryTypes = ['expense', 'income', 'transfer'];
 
 /// Everyone keeps their own debts; the owner and those who see every
 /// account (Admins) see the whole family's.

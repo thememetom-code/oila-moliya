@@ -90,6 +90,7 @@ class EntryTile extends StatelessWidget {
             : scheme.onSurface;
     }
     if (entry.note.isNotEmpty) subtitle = '$subtitle · ${entry.note}';
+    if (entry.recurringId != null) subtitle = 'Takroriy · $subtitle';
     // In a family, each entry shows who made it.
     final access = FamilyScope.of(context);
     final who = access.isShared ? access.nameOf(entry.createdBy) : null;
