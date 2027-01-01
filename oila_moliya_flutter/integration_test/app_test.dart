@@ -55,13 +55,18 @@ void main() {
       await tester.tap(find.byKey(Key('key-$k')));
       await tester.pump();
     }
+    // Every category shows whole and a tap picks it (none cut off).
+    for (final name in const ['Maktab', 'Sogʻliq', 'Kiyim', 'Boshqa']) {
+      await tester.tap(find.text(name), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      final chip = tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text(name), matching: find.byType(ChoiceChip)),
+      );
+      expect(chip.selected, isTrue, reason: name);
+    }
     await tester.tap(find.text('Bozor'), warnIfMissed: false);
     await tester.pumpAndSettle();
     await binding.takeScreenshot('2-yangi-amal');
-    // Every category shows whole and takes a tap (none cut off).
-    for (final name in const ['Maktab', 'Sogʻliq', 'Kiyim', 'Boshqa']) {
-      expect(find.text(name).hitTestable(), findsOneWidget, reason: name);
-    }
     await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
