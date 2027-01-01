@@ -58,6 +58,12 @@ void main() {
     await tester.tap(find.text('Bozor'), warnIfMissed: false);
     await tester.pumpAndSettle();
     await binding.takeScreenshot('2-yangi-amal');
+    // Every category shows whole and takes a tap (none cut off).
+    for (final name in const ['Maktab', 'Sogʻliq', 'Kiyim', 'Boshqa']) {
+      expect(find.text(name).hitTestable(), findsOneWidget, reason: name);
+    }
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
     await pumpUntil(tester, total('−45\u00A0000\u00A0soʻm'));
     await tester.pumpAndSettle();
@@ -85,6 +91,8 @@ void main() {
     for (final k in ['1', '000', '000']) {
       await tester.tap(find.byKey(Key('key-$k')));
     }
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
     await pumpUntil(tester, total('1\u00A0000\u00A0000\u00A0soʻm'));
     await tester.pumpAndSettle();
@@ -230,6 +238,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await binding.takeScreenshot('F-ichki-toifa-amal');
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Amallar').last);
@@ -267,6 +277,8 @@ void main() {
     await tester.tap(find.text('Bozor'), warnIfMissed: false);
     await tester.pumpAndSettle();
     await binding.takeScreenshot('H-chekdan-amal');
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
 
@@ -302,6 +314,8 @@ void main() {
             w.data == '12\u00A0500 soʻm',
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
     await pumpUntil(tester, find.text('Hamma cheklar toʻldirilgan.'));
@@ -359,6 +373,8 @@ void main() {
     await binding.takeScreenshot('K-takroriy-amal');
     await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));
     var plans = <Recurring>[];
     for (var i = 0; i < 50 && plans.isEmpty; i++) {
@@ -382,6 +398,8 @@ void main() {
     await pumpUntil(tester, find.byKey(const Key('due-subtitle')));
     await tester.pumpAndSettle();
     await binding.takeScreenshot('M-tolovni-qoshish');
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-save')));

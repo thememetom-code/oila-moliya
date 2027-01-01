@@ -272,6 +272,9 @@ class _AppShellState extends State<AppShell> {
         tooltip: 'Qoʻshish',
         key: const Key('add-entry'),
         elevation: 2,
+        // Round so it sits in the bottom bar's notch. Only this button is
+        // round: the labelled buttons on other screens keep their pill shape.
+        shape: const CircleBorder(),
         onPressed: () => showEntrySheet(context),
         child: const Icon(Icons.add_rounded, size: 32),
       ),

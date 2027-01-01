@@ -924,6 +924,7 @@ class _EntrySheetState extends State<EntrySheet> {
             children: [
               ActionChip(
                 key: const Key('entry-account'),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 avatar: const Icon(Icons.account_balance_wallet_outlined),
                 label: Text(
                   _type == EntryType.transfer
@@ -936,6 +937,7 @@ class _EntrySheetState extends State<EntrySheet> {
               if (_type == EntryType.transfer)
                 ActionChip(
                   key: const Key('entry-to-account'),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   avatar: const Icon(Icons.arrow_forward_rounded),
                   label: Text(
                     'Qayerga: ${catalog.account(_toAccountId ?? '')?.account.name ?? '—'}',
@@ -944,6 +946,7 @@ class _EntrySheetState extends State<EntrySheet> {
                 ),
               ActionChip(
                 key: const Key('entry-date'),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 avatar: const Icon(Icons.calendar_today_rounded),
                 label: Text(_dateLabel()),
                 onPressed: _pickDate,
@@ -951,6 +954,7 @@ class _EntrySheetState extends State<EntrySheet> {
               if (_planMode || (!_editing && !_addingDue))
                 ActionChip(
                   key: const Key('entry-repeat'),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   avatar: Icon(
                     Icons.event_repeat_rounded,
                     color: _frequency == null ? null : scheme.primary,
@@ -963,6 +967,7 @@ class _EntrySheetState extends State<EntrySheet> {
                   onPressed: _pickFrequency,
                 ),
               ActionChip(
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 avatar: const Icon(Icons.notes_rounded),
                 label: Text(
                   _note.isEmpty ? 'Izoh' : _note,
@@ -1113,32 +1118,32 @@ class _CategoryPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: subs.isEmpty ? 132 : 92),
-          child: SingleChildScrollView(
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final c in mains)
-                  ChoiceChip(
-                    avatar: Icon(categoryIcon(c.icon), color: Color(c.color)),
-                    label: Text(c.name),
-                    selected: c.id == mainId,
-                    showCheckmark: false,
-                    onSelected: (_) => onSelected(c.id),
-                  ),
-              ],
-            ),
-          ),
+        // Every category is shown in full. Compact chips keep the grid short;
+        // on small screens the whole sheet scrolls instead of the grid.
+        Wrap(
+          key: const Key('entry-categories'),
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final c in mains)
+              ChoiceChip(
+                avatar: Icon(categoryIcon(c.icon), color: Color(c.color)),
+                label: Text(c.name),
+                selected: c.id == mainId,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onSelected: (_) => onSelected(c.id),
+              ),
+          ],
         ),
         if (main != null && subs.isNotEmpty) ...[
           const SizedBox(height: 6),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              key: const Key('entry-subcategories'),
-              scrollDirection: Axis.horizontal,
+          // Sized by its chips, so a large text size never cuts them off.
+          SingleChildScrollView(
+            key: const Key('entry-subcategories'),
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
@@ -1147,6 +1152,7 @@ class _CategoryPicker extends StatelessWidget {
                     selected: selectedId == main.id,
                     showCheckmark: false,
                     visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     onSelected: (_) => onSelected(main.id),
                   ),
                 ),
@@ -1163,6 +1169,7 @@ class _CategoryPicker extends StatelessWidget {
                       selected: c.id == selectedId,
                       showCheckmark: false,
                       visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onSelected: (_) => onSelected(c.id),
                     ),
                   ),

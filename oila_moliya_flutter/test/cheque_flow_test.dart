@@ -45,6 +45,7 @@ void main() {
     expect(find.text('NAMUNA FOOD'), findsOneWidget);
     expect(find.text('13-noyabr 2026'), findsOneWidget);
     await tester.tap(find.text('Bozor'));
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     await settle(tester);
     expect(find.text('Saqlandi'), findsOneWidget);
@@ -79,6 +80,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('12\u00A0500 soʻm'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     await settle(tester);
     expect(find.text('Hamma cheklar toʻldirilgan.'), findsOneWidget);

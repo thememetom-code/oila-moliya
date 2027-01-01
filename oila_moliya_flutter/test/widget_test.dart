@@ -63,6 +63,7 @@ void main() {
     expect(find.text('Yangi amal'), findsOneWidget);
 
     // Saving with no amount explains what is missing.
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
     expect(find.text('Summani kiriting'), findsOneWidget);
@@ -73,6 +74,7 @@ void main() {
     await tester.pump();
     expect(find.text('45\u00A0000 soʻm'), findsOneWidget);
     await tester.tap(find.text('Bozor'));
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
 
@@ -120,6 +122,7 @@ void main() {
     for (final k in ['1', '5', '000']) {
       await tester.tap(find.byKey(Key('key-$k')));
     }
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     await tester.pumpAndSettle();
     expect(find.text('−15\u00A0000\u00A0soʻm'), findsWidgets);
@@ -406,6 +409,7 @@ void main() {
     expect(find.byKey(const Key('entry-subcategories')), findsOneWidget);
     await tester.tap(find.text('Matematika'));
     await settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     await settle(tester);
 
@@ -653,5 +657,92 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await settle(tester);
     expect(find.byKey(const Key('recurring-due-banner')), findsNothing);
+  });
+  // Tom's phone: 1100 x 2442 pixels at 2.75 (about 400 x 888), large text.
+  Future<AppDatabase> pumpLargeText(WidgetTester tester) async {
+    final db = await pumpApp(tester);
+    tester.view.physicalSize = const Size(1100, 2442);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    return db;
+  }
+
+  /// Every expense category chip is whole inside the screen, above the keypad,
+  /// and a tap lands on it.
+  void expectAllCategoriesWhole(WidgetTester tester) {
+    final screen = Offset.zero & tester.view.physicalSize / 2.75;
+    final keypadTop = tester.getRect(find.byKey(const Key('key-1'))).top;
+    for (final name in const [
+      'Oziq-ovqat',
+      'Bozor',
+      'Transport',
+      'Kommunal',
+      'Maktab',
+      'Sogʻliq',
+      'Kiyim',
+      'Toʻy va sovgʻalar',
+      'Boshqa',
+    ]) {
+      final chip = find.ancestor(
+        of: find.text(name),
+        matching: find.byType(ChoiceChip),
+      );
+      final rect = tester.getRect(chip);
+      expect(
+        screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
+        isTrue,
+        reason: '$name is cut off: $rect',
+      );
+      expect(rect.bottom, lessThan(keypadTop), reason: '$name under keypad');
+      expect(chip.hitTestable(), findsOneWidget, reason: '$name not tappable');
+    }
+  }
+
+  testWidgets('with large text every category shows whole in the Add sheet '
+      'and the repeating payment sheet', (tester) async {
+    await pumpLargeText(tester);
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await settle(tester);
+    expect(find.text('Yangi amal'), findsOneWidget);
+    expectAllCategoriesWhole(tester);
+    // Kiyim has its own icon, not the "other" one.
+    final kiyim = tester.widget<ChoiceChip>(
+      find.ancestor(of: find.text('Kiyim'), matching: find.byType(ChoiceChip)),
+    );
+    expect((kiyim.avatar! as Icon).icon, Icons.dry_cleaning_rounded);
+    await tester.tap(find.text('Kiyim'));
+    await settle(tester);
+    expectAllCategoriesWhole(tester);
+    Navigator.of(tester.element(find.text('Yangi amal'))).pop();
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('menu')));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Takroriy toʻlovlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Takroriy toʻlovlar'));
+    await settle(tester);
+    await tester.tap(find.text('Qoʻshish'));
+    await settle(tester);
+    expect(find.text('Yangi takroriy toʻlov'), findsOneWidget);
+    expectAllCategoriesWhole(tester);
+  });
+
+  testWidgets('the Hisob qoʻshish button is a pill with its label inside, and '
+      'the Home add button stays round', (tester) async {
+    await pumpLargeText(tester);
+    final add = tester.getRect(find.byKey(const Key('add-entry')));
+    expect(add.width, moreOrLessEquals(add.height));
+    await tester.tap(find.text('Boshqarish'));
+    await tester.pumpAndSettle();
+    final button = tester.getRect(find.byType(FloatingActionButton));
+    final label = tester.getRect(find.text('Hisob qoʻshish'));
+    expect(button.width, greaterThan(button.height * 2));
+    expect(
+      button.contains(label.topLeft) && button.contains(label.bottomRight),
+      isTrue,
+      reason: 'label $label outside button $button',
+    );
   });
 }

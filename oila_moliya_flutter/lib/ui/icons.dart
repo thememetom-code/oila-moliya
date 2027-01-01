@@ -11,7 +11,7 @@ const categoryIcons = <String, IconData>{
   'utilities': Icons.bolt_rounded,
   'school': Icons.school_rounded,
   'health': Icons.medical_services_rounded,
-  'clothes': Icons.checkroom_rounded,
+  'clothes': Icons.dry_cleaning_rounded,
   'gift': Icons.card_giftcard_rounded,
   'salary': Icons.work_rounded,
   'business': Icons.storefront_rounded,
