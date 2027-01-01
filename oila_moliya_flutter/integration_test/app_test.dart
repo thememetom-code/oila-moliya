@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:oila_moliya/cheque/cheque_screen.dart';
 import 'package:oila_moliya/data/database.dart';
 import 'package:oila_moliya/main.dart';
+import 'package:oila_moliya/notify/debt_reminders.dart';
 import 'package:oila_moliya/ui/home_tab.dart';
 import 'package:oila_moliya/ui/shell.dart';
 
@@ -38,6 +39,8 @@ void main() {
   testWidgets('add, change and delete an entry on a phone', (tester) async {
     Intl.defaultLocale = 'uz';
     await initializeDateFormatting('uz');
+    // The system's question about notifications would cover the app.
+    DebtReminders.askForPermission = false;
     final db = AppDatabase.onPhone(currentUser: () => 'ui-check');
     await tester.pumpWidget(OilaMoliyaApp(db: db, home: const AppShell()));
     await pumpUntil(tester, find.text('Jami pul'));

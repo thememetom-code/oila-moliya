@@ -25,6 +25,10 @@ class DebtReminders {
   static bool enabled =
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  /// Set in the phone test, where the system's question about
+  /// notifications would cover the app.
+  static bool askForPermission = true;
+
   static const _payloadPrefix = 'debt:';
 
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -47,7 +51,7 @@ class DebtReminders {
 
   /// Asks once for leave to show notifications (Android 13 on).
   Future<void> askPermission() async {
-    if (!enabled) return;
+    if (!enabled || !askForPermission) return;
     try {
       await _init();
       await _android?.requestNotificationsPermission();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -619,6 +621,7 @@ class _EntrySheetState extends State<EntrySheet> {
           : _categoryIds[_type];
       final toAccountId = _type == EntryType.transfer ? _toAccountId : null;
       String message;
+      var askForReminders = false;
       if (_planMode) {
         final plan = widget.plan;
         await catalog.db.saveRecurring(
@@ -635,7 +638,8 @@ class _EntrySheetState extends State<EntrySheet> {
           startDate: plan != null && !_dateChanged ? plan.startDate : _date,
           note: _note,
         );
-        await DebtReminders.instance.askPermission();
+        // Asked once the sheet has closed.
+        askForReminders = true;
         message = plan == null
             ? 'Takroriy toʻlov qoʻshildi'
             : 'Takroriy toʻlov oʻzgartirildi';
@@ -668,7 +672,8 @@ class _EntrySheetState extends State<EntrySheet> {
             note: _note,
           );
           entryId = occurrenceId(recurringId, _date);
-          await DebtReminders.instance.askPermission();
+          // Asked once the sheet has closed.
+          askForReminders = true;
         }
         await catalog.db.saveEntry(
           id: entryId,
@@ -690,6 +695,7 @@ class _EntrySheetState extends State<EntrySheet> {
             ? 'Saqlandi. Keyingi safar eslatamiz.'
             : 'Saqlandi';
       }
+      if (askForReminders) unawaited(DebtReminders.instance.askPermission());
       if (mounted) Navigator.pop(context, message);
     } catch (_) {
       if (!mounted) return;
