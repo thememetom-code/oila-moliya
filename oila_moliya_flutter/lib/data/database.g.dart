@@ -1923,6 +1923,17 @@ class $CategoriesTable extends Categories
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _parentIdMeta = const VerificationMeta(
+    'parentId',
+  );
+  @override
+  late final GeneratedColumn<String> parentId = GeneratedColumn<String>(
+    'parent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -1971,6 +1982,7 @@ class $CategoriesTable extends Categories
     color,
     hidden,
     sortOrder,
+    parentId,
     updatedAt,
     deleted,
     dirty,
@@ -2036,6 +2048,12 @@ class $CategoriesTable extends Categories
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('parent_id')) {
+      context.handle(
+        _parentIdMeta,
+        parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -2093,6 +2111,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      parentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_id'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -2124,6 +2146,10 @@ class Category extends DataClass implements Insertable<Category> {
   final int color;
   final bool hidden;
   final int sortOrder;
+
+  /// The main category this one sits under, or null for a main category.
+  /// Only one level: a subcategory has no subcategories of its own.
+  final String? parentId;
   final DateTime updatedAt;
   final bool deleted;
 
@@ -2137,6 +2163,7 @@ class Category extends DataClass implements Insertable<Category> {
     required this.color,
     required this.hidden,
     required this.sortOrder,
+    this.parentId,
     required this.updatedAt,
     required this.deleted,
     required this.dirty,
@@ -2151,6 +2178,9 @@ class Category extends DataClass implements Insertable<Category> {
     map['color'] = Variable<int>(color);
     map['hidden'] = Variable<bool>(hidden);
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || parentId != null) {
+      map['parent_id'] = Variable<String>(parentId);
+    }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
     map['dirty'] = Variable<bool>(dirty);
@@ -2166,6 +2196,9 @@ class Category extends DataClass implements Insertable<Category> {
       color: Value(color),
       hidden: Value(hidden),
       sortOrder: Value(sortOrder),
+      parentId: parentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentId),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
       dirty: Value(dirty),
@@ -2185,6 +2218,7 @@ class Category extends DataClass implements Insertable<Category> {
       color: serializer.fromJson<int>(json['color']),
       hidden: serializer.fromJson<bool>(json['hidden']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      parentId: serializer.fromJson<String?>(json['parentId']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
       dirty: serializer.fromJson<bool>(json['dirty']),
@@ -2201,6 +2235,7 @@ class Category extends DataClass implements Insertable<Category> {
       'color': serializer.toJson<int>(color),
       'hidden': serializer.toJson<bool>(hidden),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'parentId': serializer.toJson<String?>(parentId),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
       'dirty': serializer.toJson<bool>(dirty),
@@ -2215,6 +2250,7 @@ class Category extends DataClass implements Insertable<Category> {
     int? color,
     bool? hidden,
     int? sortOrder,
+    Value<String?> parentId = const Value.absent(),
     DateTime? updatedAt,
     bool? deleted,
     bool? dirty,
@@ -2226,6 +2262,7 @@ class Category extends DataClass implements Insertable<Category> {
     color: color ?? this.color,
     hidden: hidden ?? this.hidden,
     sortOrder: sortOrder ?? this.sortOrder,
+    parentId: parentId.present ? parentId.value : this.parentId,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
     dirty: dirty ?? this.dirty,
@@ -2239,6 +2276,7 @@ class Category extends DataClass implements Insertable<Category> {
       color: data.color.present ? data.color.value : this.color,
       hidden: data.hidden.present ? data.hidden.value : this.hidden,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
@@ -2255,6 +2293,7 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('color: $color, ')
           ..write('hidden: $hidden, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('parentId: $parentId, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('dirty: $dirty')
@@ -2271,6 +2310,7 @@ class Category extends DataClass implements Insertable<Category> {
     color,
     hidden,
     sortOrder,
+    parentId,
     updatedAt,
     deleted,
     dirty,
@@ -2286,6 +2326,7 @@ class Category extends DataClass implements Insertable<Category> {
           other.color == this.color &&
           other.hidden == this.hidden &&
           other.sortOrder == this.sortOrder &&
+          other.parentId == this.parentId &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted &&
           other.dirty == this.dirty);
@@ -2299,6 +2340,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<int> color;
   final Value<bool> hidden;
   final Value<int> sortOrder;
+  final Value<String?> parentId;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
   final Value<bool> dirty;
@@ -2311,6 +2353,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.color = const Value.absent(),
     this.hidden = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.parentId = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
     this.dirty = const Value.absent(),
@@ -2324,6 +2367,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     required int color,
     this.hidden = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.parentId = const Value.absent(),
     required DateTime updatedAt,
     this.deleted = const Value.absent(),
     this.dirty = const Value.absent(),
@@ -2342,6 +2386,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<int>? color,
     Expression<bool>? hidden,
     Expression<int>? sortOrder,
+    Expression<String>? parentId,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
     Expression<bool>? dirty,
@@ -2355,6 +2400,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (color != null) 'color': color,
       if (hidden != null) 'hidden': hidden,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (parentId != null) 'parent_id': parentId,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
       if (dirty != null) 'dirty': dirty,
@@ -2370,6 +2416,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<int>? color,
     Value<bool>? hidden,
     Value<int>? sortOrder,
+    Value<String?>? parentId,
     Value<DateTime>? updatedAt,
     Value<bool>? deleted,
     Value<bool>? dirty,
@@ -2383,6 +2430,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       color: color ?? this.color,
       hidden: hidden ?? this.hidden,
       sortOrder: sortOrder ?? this.sortOrder,
+      parentId: parentId ?? this.parentId,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
       dirty: dirty ?? this.dirty,
@@ -2414,6 +2462,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (parentId.present) {
+      map['parent_id'] = Variable<String>(parentId.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -2439,6 +2490,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('color: $color, ')
           ..write('hidden: $hidden, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('parentId: $parentId, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('dirty: $dirty, ')
@@ -6434,6 +6486,7 @@ typedef $$CategoriesTableCreateCompanionBuilder =
       required int color,
       Value<bool> hidden,
       Value<int> sortOrder,
+      Value<String?> parentId,
       required DateTime updatedAt,
       Value<bool> deleted,
       Value<bool> dirty,
@@ -6448,6 +6501,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder =
       Value<int> color,
       Value<bool> hidden,
       Value<int> sortOrder,
+      Value<String?> parentId,
       Value<DateTime> updatedAt,
       Value<bool> deleted,
       Value<bool> dirty,
@@ -6495,6 +6549,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentId => $composableBuilder(
+    column: $table.parentId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6558,6 +6617,11 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -6604,6 +6668,9 @@ class $$CategoriesTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  GeneratedColumn<String> get parentId =>
+      $composableBuilder(column: $table.parentId, builder: (column) => column);
+
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
@@ -6649,6 +6716,7 @@ class $$CategoriesTableTableManager
                 Value<int> color = const Value.absent(),
                 Value<bool> hidden = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> parentId = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
@@ -6661,6 +6729,7 @@ class $$CategoriesTableTableManager
                 color: color,
                 hidden: hidden,
                 sortOrder: sortOrder,
+                parentId: parentId,
                 updatedAt: updatedAt,
                 deleted: deleted,
                 dirty: dirty,
@@ -6675,6 +6744,7 @@ class $$CategoriesTableTableManager
                 required int color,
                 Value<bool> hidden = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String?> parentId = const Value.absent(),
                 required DateTime updatedAt,
                 Value<bool> deleted = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
@@ -6687,6 +6757,7 @@ class $$CategoriesTableTableManager
                 color: color,
                 hidden: hidden,
                 sortOrder: sortOrder,
+                parentId: parentId,
                 updatedAt: updatedAt,
                 deleted: deleted,
                 dirty: dirty,

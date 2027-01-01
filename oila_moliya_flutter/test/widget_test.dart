@@ -352,6 +352,75 @@ void main() {
     expect(find.text('88%'), findsOneWidget);
   });
 
+  testWidgets('a subcategory is added under Toifalar, picked for an expense '
+      'and shown split under its main category in Hisobot', (tester) async {
+    final db = await pumpApp(tester);
+    final tutors = (await tester.runAsync(
+      () => db.saveCategory(
+        name: 'Repetitor',
+        kind: EntryType.expense,
+        icon: 'school',
+        color: 0xFF8E5BD6,
+      ),
+    ))!;
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('menu')));
+    await settle(tester);
+    await tester.tap(find.text('Toifalar'));
+    await settle(tester);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('add-subcategory-Repetitor')),
+    );
+    await tester.tap(find.byKey(const ValueKey('add-subcategory-Repetitor')));
+    await settle(tester);
+    expect(find.text('Yangi ichki toifa'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Matematika');
+    await tester.tap(find.text('Saqlash'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('category-Matematika')), findsOneWidget);
+    final maths = (await tester.runAsync(
+      () => db.watchCategories().first,
+    ))!.firstWhere((c) => c.name == 'Matematika');
+    expect(maths.parentId, tutors);
+    // Back to the tabs.
+    Navigator.of(
+      tester.element(find.byKey(const ValueKey('category-Matematika'))),
+    ).pop();
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await settle(tester);
+    for (final k in ['3', '0', '0', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+    }
+    // The subcategories show once their main category is picked.
+    expect(find.byKey(const Key('entry-subcategories')), findsNothing);
+    await tester.ensureVisible(find.text('Repetitor'));
+    await tester.tap(find.text('Repetitor'));
+    await settle(tester);
+    expect(find.byKey(const Key('entry-subcategories')), findsOneWidget);
+    await tester.tap(find.text('Matematika'));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+
+    await tester.tap(find.text('Amallar').last);
+    await settle(tester);
+    expect(find.text('Repetitor · Matematika'), findsOneWidget);
+
+    await tester.tap(find.text('Hisobot').last);
+    await settle(tester);
+    final mainRow = find.byKey(ValueKey('report-exp-$tutors'));
+    expect(mainRow, findsOneWidget);
+    final subRow = find.byKey(ValueKey('report-exp-sub-${maths.id}'));
+    expect(subRow, findsNothing);
+    await tester.ensureVisible(mainRow);
+    await tester.tap(mainRow);
+    await settle(tester);
+    expect(subRow, findsOneWidget);
+  });
+
   testWidgets('a debt is lent from the Qarzlar screen, shows under the Home '
       'total and is paid back in part', (tester) async {
     final db = await pumpApp(tester);

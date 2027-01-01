@@ -41,6 +41,12 @@ first version plan".
   it, and a banner when a repayment day has come; the phone also shows a notification at 9:00
   on that day (`lib/notify`). Apps before 0.7.0 use `SyncEndpoint.pull`, which leaves debts
   out; 0.7.0 uses `pullWithDebts`.
+- **Subcategories (0.8.0):** a category can have subcategories one level deep (Toifalar > + beside a
+  category), such as Matematika under Repetitor. An entry goes on the main category or on one of
+  its subcategories. Limits are set on main categories and their bars count the subcategories
+  too; Hisobot shows main categories, and a tap opens the split. A category record carries
+  `parentId`; the server keeps it as sent and needs no change, and the app adds subcategory money
+  up under the main category. Apps before 0.8.0 show subcategories as main categories.
 
 ## Working on it
 

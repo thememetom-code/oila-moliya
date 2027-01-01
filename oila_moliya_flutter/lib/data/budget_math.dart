@@ -50,9 +50,27 @@ class CategoryBudgetLine {
       limit == null ? 0 : (spent / limit!.amount).clamp(0.0, 1.0).toDouble();
 }
 
+/// [spent] with each subcategory's money moved onto its main category.
+SpentByCategory rollUpSubcategories(
+  SpentByCategory spent,
+  Iterable<Category> categories,
+) {
+  final parents = subcategoryParents(categories);
+  if (parents.isEmpty) return spent;
+  final out = <String, Map<String, int>>{};
+  for (final e in spent.entries) {
+    final id = parents[e.key] ?? e.key;
+    for (final v in e.value.entries) {
+      addSpent(out, id, v.key, v.value);
+    }
+  }
+  return out;
+}
+
 /// The Byudjet tab's lines for one month: every expense category with a
 /// limit, then those without one that have spending, from [spent]
-/// (category id -> currency id -> amount).
+/// (category id -> currency id -> amount). Limits are set on main
+/// categories, and a main category's line counts its subcategories too.
 List<CategoryBudgetLine> budgetLines({
   required List<Category> categories,
   required Iterable<Budget> budgets,
@@ -61,9 +79,12 @@ List<CategoryBudgetLine> budgetLines({
   required String? mainCurrencyId,
   RateBook? rates,
 }) {
+  final parents = subcategoryParents(categories);
+  spent = rollUpSubcategories(spent, categories);
   final lines = <CategoryBudgetLine>[];
   for (final c in categories) {
     if (c.kind != EntryType.expense.name) continue;
+    if (parents.containsKey(c.id)) continue;
     final limit = limitFor(budgets, c.id, month);
     final currency = limit?.currencyId ?? mainCurrencyId;
     final byCurrency = Map<String, int>.of(spent[c.id] ?? const {});

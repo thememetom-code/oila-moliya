@@ -181,6 +181,58 @@ void main() {
     await tester.pumpAndSettle();
     await binding.takeScreenshot('D-asosiy-qarz');
 
+    // Subcategories: Repetitor under Maktab, then an expense on it.
+    await tester.tap(find.byKey(const Key('menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toifalar'));
+    await pumpUntil(
+      tester,
+      find.byKey(const ValueKey('add-subcategory-Maktab')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('add-subcategory-Maktab')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-subcategory-Maktab')));
+    await pumpUntil(tester, find.text('Yangi ichki toifa'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Repetitor');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Saqlash'));
+    await pumpUntil(tester, find.byKey(const ValueKey('category-Repetitor')));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('E-ichki-toifa');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await tester.pumpAndSettle();
+    for (final k in ['2', '0', '0', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('Maktab'));
+    await tester.tap(find.text('Maktab'));
+    await pumpUntil(tester, find.byKey(const Key('entry-subcategories')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('entry-subcategories')),
+        matching: find.text('Repetitor'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('F-ichki-toifa-amal');
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Amallar').last);
+    await pumpUntil(tester, find.text('Maktab · Repetitor'));
+    await tester.pumpAndSettle();
+    await binding.takeScreenshot('G-amallar-ichki-toifa');
+    await tester.tap(find.text('Asosiy').last);
+    await tester.pumpAndSettle();
+
     // A debt due tomorrow gets a phone reminder set on the phone itself.
     final cash = (await db.watchAccountBalances().first).first.account;
     final tomorrow = DateTime.now().add(const Duration(days: 1));

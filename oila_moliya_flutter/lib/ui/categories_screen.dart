@@ -58,33 +58,65 @@ class _CategoryList extends StatelessWidget {
   Widget build(BuildContext context) {
     final catalog = Catalog.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final list = catalog.categories.where((c) => c.kind == kind.name).toList();
+    final canManage = FamilyScope.of(context).canManageSetup;
+    final mains = catalog.categories
+        .where((c) => c.kind == kind.name && catalog.parentOf(c) == null)
+        .toList();
+
+    Widget tile(Category c, {required bool sub}) {
+      final hidden =
+          c.hidden || (sub && (catalog.parentOf(c)?.hidden ?? false));
+      return ListTile(
+        key: ValueKey('category-${c.name}'),
+        contentPadding: EdgeInsets.only(left: sub ? 56 : 16, right: 8),
+        leading: IconBadge(
+          icon: sub
+              ? Icons.subdirectory_arrow_right_rounded
+              : categoryIcon(c.icon),
+          color: hidden ? scheme.outline : Color(c.color),
+          size: sub ? 32 : 40,
+        ),
+        title: Text(
+          c.name,
+          style: TextStyle(color: hidden ? scheme.outline : null),
+        ),
+        subtitle: c.hidden ? const Text('Yashirilgan') : null,
+        trailing: sub || !canManage
+            ? null
+            : IconButton(
+                key: ValueKey('add-subcategory-${c.name}'),
+                tooltip: 'Ichki toifa qoʻshish',
+                icon: const Icon(Icons.add_rounded),
+                onPressed: () =>
+                    showCategoryEditor(context, kind: kind, parent: c),
+              ),
+        onTap: !canManage
+            ? null
+            : () => showCategoryEditor(context, kind: kind, category: c),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       children: [
+        if (canManage)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(
+              'Toifa yonidagi + orqali uning ichki toifasini qoʻshing, '
+              'masalan Repetitor ichida Matematika.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          ),
         Card(
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              for (final c in list)
-                ListTile(
-                  leading: IconBadge(
-                    icon: categoryIcon(c.icon),
-                    color: c.hidden ? scheme.outline : Color(c.color),
-                  ),
-                  title: Text(
-                    c.name,
-                    style: TextStyle(color: c.hidden ? scheme.outline : null),
-                  ),
-                  subtitle: c.hidden ? const Text('Yashirilgan') : null,
-                  onTap: !FamilyScope.of(context).canManageSetup
-                      ? null
-                      : () => showCategoryEditor(
-                          context,
-                          kind: kind,
-                          category: c,
-                        ),
-                ),
+              for (final c in mains) ...[
+                tile(c, sub: false),
+                for (final sub in catalog.subcategoriesOf(c.id))
+                  tile(sub, sub: true),
+              ],
             ],
           ),
         ),
@@ -94,16 +126,31 @@ class _CategoryList extends StatelessWidget {
 }
 
 /// Adds a category, or changes [category].
+/// With [parent], the new category is made as a subcategory of it.
 Future<void> showCategoryEditor(
   BuildContext context, {
   required EntryType kind,
   Category? category,
+  Category? parent,
 }) {
-  final db = Catalog.of(context).db;
+  final catalog = Catalog.of(context);
+  final db = catalog.db;
   final name = TextEditingController(text: category?.name ?? '');
-  var icon = category?.icon ?? 'other';
-  var color = category?.color ?? categoryColors.first;
+  var icon = category?.icon ?? parent?.icon ?? 'other';
+  var color = category?.color ?? parent?.color ?? categoryColors.first;
   var hidden = category?.hidden ?? false;
+  var parentId = category == null ? parent?.id : catalog.parentOf(category)?.id;
+  // A category with subcategories of its own stays a main category.
+  final hasSubs =
+      category != null && catalog.subcategoriesOf(category.id).isNotEmpty;
+  final parentChoices = catalog.categories
+      .where(
+        (c) =>
+            c.kind == kind.name &&
+            c.id != category?.id &&
+            catalog.parentOf(c) == null,
+      )
+      .toList();
   String? problem;
   return showModalBottomSheet<void>(
     context: context,
@@ -124,7 +171,11 @@ Future<void> showCategoryEditor(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                category == null ? 'Yangi toifa' : 'Toifani oʻzgartirish',
+                category != null
+                    ? 'Toifani oʻzgartirish'
+                    : parentId != null
+                    ? 'Yangi ichki toifa'
+                    : 'Yangi toifa',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -138,6 +189,30 @@ Future<void> showCategoryEditor(
                   border: OutlineInputBorder(),
                 ),
               ),
+              if (!hasSubs && parentChoices.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  key: const Key('category-parent'),
+                  initialValue: parentId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Qaysi toifa ichida',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Hech qaysi (asosiy toifa)'),
+                    ),
+                    for (final c in parentChoices)
+                      DropdownMenuItem<String?>(
+                        value: c.id,
+                        child: Text(c.name),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => parentId = v),
+                ),
+              ],
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -216,6 +291,14 @@ Future<void> showCategoryEditor(
                   if (category != null)
                     TextButton(
                       onPressed: () async {
+                        if (hasSubs) {
+                          setState(
+                            () => problem =
+                                'Bu toifaning ichki toifalari bor. Avval '
+                                'ularni oʻchiring yoki boshqa joyga koʻchiring.',
+                          );
+                          return;
+                        }
                         if (await db.categoryInUse(category.id)) {
                           setState(
                             () => problem =
@@ -242,6 +325,7 @@ Future<void> showCategoryEditor(
                         icon: icon,
                         color: color,
                         hidden: hidden,
+                        parentId: hasSubs ? null : parentId,
                       );
                       if (context.mounted) Navigator.pop(context);
                     },

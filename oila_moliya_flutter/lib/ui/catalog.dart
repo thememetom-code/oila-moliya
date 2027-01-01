@@ -71,8 +71,50 @@ class Catalog {
   List<AccountBalance> get activeAccounts =>
       accounts.where((a) => !a.account.archived).toList();
 
+  /// The main category [c] sits under, or null when [c] is a main category
+  /// (or its main category is gone).
+  Category? parentOf(Category c) => category(_parents[c.id]);
+
+  late final Map<String, String> _parents = subcategoryParents(categories);
+
+  /// The main category that [id]'s money counts under: its parent for a
+  /// subcategory, else [id] itself.
+  String? mainCategoryId(String? id) {
+    final c = category(id);
+    if (c == null) return id;
+    return parentOf(c)?.id ?? id;
+  }
+
+  late final Map<String, List<Category>> _childrenById = () {
+    final out = <String, List<Category>>{};
+    for (final c in categories) {
+      final p = parentOf(c);
+      if (p != null) out.putIfAbsent(p.id, () => []).add(c);
+    }
+    return out;
+  }();
+
+  /// [id]'s subcategories, hidden ones included.
+  List<Category> subcategoriesOf(String id) => _childrenById[id] ?? const [];
+
+  /// [c]'s name, with its main category's in front for a subcategory.
+  String categoryLabel(Category c) {
+    final p = parentOf(c);
+    return p == null ? c.name : '${p.name} · ${c.name}';
+  }
+
+  /// Every category that can be picked for a new entry: main ones and
+  /// subcategories that are not hidden, under a main one that is not hidden.
   List<Category> categoriesFor(EntryType kind) => categories
-      .where((c) => c.kind == kind.name && !c.hidden)
+      .where(
+        (c) =>
+            c.kind == kind.name && !c.hidden && !(parentOf(c)?.hidden ?? false),
+      )
+      .toList(growable: false);
+
+  /// The main categories of [kind] that are not hidden.
+  List<Category> mainCategoriesFor(EntryType kind) => categories
+      .where((c) => c.kind == kind.name && !c.hidden && parentOf(c) == null)
       .toList(growable: false);
 
   static Catalog of(BuildContext context) =>

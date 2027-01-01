@@ -465,8 +465,9 @@ class _Figure extends StatelessWidget {
   );
 }
 
-/// Each category's share of the month, largest first.
-class _CategoryCard extends StatelessWidget {
+/// Each main category's share of the month, largest first. A main category
+/// with money on its subcategories opens, on a tap, to show the split.
+class _CategoryCard extends StatefulWidget {
   const _CategoryCard({
     required this.amounts,
     required this.total,
@@ -480,98 +481,165 @@ class _CategoryCard extends StatelessWidget {
   final String prefix;
 
   @override
+  State<_CategoryCard> createState() => _CategoryCardState();
+}
+
+class _CategoryCardState extends State<_CategoryCard> {
+  final _open = <String?>{};
+
+  @override
   Widget build(BuildContext context) {
     final catalog = Catalog.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final sorted = amounts.entries.where((e) => e.value != 0).toList()
+    final mains = <String?, int>{};
+    final parts = <String?, Map<String?, int>>{};
+    for (final e in widget.amounts.entries) {
+      if (e.value == 0) continue;
+      final main = catalog.mainCategoryId(e.key);
+      mains[main] = (mains[main] ?? 0) + e.value;
+      final split = parts.putIfAbsent(main, () => {});
+      split[e.key] = (split[e.key] ?? 0) + e.value;
+    }
+    final sorted = mains.entries.where((e) => e.value != 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
           children: [
-            for (final e in sorted)
-              Builder(
-                builder: (context) {
-                  final c = catalog.category(e.key);
-                  final color = c == null ? scheme.outline : Color(c.color);
-                  final share = total == 0 ? 0.0 : e.value / total;
-                  return Padding(
-                    key: ValueKey('$prefix-${e.key ?? 'none'}'),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Row(
-                      children: [
-                        IconBadge(
-                          icon: categoryIcon(c?.icon ?? 'other'),
-                          color: color,
-                          size: 36,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      c?.name ?? 'Boshqa',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    formatMoney(e.value, currency),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: share.clamp(0.0, 1.0),
-                                        minHeight: 6,
-                                        color: color,
-                                        backgroundColor:
-                                            scheme.surfaceContainerHighest,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  SizedBox(
-                                    width: 40,
-                                    child: Text(
-                                      '${(share * 100).round()}%',
-                                      textAlign: TextAlign.right,
-                                      style: TextStyle(
-                                        color: scheme.onSurfaceVariant,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+            for (final e in sorted) ...[
+              _row(
+                context,
+                key: ValueKey('${widget.prefix}-${e.key ?? 'none'}'),
+                category: catalog.category(e.key),
+                amount: e.value,
+                share: widget.total == 0 ? 0.0 : e.value / widget.total,
+                // Only a split with a subcategory in it opens.
+                canOpen: parts[e.key]!.keys.any((k) => k != e.key),
+                open: _open.contains(e.key),
+                onTap: () => setState(
+                  () => _open.contains(e.key)
+                      ? _open.remove(e.key)
+                      : _open.add(e.key),
+                ),
               ),
+              if (_open.contains(e.key))
+                for (final p
+                    in (parts[e.key]!.entries
+                        .where((p) => p.value != 0)
+                        .toList()
+                      ..sort((a, b) => b.value.compareTo(a.value))))
+                  _row(
+                    context,
+                    key: ValueKey('${widget.prefix}-sub-${p.key ?? 'none'}'),
+                    category: catalog.category(p.key),
+                    label: p.key == e.key ? 'Umumiy' : null,
+                    amount: p.value,
+                    share: e.value == 0 ? 0.0 : p.value / e.value,
+                    sub: true,
+                  ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _row(
+    BuildContext context, {
+    required Key key,
+    required Category? category,
+    required int amount,
+    required double share,
+    String? label,
+    bool sub = false,
+    bool canOpen = false,
+    bool open = false,
+    VoidCallback? onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = category;
+    final color = c == null ? scheme.outline : Color(c.color);
+    final row = Padding(
+      padding: EdgeInsets.fromLTRB(sub ? 64 : 16, sub ? 4 : 8, 16, sub ? 4 : 8),
+      child: Row(
+        children: [
+          if (!sub) ...[
+            IconBadge(
+              icon: categoryIcon(c?.icon ?? 'other'),
+              color: color,
+              size: 36,
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label ?? c?.name ?? 'Boshqa',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: sub ? FontWeight.w500 : FontWeight.w600,
+                          color: sub ? scheme.onSurfaceVariant : null,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      formatMoney(amount, widget.currency),
+                      style: TextStyle(
+                        fontWeight: sub ? FontWeight.w600 : FontWeight.w700,
+                      ),
+                    ),
+                    if (canOpen)
+                      Icon(
+                        open
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: share.clamp(0.0, 1.0),
+                          minHeight: sub ? 4 : 6,
+                          color: color,
+                          backgroundColor: scheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 40,
+                      child: Text(
+                        '${(share * 100).round()}%',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!canOpen) return KeyedSubtree(key: key, child: row);
+    return InkWell(key: key, onTap: onTap, child: row);
   }
 }
 

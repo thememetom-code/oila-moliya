@@ -69,6 +69,10 @@ class Categories extends Table {
   IntColumn get color => integer()();
   BoolColumn get hidden => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// The main category this one sits under, or null for a main category.
+  /// Only one level: a subcategory has no subcategories of its own.
+  TextColumn get parentId => text().nullable()();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
@@ -282,6 +286,25 @@ const kindEntry = 'entry';
 String monthKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
 
+/// Each subcategory's main category, by id, among [categories] (deleted ones
+/// left out). A category whose parent is missing, is itself a subcategory or
+/// is of another kind counts as a main category.
+Map<String, String> subcategoryParents(Iterable<Category> categories) {
+  final byId = {
+    for (final c in categories)
+      if (!c.deleted) c.id: c,
+  };
+  return {
+    for (final c in byId.values)
+      if (c.parentId case final p?)
+        if (byId[p] case final parent?)
+          if (parent.id != c.id &&
+              parent.parentId == null &&
+              parent.kind == c.kind)
+            c.id: parent.id,
+  };
+}
+
 /// Spending per category and currency: category id -> currency id -> amount.
 typedef SpentByCategory = Map<String, Map<String, int>>;
 
@@ -366,7 +389,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -405,6 +428,15 @@ class AppDatabase extends _$AppDatabase {
         // everything is fetched again to get them.
         await m.createTable(debts);
         await m.addColumn(entries, entries.debtId);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
+      }
+      if (from < 6) {
+        // Subcategories. The app before this one dropped a category's
+        // parent when it came from the server, so categories are fetched
+        // again to get it.
+        await m.addColumn(categories, categories.parentId);
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );
@@ -646,6 +678,7 @@ ORDER BY a.sort_order, a.created_at
     required String icon,
     required int color,
     bool hidden = false,
+    String? parentId,
   }) async {
     final now = DateTime.now();
     if (id == null) {
@@ -659,6 +692,7 @@ ORDER BY a.sort_order, a.created_at
           icon: icon,
           color: color,
           sortOrder: Value(count),
+          parentId: Value(parentId),
           updatedAt: now,
         ),
       );
@@ -671,6 +705,7 @@ ORDER BY a.sort_order, a.created_at
         icon: Value(icon),
         color: Value(color),
         hidden: Value(hidden),
+        parentId: Value(parentId),
         updatedAt: Value(now),
       ),
     );

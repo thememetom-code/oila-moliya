@@ -75,7 +75,7 @@ class EntryTile extends StatelessWidget {
         amountColor = scheme.onSurfaceVariant;
       case EntryType.income:
       case EntryType.expense:
-        title = category?.name ?? 'Toifasiz';
+        title = category == null ? 'Toifasiz' : catalog.categoryLabel(category);
         badge = IconBadge(
           icon: categoryIcon(category?.icon ?? 'other'),
           color: Color(category?.color ?? 0xFF6B7A89),

@@ -183,9 +183,10 @@ class _EntrySheetState extends State<EntrySheet> {
     for (final t in [EntryType.expense, EntryType.income]) {
       final options = catalog.categoriesFor(t);
       final wanted = _categoryIds[t] ?? widget.lastCategoryIds[t];
+      final mains = catalog.mainCategoriesFor(t);
       _categoryIds[t] = options.any((c) => c.id == wanted)
           ? wanted
-          : (options.isEmpty ? null : options.first.id);
+          : (mains.isEmpty ? null : mains.first.id);
     }
   }
 
@@ -515,7 +516,8 @@ class _EntrySheetState extends State<EntrySheet> {
           const SizedBox(height: 8),
           if (_type != EntryType.transfer)
             _CategoryPicker(
-              categories: catalog.categoriesFor(_type),
+              catalog: catalog,
+              kind: _type,
               selectedId: _categoryIds[_type],
               onSelected: (id) => setState(() => _categoryIds[_type] = id),
             ),
@@ -662,43 +664,96 @@ class _AmountDisplay extends StatelessWidget {
   }
 }
 
+/// Main categories as chips; once one with subcategories is picked, its
+/// subcategories show under it, and the main one alone stays a choice.
 class _CategoryPicker extends StatelessWidget {
   const _CategoryPicker({
-    required this.categories,
+    required this.catalog,
+    required this.kind,
     required this.selectedId,
     required this.onSelected,
   });
 
-  final List<Category> categories;
+  final Catalog catalog;
+  final EntryType kind;
   final String? selectedId;
   final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    if (categories.isEmpty) {
+    final mains = catalog.mainCategoriesFor(kind);
+    if (mains.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(8),
         child: Text('Toifalar yoʻq. Menyudan “Toifalar” orqali qoʻshing.'),
       );
     }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 132),
-      child: SingleChildScrollView(
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final c in categories)
-              ChoiceChip(
-                avatar: Icon(categoryIcon(c.icon), color: Color(c.color)),
-                label: Text(c.name),
-                selected: c.id == selectedId,
-                showCheckmark: false,
-                onSelected: (_) => onSelected(c.id),
-              ),
-          ],
+    final mainId = catalog.mainCategoryId(selectedId);
+    final main = catalog.category(mainId);
+    final subs = mainId == null
+        ? const <Category>[]
+        : catalog.subcategoriesOf(mainId).where((c) => !c.hidden).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: subs.isEmpty ? 132 : 92),
+          child: SingleChildScrollView(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final c in mains)
+                  ChoiceChip(
+                    avatar: Icon(categoryIcon(c.icon), color: Color(c.color)),
+                    label: Text(c.name),
+                    selected: c.id == mainId,
+                    showCheckmark: false,
+                    onSelected: (_) => onSelected(c.id),
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
+        if (main != null && subs.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              key: const Key('entry-subcategories'),
+              scrollDirection: Axis.horizontal,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: const Text('Umumiy'),
+                    selected: selectedId == main.id,
+                    showCheckmark: false,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => onSelected(main.id),
+                  ),
+                ),
+                for (final c in subs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      avatar: Icon(
+                        Icons.subdirectory_arrow_right_rounded,
+                        color: Color(c.color),
+                        size: 18,
+                      ),
+                      label: Text(c.name),
+                      selected: c.id == selectedId,
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => onSelected(c.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
