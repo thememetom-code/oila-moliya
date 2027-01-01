@@ -406,6 +406,14 @@ class RemoteRecord {
 const _uuid = Uuid();
 String newId() => _uuid.v4();
 
+bool _sameEntries(List<Entry> a, List<Entry> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 /// Midnight of the given day, so entries group by day.
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -1017,7 +1025,12 @@ ORDER BY a.sort_order, a.created_at
     final q = selectOnly(entries)
       ..addColumns([entries.id])
       ..where(entries.recurringId.isNotNull());
-    return q.watch().map((rows) => {for (final r in rows) r.read(entries.id)!});
+    // Only a change of the ids counts, so deleting an ordinary entry does
+    // not rebuild every screen while its list is still catching up.
+    return q
+        .watch()
+        .map((rows) => {for (final r in rows) r.read(entries.id)!})
+        .distinct((a, b) => a.length == b.length && a.containsAll(b));
   }
 
   /// Adds a repeating payment, or changes the one with [id]. A change
@@ -1161,7 +1174,8 @@ ORDER BY a.sort_order, a.created_at
               (e) => OrderingTerm(expression: e.date),
               (e) => OrderingTerm(expression: e.createdAt),
             ]))
-          .watch();
+          .watch()
+          .distinct(_sameEntries);
 
   /// The entry type that opens [direction]'s debt: lending takes money out,
   /// borrowing puts it in. A repayment is the other one.
