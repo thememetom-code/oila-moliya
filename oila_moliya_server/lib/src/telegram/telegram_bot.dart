@@ -26,7 +26,8 @@ class TelegramBot {
     reports = ReportFlow(api, () => _clock());
     alerts = AlertFlow(api, () => _clock(), entries, reports);
     cheques = ChequeFlow(api, () => _clock(), entries, pages: chequePages);
-    shopping = ShoppingFlow(api, () => _clock());
+    shopping = ShoppingFlow(api, () => _clock(), entries);
+    entries.onTripSaved = shopping.tripSaved;
   }
 
   /// The family's shopping list (shopping list stage 2).
@@ -241,7 +242,15 @@ class TelegramBot {
     )) {
       return;
     }
-    if (await cheques.onMessage(session, link, chatId, message)) return;
+    if (await cheques.onMessage(
+      session,
+      link,
+      chatId,
+      message,
+      trip: await shopping.tripDraft(session, link),
+    )) {
+      return;
+    }
     if (await alerts.onText(
       session,
       link,

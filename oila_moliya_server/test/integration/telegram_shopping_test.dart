@@ -6,7 +6,8 @@ import 'package:oila_moliya_server/src/telegram/telegram_shopping.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
 
-import 'telegram_cheque_test.dart' show FakeApi;
+import 'telegram_cheque_test.dart'
+    show FakeApi, FakePages, chequePhoto, sampleLink;
 import 'test_tools/serverpod_test_tools.dart';
 
 void main() {
@@ -38,6 +39,7 @@ void main() {
     );
 
     late FakeApi api;
+    late FakePages pages;
     late TelegramBot bot;
     var updateId = 2000;
 
@@ -114,7 +116,9 @@ void main() {
     setUp(() async {
       clock = t0;
       api = FakeApi();
-      bot = TelegramBot(api, clock: () => clock)..username = 'oila_test_bot';
+      pages = FakePages();
+      bot = TelegramBot(api, clock: () => clock, chequePages: pages)
+        ..username = 'oila_test_bot';
       TelegramBot.instance = bot;
       final fam = await endpoints.family.create(
         as(ownerId),
@@ -212,6 +216,90 @@ void main() {
       expect(await items(), isEmpty);
       expect((await items(withDeleted: true)).single.deleted, isTrue);
     });
+
+    Future<List<Map<String, dynamic>>> entries() async => [
+      for (final r in await SyncRecord.db.find(
+        sessionBuilder.build(),
+        where: (r) => r.kind.equals('entry') & r.deleted.equals(false),
+      ))
+        jsonDecode(r.data) as Map<String, dynamic>,
+    ];
+
+    test('Xarid tugadi turns the ticked items into one food expense with '
+        'the typed total, and takes them off the list', () async {
+      await say(tgOwner, ShoppingFlow.btnShopping);
+      await say(tgOwner, 'sut 2 l, non 3, guruch');
+      await press(tgOwner, '📋 Roʻyxat');
+      await press(tgOwner, '⬜ Sut 2 l');
+      await press(tgOwner, '⬜ Non 3');
+      await press(tgOwner, '🏁 Xarid tugadi');
+      expect(api.lastText, contains('Xarid tugadi: Sut 2 l, Non 3 (2 ta)'));
+
+      await say(tgOwner, '185000');
+      final e = (await entries()).single;
+      expect(e['amount'], 185000);
+      expect(e['type'], 'expense');
+      expect(e['categoryId'], 'c-food');
+      expect(e['accountId'], 'card');
+      expect(e['note'], 'Sut 2 l, Non 3');
+      expect(api.lastText, contains('2 ta narsa roʻyxatdan olib tashlandi'));
+      final left = await items();
+      expect(left.map((r) => data(r)['name']), ['Guruch']);
+
+      // The wait is over: a number is a quick entry again, not a trip.
+      await say(tgOwner, '20000 bozor');
+      expect(api.lastText, contains('qaysi toifa'));
+      expect(await entries(), hasLength(1));
+    });
+
+    test(
+      'a cheque photo finishes a trip with the cheque total and store',
+      () async {
+        await say(tgOwner, ShoppingFlow.btnShopping);
+        await say(tgOwner, 'kartoshka, tuxum');
+        await press(tgOwner, '📋 Roʻyxat');
+        await press(tgOwner, '⬜ Kartoshka');
+        await press(tgOwner, '⬜ Tuxum');
+        await press(tgOwner, '🏁 Xarid tugadi');
+        api.files['photo-1'] = chequePhoto(sampleLink);
+        await bot.handleUpdate(sessionBuilder.build(), {
+          'update_id': updateId++,
+          'message': {
+            'message_id': updateId,
+            'from': {'id': tgOwner, 'is_bot': false, 'first_name': 'Tom'},
+            'chat': {'id': tgOwner, 'type': 'private'},
+            'photo': [
+              {'file_id': 'photo-1', 'width': 900, 'height': 1200},
+            ],
+          },
+        });
+        expect(pages.opened, [sampleLink]);
+        final e = (await entries()).single;
+        expect(e['amount'], 68790);
+        expect(e['categoryId'], 'c-food');
+        expect(e['note'], 'NAMUNA FOOD: Kartoshka, Tuxum');
+        expect(await items(), isEmpty);
+      },
+    );
+
+    test(
+      'a trip waits for a number, and a menu button ends the wait',
+      () async {
+        await say(tgOwner, ShoppingFlow.btnShopping);
+        await say(tgOwner, 'sut');
+        await press(tgOwner, '📋 Roʻyxat');
+        await press(tgOwner, '⬜ Sut');
+        await press(tgOwner, '🏁 Xarid tugadi');
+        await say(tgOwner, 'qimmat ekan');
+        expect(api.lastText, contains('raqam bilan yozing'));
+        await say(tgOwner, TelegramBot.btnBalance);
+        await say(tgOwner, '30000 bozor');
+        // A quick entry again, not the trip's total.
+        expect(api.lastText, contains('qaysi toifa'));
+        expect(await entries(), isEmpty);
+        expect(await items(), hasLength(1));
+      },
+    );
 
     test('whoever presses Bozordaman hears of items others add, from the '
         'bot or the app, until Bozordan qaytdim', () async {

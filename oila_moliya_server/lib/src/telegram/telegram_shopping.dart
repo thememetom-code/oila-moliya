@@ -2,11 +2,15 @@ import 'dart:convert';
 
 import 'package:serverpod/serverpod.dart';
 
+import '../cheque/cheque_text.dart';
 import '../family/permissions.dart';
 import '../generated/protocol.dart';
 import '../sync/sync_endpoint.dart';
 import 'telegram_alerts.dart';
 import 'telegram_api.dart';
+import 'telegram_book.dart';
+import 'telegram_entries.dart';
+import 'quick_entry.dart';
 
 const _tashkent = Duration(hours: 5);
 
@@ -25,6 +29,17 @@ List<String> splitShoppingText(String text) => [
   for (final piece in text.split(RegExp(r'\n|,(?!\d)|(?<!\d),')))
     if (cleanShoppingName(piece) case final n when n.isNotEmpty) n,
 ];
+
+/// The family's food category (the app's starting Oziq-ovqat, found by its
+/// icon even when renamed), or null when there is none.
+String? foodCategoryId(Book book) {
+  final mains = book.mainCategories('expense');
+  return (mains.where((c) => c.icon == 'food').firstOrNull ??
+          mains
+              .where((c) => c.name.toLowerCase().startsWith('oziq'))
+              .firstOrNull)
+      ?.id;
+}
 
 /// One item on the family's list, as the bot shows it.
 class ShopItem {
@@ -46,14 +61,22 @@ class ShopItem {
 /// Bozordan qaytdim, they get a message for each item someone else adds,
 /// in the app or the bot (not between 22:00 and 8:00).
 class ShoppingFlow {
-  ShoppingFlow(this.api, this.now);
+  ShoppingFlow(this.api, this.now, this.entries);
 
   final TelegramApi api;
   final DateTime Function() now;
+  final EntryFlow entries;
 
   static const btnShopping = '🛒 Bozorlik';
   static const _modeKind = 'shopmode';
   static const _shopperKind = 'shopper';
+  static const _tripKind = 'shoptrip';
+
+  /// How long the bot waits for a finished trip's total.
+  static const tripWait = Duration(minutes: 30);
+
+  /// The longest note a trip's expense gets.
+  static const tripNoteMax = 300;
   static const listKind = 'shoplist';
 
   /// Items that get their own button on the list message.
@@ -75,7 +98,15 @@ class ShoppingFlow {
       await _sendList(s, link, chatId, opening: true);
       return true;
     }
-    if (text.isEmpty || text.startsWith('/') || isMenuButton) return false;
+    if (text.isEmpty || text.startsWith('/') || isMenuButton) {
+      if (text.isNotEmpty) await _clearTrip(s, link);
+      return false;
+    }
+    final trip = await _trip(s, link);
+    if (trip != null && chequeLinkIn(text) == null) {
+      await _tripTotal(s, link, chatId, trip, text);
+      return true;
+    }
     if (!await _inMode(s, link)) return false;
     final names = splitShoppingText(text);
     if (names.isEmpty) return false;
@@ -120,6 +151,10 @@ class ShoppingFlow {
     }
     if (choice == 'v') {
       await _sendList(s, link, chatId);
+      return;
+    }
+    if (choice == 'x') {
+      await _startTrip(s, link, chatId);
       return;
     }
     if (choice == 'b' || choice == 'q') {
@@ -300,6 +335,7 @@ class ShoppingFlow {
             : _button('🛍 Bozordaman', row, 'b'),
         _button('✔️ Tayyor', row, 't'),
       ],
+      if (ticked.isNotEmpty) [_button('🏁 Xarid tugadi', row, 'x')],
       if (ticked.isNotEmpty)
         [_button('🧹 Olinganlarni olib tashlash', row, 'c')],
     ];
@@ -335,6 +371,7 @@ class ShoppingFlow {
         ShopItem(r.recordId, {
           ...jsonDecode(r.data) as Map<String, dynamic>,
           'createdBy': r.createdBy,
+          'updatedAt': r.updatedAt.millisecondsSinceEpoch,
         }),
     ];
     items.sort((a, b) {
@@ -397,16 +434,162 @@ class ShoppingFlow {
   ) async {
     if (changes.isEmpty) return;
     final t = now().toUtc();
-    await SyncEndpoint.pushAs(s, link.userId, [
-      for (final (item, data, deleted) in changes)
+    final out = <SyncChange>[];
+    for (final (item, data, deleted) in changes) {
+      // Later than the item's last change, or the server keeps that one.
+      final last = (item.data['updatedAt'] as num?)?.toInt() ?? 0;
+      final at = t.millisecondsSinceEpoch > last
+          ? t
+          : DateTime.fromMillisecondsSinceEpoch(last + 1, isUtc: true);
+      out.add(
         SyncChange(
           kind: kindShopping,
           recordId: item.id,
-          data: jsonEncode({...data, 'updatedAt': t.millisecondsSinceEpoch}),
+          data: jsonEncode({...data, 'updatedAt': at.millisecondsSinceEpoch}),
           deleted: deleted,
-          updatedAt: t,
+          updatedAt: at,
         ),
-    ]);
+      );
+    }
+    await SyncEndpoint.pushAs(s, link.userId, out);
+  }
+
+  // ---------------------------------------------------------- the trip
+
+  /// Xarid tugadi: the ticked items become one expense. The bot asks for
+  /// the total, or a photo of the cheque's QR code.
+  Future<void> _startTrip(Session s, TelegramLink link, int chatId) async {
+    final ticked = [
+      for (final i in await _items(s, link.familyId))
+        if (i.checked) i,
+    ];
+    if (ticked.isEmpty) {
+      await _send(
+        chatId,
+        'Hali hech narsa belgilanmagan. Olganlaringizni roʻyxatda bosing.',
+      );
+      return;
+    }
+    final book = await Book.load(s, link.userId);
+    if (!await entries.mayAdd(book, chatId)) return;
+    await _setMode(s, link, false);
+    await _clearTrip(s, link);
+    await TelegramPending.db.insertRow(
+      s,
+      TelegramPending(
+        telegramUserId: link.telegramUserId,
+        kind: _tripKind,
+        data: jsonEncode({
+          'ids': [for (final i in ticked) i.id],
+          'names': [for (final i in ticked) i.name],
+        }),
+        createdAt: now().toUtc(),
+      ),
+    );
+    await _send(
+      chatId,
+      '🏁 Xarid tugadi: ${ticked.map((i) => i.name).join(', ')} '
+      '(${ticked.length} ta).\n\n'
+      'Jami qancha toʻladingiz? Summani yozing, masalan 185000, yoki '
+      'chekdagi QR kodni rasmga olib yuboring.',
+    );
+  }
+
+  /// The trip waiting for its total, or null.
+  Future<TelegramPending?> _trip(Session s, TelegramLink link) async {
+    final row = await TelegramPending.db.findFirstRow(
+      s,
+      where: (p) =>
+          p.telegramUserId.equals(link.telegramUserId) &
+          p.kind.equals(_tripKind),
+      orderByList: (p) => [p.id.desc()],
+    );
+    if (row == null) return null;
+    if (now().toUtc().difference(row.createdAt) > tripWait) {
+      await _clearTrip(s, link);
+      return null;
+    }
+    return row;
+  }
+
+  Future<void> _clearTrip(Session s, TelegramLink link) =>
+      TelegramPending.db.deleteWhere(
+        s,
+        where: (p) =>
+            p.telegramUserId.equals(link.telegramUserId) &
+            p.kind.equals(_tripKind),
+      );
+
+  /// What a trip's expense starts with: the items in the note, the food
+  /// category (the person can change it on the saved entry), and the
+  /// items' ids to take off the list once it is saved.
+  Map<String, dynamic> _tripDraft(Book book, TelegramPending row) {
+    final d = jsonDecode(row.data) as Map<String, dynamic>;
+    var note = [for (final n in d['names'] as List) '$n'].join(', ');
+    if (note.length > tripNoteMax) note = '${note.substring(0, tripNoteMax)}…';
+    return {
+      'note': note,
+      'categoryId': ?foodCategoryId(book),
+      'shopIds': d['ids'],
+    };
+  }
+
+  /// For a cheque photo or link sent while a trip waits for its total.
+  Future<Map<String, dynamic>?> tripDraft(Session s, TelegramLink link) async {
+    final row = await _trip(s, link);
+    if (row == null) return null;
+    return _tripDraft(await Book.load(s, link.userId), row);
+  }
+
+  Future<void> _tripTotal(
+    Session s,
+    TelegramLink link,
+    int chatId,
+    TelegramPending row,
+    String text,
+  ) async {
+    final q = parseQuickEntry(text);
+    if (q == null || q.amount <= 0 || q.type != 'expense') {
+      await _send(
+        chatId,
+        'Jami summani raqam bilan yozing, masalan 185000, yoki chek QR '
+        'kodining rasmini yuboring.',
+      );
+      return;
+    }
+    final book = await Book.load(s, link.userId);
+    if (!await entries.mayAdd(book, chatId)) return;
+    await entries.continueDraft(s, link, chatId, book, {
+      'type': 'expense',
+      'amount': q.amount,
+      'cur': ?q.currencyHint,
+      'daysAgo': q.daysAgo,
+      ..._tripDraft(book, row),
+    });
+  }
+
+  /// After a trip's expense is saved: its items leave the list, the wait
+  /// ends, and the person is no longer shopping.
+  Future<void> tripSaved(
+    Session s,
+    TelegramLink link,
+    int chatId,
+    List<String> itemIds,
+  ) async {
+    await _clearTrip(s, link);
+    await _setShopper(s, link, false);
+    final items = await _items(s, link.familyId);
+    final done = [
+      for (final i in items)
+        if (itemIds.contains(i.id)) i,
+    ];
+    await _push(s, link, [for (final i in done) (i, i.data, true)]);
+    final left = items.length - done.length;
+    await _send(
+      chatId,
+      '🧹 ${done.length} ta narsa roʻyxatdan olib tashlandi.'
+      '${left == 0 ? ' Roʻyxat boʻsh.' : ' Roʻyxatda yana $left ta qoldi.'}',
+    );
   }
 
   // ------------------------------------------------------ mode and shopper

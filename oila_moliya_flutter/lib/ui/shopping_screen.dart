@@ -5,7 +5,22 @@ import '../data/database.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'empty_state.dart';
+import 'entry_sheet.dart';
 import 'icons.dart';
+
+/// The longest note a finished trip's expense starts with.
+const tripNoteMax = 300;
+
+/// The family's food category (the starting Oziq-ovqat, found by its icon
+/// even when renamed), or null.
+String? foodCategoryId(Catalog catalog) {
+  final mains = catalog.mainCategoriesFor(EntryType.expense);
+  return (mains.where((c) => c.icon == 'food').firstOrNull ??
+          mains
+              .where((c) => c.name.toLowerCase().startsWith('oziq'))
+              .firstOrNull)
+      ?.id;
+}
 
 /// The colour of the shopping list in the menu and on Home.
 const shoppingColor = Color(0xFFE08A1E);
@@ -115,6 +130,39 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           action: SnackBarAction(
             label: 'Qaytarish',
             onPressed: () => db.restoreShoppingItems(ids),
+          ),
+        ),
+      );
+  }
+
+  /// Xarid tugadi: the ticked items become one expense. The Add sheet
+  /// opens with their names as the note and the food category; the total is
+  /// typed or read from the cheque. Once it is saved, they leave the list.
+  Future<void> _finishTrip(List<ShoppingItem> ticked) async {
+    final catalog = Catalog.of(context);
+    final db = catalog.db;
+    final messenger = ScaffoldMessenger.of(context);
+    final ids = [for (final t in ticked) t.id];
+    var note = ticked.map((t) => t.name).join(', ');
+    if (note.length > tripNoteMax) note = '${note.substring(0, tripNoteMax)}…';
+    var saved = false;
+    await showEntrySheet(
+      context,
+      categoryId: foodCategoryId(catalog),
+      note: note,
+      onSaved: () async {
+        saved = true;
+        await db.deleteShoppingItems(ids);
+      },
+    );
+    if (!saved) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Xarajat saqlandi, ${ids.length} ta narsa roʻyxatdan olib '
+            'tashlandi',
           ),
         ),
       );
@@ -236,6 +284,15 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               color: scheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                             ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: FilledButton.icon(
+                            key: const Key('shopping-finish'),
+                            icon: const Icon(Icons.flag_rounded),
+                            label: Text('Xarid tugadi · ${ticked.length} ta'),
+                            onPressed: () => _finishTrip(ticked),
                           ),
                         ),
                         Card(

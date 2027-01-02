@@ -29,6 +29,16 @@ class EntryFlow {
   /// How long the bot waits for typed text (an amount or a note).
   static const waitTime = Duration(minutes: 30);
 
+  /// Called after an entry made from a finished shopping trip is saved, with
+  /// the ids of the list items it was for (set by the shopping list).
+  Future<void> Function(
+    Session s,
+    TelegramLink link,
+    int chatId,
+    List<String> itemIds,
+  )?
+  onTripSaved;
+
   // ------------------------------------------------------------- messages
 
   /// Handles text from a linked member. Returns false when the text is not
@@ -324,6 +334,10 @@ class EntryFlow {
       await _learn(s, book, word, data['categoryId'] as String);
     }
     await _showCard(s, link, chatId, book, data, editMessage: editMessage);
+    final trip = draft['shopIds'];
+    if (trip is List && trip.isNotEmpty) {
+      await onTripSaved?.call(s, link, chatId, [for (final i in trip) '$i']);
+    }
   }
 
   /// Shows an entry with its buttons: change category, account, date, note,

@@ -105,6 +105,12 @@ first version plan".
   them of every item someone else adds, from the app or the bot (not from 22:00 to 8:00). Both
   states are `telegram_pending` rows (`shopmode`, `shopper`), cleared with the others after two
   days.
+- **Shopping list, stage 3 (server 0.18.0, app 0.16.0):** Xarid tugadi turns the ticked items
+  into one expense. In the app it opens the Add sheet with their names as the note and the food
+  category (found by its `food` icon), where the total is typed or read from the cheque; once
+  saved, they leave the list. In the bot it waits 30 minutes (`shoptrip`) for the total or a
+  cheque's QR photo or link, then saves through the usual quick-entry steps with `shopIds` in the
+  draft, so `EntryFlow.onTripSaved` takes the items off the list and ends Bozordaman.
 
 ## Working on it
 

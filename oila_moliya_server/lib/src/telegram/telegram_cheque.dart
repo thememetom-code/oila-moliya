@@ -34,8 +34,9 @@ class ChequeFlow {
     Session s,
     TelegramLink link,
     int chatId,
-    Map<String, dynamic> message,
-  ) async {
+    Map<String, dynamic> message, {
+    Map<String, dynamic>? trip,
+  }) async {
     final text = '${message['text'] ?? message['caption'] ?? ''}';
     var qr = chequeLinkIn(text);
     final fileId = _imageFileId(message);
@@ -70,7 +71,7 @@ class ChequeFlow {
         return true;
       }
     }
-    await _fromQr(s, link, chatId, book, qr);
+    await _fromQr(s, link, chatId, book, qr, trip: trip);
     return true;
   }
 
@@ -94,8 +95,9 @@ class ChequeFlow {
     TelegramLink link,
     int chatId,
     Book book,
-    ChequeQr qr,
-  ) async {
+    ChequeQr qr, {
+    Map<String, dynamic>? trip,
+  }) async {
     final seen = await chequeSeen(s, link.familyId, qr.key);
     final pageText = await pages.read(qr);
     final details = pageText == null ? null : parseChequeText(pageText);
@@ -116,6 +118,16 @@ class ChequeFlow {
       'note': ?store,
       'cheque': qr.key,
     };
+    if (trip != null) {
+      // A finished shopping trip: its items go in the note after the store,
+      // and an expense starts in the trip's category.
+      final items = trip['note'] as String? ?? '';
+      draft['note'] = [?store, if (items.isNotEmpty) items].join(': ');
+      if (draft['type'] == 'expense' && trip['categoryId'] != null) {
+        draft['categoryId'] = trip['categoryId'];
+      }
+      draft['shopIds'] = trip['shopIds'];
+    }
     final som = book.currencies.values
         .where((c) => c.code == 'UZS')
         .firstOrNull;

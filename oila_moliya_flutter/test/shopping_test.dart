@@ -151,4 +151,50 @@ void main() {
     expect(find.byKey(const Key('shopping-home-card')), findsOneWidget);
     expect(find.text('Bozorlik roʻyxati · 1 ta'), findsOneWidget);
   });
+
+  testWidgets('Xarid tugadi opens the Add sheet with the ticked items as '
+      'the note in Oziq-ovqat, and saving takes them off the list', (
+    tester,
+  ) async {
+    final db = openDb('');
+    addTearDown(db.close);
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() => db.addShoppingItems('Sut 2 l, Non 3, Guruch'));
+    await tester.pumpWidget(OilaMoliyaApp(db: db, home: const AppShell()));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('shopping-home-card')));
+    await settle(tester);
+    await tester.tap(find.text('Sut 2 l'));
+    await settle(tester);
+    await tester.tap(find.text('Non 3'));
+    await settle(tester);
+    expect(find.text('Xarid tugadi · 2 ta'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shopping-finish')));
+    await settle(tester);
+    expect(find.text('Yangi amal'), findsOneWidget);
+    for (final k in ['8', '5', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+    }
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await settle(tester);
+
+    final entries = await tester.runAsync(() => db.watchEntries().first);
+    final e = entries!.single;
+    expect(e.amount, 85000);
+    expect(e.note, 'Sut 2 l, Non 3');
+    final categories = await tester.runAsync(
+      () => db.watchCategories().first,
+    );
+    expect(
+      categories!.firstWhere((c) => c.id == e.categoryId).name,
+      'Oziq-ovqat',
+    );
+    final left = await tester.runAsync(() => db.watchShoppingItems().first);
+    expect(left!.map((s) => s.name), ['Guruch']);
+    expect(find.textContaining('2 ta narsa roʻyxatdan'), findsOneWidget);
+  });
 }

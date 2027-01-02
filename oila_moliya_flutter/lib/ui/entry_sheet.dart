@@ -34,6 +34,9 @@ Future<void> showEntrySheet(
   EntryType type = EntryType.expense,
   String? toAccountId,
   ChequeOutcome? cheque,
+  String? categoryId,
+  String note = '',
+  Future<void> Function()? onSaved,
 }) async {
   final catalog = Catalog.of(context);
   final access = FamilyScope.of(context);
@@ -78,6 +81,9 @@ Future<void> showEntrySheet(
       lastAccountId: lastAccount,
       lastCategoryIds: lastCategories,
       cheque: cheque,
+      initialCategoryId: categoryId,
+      initialNote: note,
+      onSaved: onSaved,
     ),
   );
   if (saved != null && context.mounted) {
@@ -185,7 +191,19 @@ class EntrySheet extends StatefulWidget {
     this.plan,
     this.planMode = false,
     this.dueDay,
+    this.initialCategoryId,
+    this.initialNote = '',
+    this.onSaved,
   });
+
+  /// For a new entry: the category and note it starts with (a finished
+  /// shopping trip's items).
+  final String? initialCategoryId;
+  final String initialNote;
+
+  /// Called once a new entry is saved (not a repeating payment or a
+  /// cheque put off for later).
+  final Future<void> Function()? onSaved;
 
   final Entry? entry;
   final EntryType initialType;
@@ -288,6 +306,10 @@ class _EntrySheetState extends State<EntrySheet> {
     } else {
       _type = widget.initialType;
       _date = dayOf(DateTime.now());
+      _note = widget.initialNote;
+      if (widget.initialCategoryId != null) {
+        _categoryIds[_type] = widget.initialCategoryId;
+      }
       final accounts = addableAccounts(context, catalog);
       final last = widget.lastAccountId;
       final to = widget.initialToAccountId;
@@ -363,7 +385,14 @@ class _EntrySheetState extends State<EntrySheet> {
           _amount = '${details.total}';
         }
         final store = details.store;
-        if (store != null && _note.isEmpty) _note = store;
+        if (store != null && _note.isEmpty) {
+          _note = store;
+        } else if (store != null &&
+            widget.initialNote.isNotEmpty &&
+            _note == widget.initialNote) {
+          // A shopping trip's items, after the store.
+          _note = '$store: $_note';
+        }
       }
       _chequeNote = notes.isEmpty ? null : notes.join(' ');
     });
@@ -696,6 +725,7 @@ class _EntrySheetState extends State<EntrySheet> {
           await catalog.db.markChequeSaved(chequeKey);
           if (sync != null) unawaited(sync.markCheque(chequeKey));
         }
+        if (!_editing) await widget.onSaved?.call();
         message = _editing
             ? 'Oʻzgartirildi'
             : recurringId != null
