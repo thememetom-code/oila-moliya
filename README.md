@@ -150,6 +150,14 @@ first version plan".
   categories it covers (those who see the full report only). On the 1st at 9:00 the bot sends
   last month's report as a picture and a short text to the owner and Admins (`food:YYYY-MM`
   in `telegram_alert`), and nothing for a month without prices.
+- **Telegram Mini App, stage 1 (server 0.23.0, web 0.21.0):** the app's own web build opens inside
+  the bot from its "Ilova" menu button. `MiniAppEndpoint.signIn` checks Telegram's signed
+  `initData` with the bot token and signs in the family member who linked that Telegram account
+  (a Telegram-only member gets an auth user of their own). The server serves the build from
+  `/app/miniapp/current` at `/ilova/` (gzip copies, ETags) and sets the chat menu button once the
+  files are there. The web build follows Telegram's light or dark look, keeps its data in the
+  browser (Drift with `sqlite3.wasm` + `drift_worker.js`), and hides what only the phone does
+  (update banner, camera cheque scan until stage 2, voice adding).
 
 ## Working on it
 

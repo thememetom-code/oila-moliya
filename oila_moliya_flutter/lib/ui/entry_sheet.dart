@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -871,7 +872,8 @@ class _EntrySheetState extends State<EntrySheet> {
                   ),
                 ),
               ),
-              if (!_editing && !_planMode && !_addingDue)
+              // The Mini App scans with Telegram's own scanner (stage 2).
+              if (!kIsWeb && !_editing && !_planMode && !_addingDue)
                 IconButton(
                   key: const Key('entry-scan-cheque'),
                   tooltip: 'Chekni skanerlash',

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -453,13 +454,16 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                             await _loadHistory();
                           },
                         ),
-                        const SizedBox(width: 4),
-                        IconButton(
-                          key: const Key('shopping-voice'),
-                          tooltip: 'Ovoz bilan',
-                          icon: const Icon(Icons.mic_rounded),
-                          onPressed: _voice,
-                        ),
+                        // Voice adding stays in the phone app only.
+                        if (!kIsWeb) ...[
+                          const SizedBox(width: 4),
+                          IconButton(
+                            key: const Key('shopping-voice'),
+                            tooltip: 'Ovoz bilan',
+                            icon: const Icon(Icons.mic_rounded),
+                            onPressed: _voice,
+                          ),
+                        ],
                         const SizedBox(width: 4),
                         Expanded(
                           child: TextField(

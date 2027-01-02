@@ -388,6 +388,35 @@ class EndpointSync extends _isc.EndpointRef {
   );
 }
 
+/// The Telegram Mini App's sign-in. Telegram signs who opened the app; the
+/// person must have linked this Telegram account to the family (Menyu ›
+/// Telegram › Ulash, or a Telegram-only member's code). The Mini App then
+/// works as that family member, with the same roles as the app.
+/// {@category Endpoint}
+class EndpointMiniApp extends _isc.EndpointRef {
+  EndpointMiniApp(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'miniApp';
+
+  /// Signs in the family member whose Telegram opened the Mini App.
+  _ida.Future<_iacc.AuthSuccess> signIn(String initData) =>
+      caller.callServerEndpoint<_iacc.AuthSuccess>(
+        'miniApp',
+        'signIn',
+        {'initData': initData},
+      );
+
+  /// True when the person signed in on this device is the one whose
+  /// Telegram opened the Mini App now; false tells the app to sign in again.
+  _ida.Future<bool> sameUser(String initData) =>
+      caller.callServerEndpoint<bool>(
+        'miniApp',
+        'sameUser',
+        {'initData': initData},
+      );
+}
+
 /// The app's Telegram screen: whether this person's Telegram is linked, a
 /// fresh link code, and unlinking.
 /// {@category Endpoint}
@@ -493,6 +522,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointSync sync = EndpointSync(this);
 
+  late final EndpointMiniApp miniApp = EndpointMiniApp(this);
+
   late final EndpointTelegram telegram = EndpointTelegram(this);
 
   late final Modules modules = Modules(this);
@@ -507,6 +538,7 @@ class Client extends _isc.ServerpodClientShared {
     'report': report,
     'status': status,
     'sync': sync,
+    'miniApp': miniApp,
     'telegram': telegram,
   };
 

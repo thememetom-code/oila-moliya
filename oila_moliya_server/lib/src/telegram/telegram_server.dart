@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:serverpod/serverpod.dart';
 
+import 'mini_app.dart';
 import 'telegram_api.dart';
 import 'telegram_bot.dart';
 
@@ -16,6 +17,7 @@ void setUpTelegram(Serverpod pod) {
   if (token.isEmpty) return;
   final bot = TelegramBot(HttpTelegramApi(token));
   TelegramBot.instance = bot;
+  MiniApp.botToken = token;
   final secret = pod.getPassword('telegramWebhookSecret')?.trim();
   pod.server.addMiddleware(
     telegramWebhook(bot, secret, () => pod.createSession()),
@@ -69,7 +71,11 @@ Future<void> startTelegram(Serverpod pod) async {
   await api.call('setMyShortDescription', {
     'short_description': 'Oila moliyasi: xarajat va daromadlar Telegramda',
   });
-  startAlerts(pod, bot);
+  // The "Ilova" button in the bot chat opens the Mini App once its files
+  // are on the server; the alert timer looks again every few minutes.
+  final menu = MenuButton(api, miniAppUrl(pod));
+  await menu.refresh();
+  startAlerts(pod, bot, menu: menu);
   _log(
     pod,
     ok == true
@@ -85,7 +91,7 @@ const alertInterval = Duration(minutes: 5);
 Timer? _alertTimer;
 
 /// Looks for due alerts every [alertInterval] (production only).
-void startAlerts(Serverpod pod, TelegramBot bot) {
+void startAlerts(Serverpod pod, TelegramBot bot, {MenuButton? menu}) {
   _alertTimer?.cancel();
   var running = false;
   Future<void> run() async {
@@ -93,6 +99,7 @@ void startAlerts(Serverpod pod, TelegramBot bot) {
     running = true;
     final session = await pod.createSession();
     try {
+      await menu?.refresh();
       await bot.alerts.tick(session);
     } on Object catch (e) {
       session.log('Telegram alerts failed: $e', level: LogLevel.error);

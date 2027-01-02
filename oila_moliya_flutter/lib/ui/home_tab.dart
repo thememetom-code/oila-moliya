@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -116,7 +117,8 @@ class _HomeTabState extends State<HomeTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
-        UpdateBanner(checker: _updates),
+        // The Mini App is always the newest build; only the phone updates.
+        if (!kIsWeb) UpdateBanner(checker: _updates),
         const DebtDueBanner(),
         const RecurringDueBanner(),
         const PendingChequesBanner(),

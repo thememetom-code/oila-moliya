@@ -27,6 +27,7 @@ import '../family/family_endpoint.dart' as _ik8jc919;
 import '../report/report_endpoint.dart' as _i935t4yz;
 import '../status/status_endpoint.dart' as _idnqauy1;
 import '../sync/sync_endpoint.dart' as _imb49tzk;
+import '../telegram/mini_app_endpoint.dart' as _i4l84bxd;
 import '../telegram/telegram_endpoint.dart' as _i30qw2ko;
 
 class Endpoints extends _is.EndpointDispatch {
@@ -88,6 +89,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'sync',
+          null,
+        ),
+      'miniApp': _i4l84bxd.MiniAppEndpoint()
+        ..initialize(
+          server,
+          'miniApp',
           null,
         ),
       'telegram': _i30qw2ko.TelegramEndpoint()
@@ -564,6 +571,50 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['since'],
                     params['knownPermissionsVersion'],
+                  ),
+        ),
+      },
+    );
+    connectors['miniApp'] = _is.EndpointConnector(
+      name: 'miniApp',
+      endpoint: endpoints['miniApp']!,
+      methodConnectors: {
+        'signIn': _is.MethodConnector(
+          name: 'signIn',
+          params: {
+            'initData': _is.ParameterDescription(
+              name: 'initData',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['miniApp'] as _i4l84bxd.MiniAppEndpoint).signIn(
+                    session,
+                    params['initData'],
+                  ),
+        ),
+        'sameUser': _is.MethodConnector(
+          name: 'sameUser',
+          params: {
+            'initData': _is.ParameterDescription(
+              name: 'initData',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['miniApp'] as _i4l84bxd.MiniAppEndpoint).sameUser(
+                    session,
+                    params['initData'],
                   ),
         ),
       },

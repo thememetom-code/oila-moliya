@@ -27,6 +27,9 @@ sync:
   - push:
   - pull:
   - pullWithDebts:
+miniApp:
+  - signIn:
+  - sameUser:
 telegram:
   - status:
   - newLinkCode:

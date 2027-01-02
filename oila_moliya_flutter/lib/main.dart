@@ -1,6 +1,7 @@
 // Flutter's Material and localization libraries are deprecated in favour of
 // separate packages; Serverpod's Flutter packages still build on them.
 // ignore_for_file: deprecated_member_use
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -12,9 +13,11 @@ import 'client.dart';
 import 'config.dart';
 import 'data/database.dart';
 import 'sync/sync_service.dart';
+import 'telegram/telegram_web_app.dart';
 import 'theme.dart';
 import 'ui/catalog.dart';
 import 'ui/family_setup_screen.dart';
+import 'ui/mini_app_gate.dart';
 import 'ui/sign_in_screen.dart';
 
 void main() async {
@@ -22,7 +25,22 @@ void main() async {
   Intl.defaultLocale = 'uz';
   await initializeDateFormatting('uz');
   await initializeClient();
-  if (googleServerClientId.isNotEmpty) {
+  // The web build runs as the Telegram Mini App: no Google sign-in there,
+  // Telegram's own sign-in instead (MiniAppGate).
+  if (kIsWeb) {
+    TelegramWebApp.start();
+    if (TelegramWebApp.inTelegram) {
+      themeMode.value = TelegramWebApp.isDark
+          ? ThemeMode.dark
+          : ThemeMode.light;
+      TelegramWebApp.onThemeChanged(() {
+        themeMode.value = TelegramWebApp.isDark
+            ? ThemeMode.dark
+            : ThemeMode.light;
+      });
+    }
+  }
+  if (!kIsWeb && googleServerClientId.isNotEmpty) {
     await GoogleSignInService.instance.ensureInitialized(
       auth: client.auth,
       serverClientId: googleServerClientId,
@@ -39,6 +57,9 @@ void main() async {
   runApp(OilaMoliyaApp(db: db, sync: sync));
 }
 
+/// Light or dark: the phone's setting, or Telegram's inside the Mini App.
+final themeMode = ValueNotifier(ThemeMode.system);
+
 class OilaMoliyaApp extends StatelessWidget {
   const OilaMoliyaApp({super.key, required this.db, this.sync, this.home});
 
@@ -52,12 +73,19 @@ class OilaMoliyaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: themeMode,
+      builder: (context, mode, _) => _app(mode),
+    );
+  }
+
+  Widget _app(ThemeMode mode) {
     return MaterialApp(
       title: 'Oila moliyasi',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
+      themeMode: mode,
       // Uzbek (Latin) only.
       locale: const Locale('uz'),
       supportedLocales: const [Locale('uz')],
@@ -85,6 +113,7 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) return const MiniAppGate(child: FamilyGate());
     if (googleServerClientId.isEmpty) return const FamilyGate();
     return ValueListenableBuilder(
       valueListenable: client.auth.authInfoListenable,

@@ -653,7 +653,15 @@ class AppDatabase extends _$AppDatabase {
   /// The phone's own database file.
   factory AppDatabase.onPhone({String Function() currentUser = _noUser}) =>
       AppDatabase(
-        driftDatabase(name: 'oila_moliya'),
+        driftDatabase(
+          name: 'oila_moliya',
+          // The Telegram Mini App (web build) keeps its copy in the browser;
+          // build-miniapp puts these two files beside index.html.
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
+          ),
+        ),
         currentUser: currentUser,
       );
 

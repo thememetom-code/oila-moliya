@@ -1,0 +1,150 @@
+name: build-miniapp
+# Builds the Telegram Mini App (the app's web build) and, with "publish"
+# ticked, puts it on the server in /srv/oila-moliya/miniapp, where the
+# finance server serves it at https://pul.en-ersi.uz/ilova/ and the bot's
+# "Ilova" menu button opens it. Run by hand; release-server (0.23.0 or later)
+# must be live first. Touches only /srv/oila-moliya/miniapp.
+# Roll back: point /srv/oila-moliya/miniapp/current at an earlier v<run> folder
+# (the last three are kept).
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Put the Mini App on the server"
+        type: boolean
+        default: false
+  push:
+    # miniapp-* branches: each Mini App stage is built and looked at there
+    # before it reaches main.
+    branches: [main, 'miniapp-*']
+    paths: ['oila_moliya_flutter/**', 'oila_moliya_client/**', '.github/workflows/build-miniapp.yml']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-miniapp-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # sqlite3 for the browser, the release that matches the sqlite3 package in
+  # pubspec.lock (3.9.3). The checksum is of that release's file.
+  SQLITE3_WASM_URL: https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.9.3/sqlite3.wasm
+  SQLITE3_WASM_SHA256: e7451780e78c56ff864fe9317a0fbcd6aeb2e8de3beba7f5efd963202f7ec3d9
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+      - name: Build the web app
+        working-directory: oila_moliya_flutter
+        run: |
+          flutter pub get
+          VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
+          flutter build web --release --base-href /ilova/ --no-web-resources-cdn \
+            --dart-define=APP_VERSION="$VERSION"
+          # The database worker and sqlite3 for the browser.
+          dart compile js -O4 -o build/web/drift_worker.js web_worker/drift_worker.dart
+          curl -fsSL -o build/web/sqlite3.wasm "$SQLITE3_WASM_URL"
+          echo "$SQLITE3_WASM_SHA256  build/web/sqlite3.wasm" | sha256sum -c -
+          # Debug leftovers the phone never needs.
+          cd build/web
+          find . \( -name '*.map' -o -name '*.symbols' -o -name '*.deps' -o -name '.last_build_id' \) -delete
+          # Gzipped copies beside the files; the server sends them to browsers
+          # that take gzip, which makes the first open much quicker.
+          find . -type f \( -name '*.js' -o -name '*.wasm' -o -name '*.json' -o -name '*.html' \
+            -o -name '*.otf' -o -name '*.ttf' -o -name '*.frag' -o -name '*.bin' \) -exec gzip -9 -k -n {} \;
+          echo "$VERSION" > miniapp-version.txt
+          du -sh .
+          echo "first open downloads about: $(cat main.dart.js.gz canvaskit/chromium/canvaskit.wasm.gz 2>/dev/null | wc -c) bytes (app + drawing engine, gzipped)"
+      - name: Look at it in a browser
+        run: |
+          mkdir -p site && cp -r oila_moliya_flutter/build/web site/ilova
+          (cd site && python3 -m http.server 8765 >/dev/null 2>&1 &)
+          sleep 2
+          mkdir -p look
+          # 1. Opened outside Telegram: a note to open it from the bot.
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=400,820 \
+            --virtual-time-budget=30000 --screenshot=look/outside-telegram.png \
+            http://127.0.0.1:8765/ilova/ || true
+          # 2. Opened as if from Telegram, dark, with made-up details: the
+          # server refuses them, so the app shows its "Kirib boʻlmadi" screen.
+          DATA=$(python3 -c "import urllib.parse,json,time;print(urllib.parse.quote(urllib.parse.urlencode({'auth_date':str(int(time.time())),'user':json.dumps({'id':1,'first_name':'Test'}),'hash':'0'*64})))")
+          THEME=$(python3 -c "import urllib.parse,json;print(urllib.parse.quote(json.dumps({'bg_color':'#111416','text_color':'#ffffff'})))")
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=400,820 \
+            --virtual-time-budget=30000 --screenshot=look/from-telegram-dark.png \
+            "http://127.0.0.1:8765/ilova/#tgWebAppData=$DATA&tgWebAppVersion=8.0&tgWebAppPlatform=android&tgWebAppThemeParams=$THEME" || true
+          ls -l look
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miniapp-look
+          path: look/
+          retention-days: 14
+      - name: Pack
+        run: |
+          mkdir -p ops/out
+          tar -C oila_moliya_flutter/build/web -czf ops/out/miniapp.tar.gz .
+          ls -lh ops/out/miniapp.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miniapp
+          path: ops/out/miniapp.tar.gz
+          retention-days: 14
+      - name: Copy to the server
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          source: "ops/out/miniapp.tar.gz"
+          target: /srv/oila-moliya/incoming
+          strip_components: 2
+      - name: Switch to the new build
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        uses: appleboy/ssh-action@v1
+        env:
+          RUN: ${{ github.run_number }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          envs: RUN
+          script: |
+            set -euo pipefail
+            D=/srv/oila-moliya/miniapp
+            T=/srv/oila-moliya/incoming/miniapp.tar.gz
+            [ -s "$T" ] || { echo "STOP: no Mini App build arrived"; exit 1; }
+            mkdir -p "$D"
+            rm -rf "$D/v$RUN.new"
+            mkdir "$D/v$RUN.new"
+            tar -xzf "$T" -C "$D/v$RUN.new" --no-same-owner
+            [ -f "$D/v$RUN.new/index.html" ] || { echo "STOP: the build has no index.html"; exit 1; }
+            chmod -R a+rX "$D/v$RUN.new"
+            rm -rf "$D/v$RUN"
+            mv "$D/v$RUN.new" "$D/v$RUN"
+            ln -sfn "v$RUN" "$D/current.new"
+            mv -T "$D/current.new" "$D/current"
+            rm -f "$T"
+            # Keep the newest three builds for roll back.
+            KEEP=$(readlink "$D/current")
+            ls -1d "$D"/v[0-9]* | sed 's#.*/v##' | grep -E '^[0-9]+$' | sort -n | head -n -3 \
+              | while read -r N; do [ "v$N" = "$KEEP" ] || rm -rf "$D/v$N"; done
+            echo "Mini App now: $(readlink "$D/current"), version $(cat "$D/current/miniapp-version.txt")"
+      - name: Check the public address
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        run: |
+          CODE=$(curl -s -o page.html -w '%{http_code}' https://pul.en-ersi.uz/ilova/ || true)
+          echo "https://pul.en-ersi.uz/ilova/ answered HTTP $CODE"
+          [ "$CODE" = "200" ] && grep -q 'Oila moliyasi' page.html
+          curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' https://pul.en-ersi.uz/ilova/main.dart.js \
+            | grep -iE '^(HTTP|content-encoding|content-length|content-type)'
+          WASM=$(curl -s -o /dev/null -w '%{content_type}' https://pul.en-ersi.uz/ilova/sqlite3.wasm)
+          echo "sqlite3.wasm content type: $WASM"
+          [ "$WASM" = "application/wasm" ]

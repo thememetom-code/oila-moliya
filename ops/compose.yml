@@ -35,6 +35,10 @@ services:
       # the webhook secret is made on the server. No token, no bot.
       SERVERPOD_PASSWORD_telegramBotToken: ${TELEGRAM_BOT_TOKEN:-}
       SERVERPOD_PASSWORD_telegramWebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
+    # The Telegram Mini App's files (build-miniapp puts them there), served
+    # by the server at /ilova/. Read-only inside the container.
+    volumes:
+      - ./miniapp:/app/miniapp:ro
     # Only reachable on the server itself; nginx sends pul.en-ersi.uz here.
     ports: ["127.0.0.1:${APP_PORT:?}:8080"]
     depends_on:
