@@ -66,6 +66,13 @@ first version plan".
   entry step by step, /oxirgi lists one's last entries, /hisob changes the quick-entry account.
   An Admin can add a Telegram-only member (no app sign-in) under Oila aʼzolari and pass on their
   link code.
+- **Telegram bot, stage 3 (server 0.13.0):** Balans, Bugun, Shu oy, Byudjet and Qarzlar answer
+  from the family's records with the member's own permissions (accounts they may see, children
+  see only their own entries, debts by the debts rule). Bugun and Shu oy give totals in the main
+  currency at the month's rate, the top categories and buttons for other periods and for each
+  category's entries. Hisobot sends two pictures drawn on the server with the `image` package
+  (`telegram_charts.dart`): a ring of this month's spending and six months of income against
+  spending. Typed questions like "shu oy taksi" or "oʻtgan oy" work too (`telegram_reports.dart`).
 
 ## Working on it
 

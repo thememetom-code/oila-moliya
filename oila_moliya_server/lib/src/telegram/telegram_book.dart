@@ -8,12 +8,20 @@ import '../generated/protocol.dart';
 import 'quick_entry.dart';
 
 class BotAccount {
-  BotAccount(this.id, this.name, this.type, this.currencyId, this.level);
+  BotAccount(
+    this.id,
+    this.name,
+    this.type,
+    this.currencyId,
+    this.level, {
+    this.openingBalance = 0,
+  });
   final String id;
   final String name;
   final String type;
   final String currencyId;
   final Level level;
+  final int openingBalance;
 }
 
 class BotCategory {
@@ -114,6 +122,7 @@ class Book {
               d['type'] as String? ?? 'cash',
               d['currencyId'] as String,
               level,
+              openingBalance: (d['openingBalance'] as num?)?.toInt() ?? 0,
             ),
           );
         case kindCategory:

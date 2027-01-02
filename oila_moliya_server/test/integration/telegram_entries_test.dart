@@ -13,6 +13,19 @@ class FakeApi implements TelegramApi {
   final calls = <(String, Map<String, Object?>)>[];
 
   @override
+  Future<Object?> sendPhoto(
+    int chatId,
+    List<int> png, {
+    String? caption,
+  }) async {
+    calls.add((
+      'sendPhoto',
+      {'chat_id': chatId, 'caption': caption, 'bytes': png.length},
+    ));
+    return true;
+  }
+
+  @override
   Future<Object?> call(
     String method, [
     Map<String, Object?> params = const {},

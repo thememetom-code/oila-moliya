@@ -12,6 +12,19 @@ class FakeApi implements TelegramApi {
   final calls = <(String, Map<String, Object?>)>[];
 
   @override
+  Future<Object?> sendPhoto(
+    int chatId,
+    List<int> png, {
+    String? caption,
+  }) async {
+    calls.add((
+      'sendPhoto',
+      {'chat_id': chatId, 'caption': caption, 'bytes': png.length},
+    ));
+    return true;
+  }
+
+  @override
   Future<Object?> call(
     String method, [
     Map<String, Object?> params = const {},
@@ -133,7 +146,7 @@ void main() {
       final state = await endpoints.telegram.newLinkCode(as(ownerId));
       await send(tgOwner, '/start ${state.code}');
       await send(tgOwner, TelegramBot.btnBalance);
-      expect(api.textsTo(tgOwner).last, contains('keyingi yangilanishda'));
+      expect(api.textsTo(tgOwner).last, contains('hisob yoʻq'));
       await send(tgOwner, '/chiqish');
       expect((await endpoints.telegram.status(as(ownerId))).linked, isFalse);
       await send(tgOwner, TelegramBot.btnBalance);
