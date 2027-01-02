@@ -119,7 +119,8 @@ void main() {
         // Voice adding stays in the phone app.
         expect(find.byKey(const Key('shopping-voice')), findsNothing);
       }
-      await tester.pageBack();
+      // The screen's own back arrow.
+      await tester.tap(find.byType(BackButton).last);
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
