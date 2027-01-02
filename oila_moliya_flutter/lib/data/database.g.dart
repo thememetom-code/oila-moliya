@@ -2607,6 +2607,15 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -2700,6 +2709,7 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     toAmount,
     debtId,
     recurringId,
+    source,
     date,
     note,
     createdBy,
@@ -2791,6 +2801,12 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
           data['recurring_id']!,
           _recurringIdMeta,
         ),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
       );
     }
     if (data.containsKey('date')) {
@@ -2890,6 +2906,10 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.string,
         data['${effectivePrefix}recurring_id'],
       ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      ),
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
@@ -2952,6 +2972,9 @@ class Entry extends DataClass implements Insertable<Entry> {
   /// adding the same due payment change one entry.
   final String? recurringId;
 
+  /// Where the entry was made, when not in the app: 'telegram' for the bot.
+  final String? source;
+
   /// The day the money moved (local date at midnight).
   final DateTime date;
   final String note;
@@ -2973,6 +2996,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     this.toAmount,
     this.debtId,
     this.recurringId,
+    this.source,
     required this.date,
     required this.note,
     required this.createdBy,
@@ -3003,6 +3027,9 @@ class Entry extends DataClass implements Insertable<Entry> {
     }
     if (!nullToAbsent || recurringId != null) {
       map['recurring_id'] = Variable<String>(recurringId);
+    }
+    if (!nullToAbsent || source != null) {
+      map['source'] = Variable<String>(source);
     }
     map['date'] = Variable<DateTime>(date);
     map['note'] = Variable<String>(note);
@@ -3036,6 +3063,9 @@ class Entry extends DataClass implements Insertable<Entry> {
       recurringId: recurringId == null && nullToAbsent
           ? const Value.absent()
           : Value(recurringId),
+      source: source == null && nullToAbsent
+          ? const Value.absent()
+          : Value(source),
       date: Value(date),
       note: Value(note),
       createdBy: Value(createdBy),
@@ -3062,6 +3092,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       toAmount: serializer.fromJson<int?>(json['toAmount']),
       debtId: serializer.fromJson<String?>(json['debtId']),
       recurringId: serializer.fromJson<String?>(json['recurringId']),
+      source: serializer.fromJson<String?>(json['source']),
       date: serializer.fromJson<DateTime>(json['date']),
       note: serializer.fromJson<String>(json['note']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
@@ -3085,6 +3116,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       'toAmount': serializer.toJson<int?>(toAmount),
       'debtId': serializer.toJson<String?>(debtId),
       'recurringId': serializer.toJson<String?>(recurringId),
+      'source': serializer.toJson<String?>(source),
       'date': serializer.toJson<DateTime>(date),
       'note': serializer.toJson<String>(note),
       'createdBy': serializer.toJson<String>(createdBy),
@@ -3106,6 +3138,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     Value<int?> toAmount = const Value.absent(),
     Value<String?> debtId = const Value.absent(),
     Value<String?> recurringId = const Value.absent(),
+    Value<String?> source = const Value.absent(),
     DateTime? date,
     String? note,
     String? createdBy,
@@ -3124,6 +3157,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     toAmount: toAmount.present ? toAmount.value : this.toAmount,
     debtId: debtId.present ? debtId.value : this.debtId,
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
+    source: source.present ? source.value : this.source,
     date: date ?? this.date,
     note: note ?? this.note,
     createdBy: createdBy ?? this.createdBy,
@@ -3152,6 +3186,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       recurringId: data.recurringId.present
           ? data.recurringId.value
           : this.recurringId,
+      source: data.source.present ? data.source.value : this.source,
       date: data.date.present ? data.date.value : this.date,
       note: data.note.present ? data.note.value : this.note,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
@@ -3175,6 +3210,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('toAmount: $toAmount, ')
           ..write('debtId: $debtId, ')
           ..write('recurringId: $recurringId, ')
+          ..write('source: $source, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('createdBy: $createdBy, ')
@@ -3198,6 +3234,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     toAmount,
     debtId,
     recurringId,
+    source,
     date,
     note,
     createdBy,
@@ -3220,6 +3257,7 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.toAmount == this.toAmount &&
           other.debtId == this.debtId &&
           other.recurringId == this.recurringId &&
+          other.source == this.source &&
           other.date == this.date &&
           other.note == this.note &&
           other.createdBy == this.createdBy &&
@@ -3240,6 +3278,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<int?> toAmount;
   final Value<String?> debtId;
   final Value<String?> recurringId;
+  final Value<String?> source;
   final Value<DateTime> date;
   final Value<String> note;
   final Value<String> createdBy;
@@ -3259,6 +3298,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.toAmount = const Value.absent(),
     this.debtId = const Value.absent(),
     this.recurringId = const Value.absent(),
+    this.source = const Value.absent(),
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     this.createdBy = const Value.absent(),
@@ -3279,6 +3319,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.toAmount = const Value.absent(),
     this.debtId = const Value.absent(),
     this.recurringId = const Value.absent(),
+    this.source = const Value.absent(),
     required DateTime date,
     this.note = const Value.absent(),
     this.createdBy = const Value.absent(),
@@ -3306,6 +3347,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<int>? toAmount,
     Expression<String>? debtId,
     Expression<String>? recurringId,
+    Expression<String>? source,
     Expression<DateTime>? date,
     Expression<String>? note,
     Expression<String>? createdBy,
@@ -3326,6 +3368,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (toAmount != null) 'to_amount': toAmount,
       if (debtId != null) 'debt_id': debtId,
       if (recurringId != null) 'recurring_id': recurringId,
+      if (source != null) 'source': source,
       if (date != null) 'date': date,
       if (note != null) 'note': note,
       if (createdBy != null) 'created_by': createdBy,
@@ -3348,6 +3391,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<int?>? toAmount,
     Value<String?>? debtId,
     Value<String?>? recurringId,
+    Value<String?>? source,
     Value<DateTime>? date,
     Value<String>? note,
     Value<String>? createdBy,
@@ -3368,6 +3412,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       toAmount: toAmount ?? this.toAmount,
       debtId: debtId ?? this.debtId,
       recurringId: recurringId ?? this.recurringId,
+      source: source ?? this.source,
       date: date ?? this.date,
       note: note ?? this.note,
       createdBy: createdBy ?? this.createdBy,
@@ -3412,6 +3457,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     if (recurringId.present) {
       map['recurring_id'] = Variable<String>(recurringId.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
     }
@@ -3452,6 +3500,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('toAmount: $toAmount, ')
           ..write('debtId: $debtId, ')
           ..write('recurringId: $recurringId, ')
+          ..write('source: $source, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('createdBy: $createdBy, ')
@@ -7775,6 +7824,7 @@ typedef $$EntriesTableCreateCompanionBuilder =
       Value<int?> toAmount,
       Value<String?> debtId,
       Value<String?> recurringId,
+      Value<String?> source,
       required DateTime date,
       Value<String> note,
       Value<String> createdBy,
@@ -7796,6 +7846,7 @@ typedef $$EntriesTableUpdateCompanionBuilder =
       Value<int?> toAmount,
       Value<String?> debtId,
       Value<String?> recurringId,
+      Value<String?> source,
       Value<DateTime> date,
       Value<String> note,
       Value<String> createdBy,
@@ -7862,6 +7913,11 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<String> get recurringId => $composableBuilder(
     column: $table.recurringId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7960,6 +8016,11 @@ class $$EntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnOrderings(column),
@@ -8043,6 +8104,9 @@ class $$EntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
@@ -8103,6 +8167,7 @@ class $$EntriesTableTableManager
                 Value<int?> toAmount = const Value.absent(),
                 Value<String?> debtId = const Value.absent(),
                 Value<String?> recurringId = const Value.absent(),
+                Value<String?> source = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
@@ -8122,6 +8187,7 @@ class $$EntriesTableTableManager
                 toAmount: toAmount,
                 debtId: debtId,
                 recurringId: recurringId,
+                source: source,
                 date: date,
                 note: note,
                 createdBy: createdBy,
@@ -8143,6 +8209,7 @@ class $$EntriesTableTableManager
                 Value<int?> toAmount = const Value.absent(),
                 Value<String?> debtId = const Value.absent(),
                 Value<String?> recurringId = const Value.absent(),
+                Value<String?> source = const Value.absent(),
                 required DateTime date,
                 Value<String> note = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
@@ -8162,6 +8229,7 @@ class $$EntriesTableTableManager
                 toAmount: toAmount,
                 debtId: debtId,
                 recurringId: recurringId,
+                source: source,
                 date: date,
                 note: note,
                 createdBy: createdBy,

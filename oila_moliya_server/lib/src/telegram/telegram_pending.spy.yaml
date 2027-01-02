@@ -1,0 +1,16 @@
+### What a bot message's buttons act on, or what the bot waits for the person
+### to type next. Button data in Telegram is short, so it holds only this
+### row's id and a choice number.
+class: TelegramPending
+table: telegram_pending
+fields:
+  telegramUserId: int
+  ### entry (buttons under a saved entry), pick (a list to choose from),
+  ### guided (the step-by-step Qoʻshish), note or amount (waiting for text).
+  kind: String
+  ### JSON with the entry id, the choices and the step.
+  data: String
+  createdAt: DateTime, default=now
+indexes:
+  telegram_pending_user_idx:
+    fields: telegramUserId

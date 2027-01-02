@@ -31,8 +31,10 @@ abstract class FamilyMember
     required this.canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) : permissionsVersion = permissionsVersion ?? 1,
-       joinedAt = joinedAt ?? DateTime.now();
+       joinedAt = joinedAt ?? DateTime.now(),
+       telegramOnly = telegramOnly ?? false;
 
   factory FamilyMember({
     int? id,
@@ -50,6 +52,7 @@ abstract class FamilyMember
     required bool canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) = _FamilyMemberImpl;
 
   factory FamilyMember.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -85,6 +88,9 @@ abstract class FamilyMember
       joinedAt: jsonSerialization['joinedAt'] == null
           ? null
           : _isc.DateTimeJsonExtension.fromJson(jsonSerialization['joinedAt']),
+      telegramOnly: jsonSerialization['telegramOnly'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(jsonSerialization['telegramOnly']),
     );
   }
 
@@ -129,6 +135,9 @@ abstract class FamilyMember
 
   DateTime joinedAt;
 
+  /// Added by an Admin for the Telegram bot only: no app sign-in.
+  bool telegramOnly;
+
   /// Returns a shallow copy of this [FamilyMember]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -148,6 +157,7 @@ abstract class FamilyMember
     bool? canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -168,6 +178,7 @@ abstract class FamilyMember
       'canSeeFullReport': canSeeFullReport,
       'permissionsVersion': permissionsVersion,
       'joinedAt': joinedAt.toJson(),
+      'telegramOnly': telegramOnly,
     };
   }
 
@@ -190,6 +201,7 @@ abstract class FamilyMember
       'canSeeFullReport': canSeeFullReport,
       'permissionsVersion': permissionsVersion,
       'joinedAt': joinedAt.toJson(),
+      'telegramOnly': telegramOnly,
     };
   }
 
@@ -218,6 +230,7 @@ class _FamilyMemberImpl extends FamilyMember {
     required bool canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) : super._(
          id: id,
          familyId: familyId,
@@ -234,6 +247,7 @@ class _FamilyMemberImpl extends FamilyMember {
          canSeeFullReport: canSeeFullReport,
          permissionsVersion: permissionsVersion,
          joinedAt: joinedAt,
+         telegramOnly: telegramOnly,
        );
 
   /// Returns a shallow copy of this [FamilyMember]
@@ -256,6 +270,7 @@ class _FamilyMemberImpl extends FamilyMember {
     bool? canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) {
     return FamilyMember(
       id: id is int? ? id : this.id,
@@ -273,6 +288,7 @@ class _FamilyMemberImpl extends FamilyMember {
       canSeeFullReport: canSeeFullReport ?? this.canSeeFullReport,
       permissionsVersion: permissionsVersion ?? this.permissionsVersion,
       joinedAt: joinedAt ?? this.joinedAt,
+      telegramOnly: telegramOnly ?? this.telegramOnly,
     );
   }
 }

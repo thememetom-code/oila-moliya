@@ -6,13 +6,19 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'telegram_api.dart';
+import 'telegram_entries.dart';
 
 /// The Telegram bot: links a family member's Telegram account with a code
 /// from the app, and answers them in a private chat. Stage 1 of the bot
 /// plan: linking, the menu, help and unlinking.
 class TelegramBot {
   TelegramBot(this.api, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? DateTime.now {
+    entries = EntryFlow(api, () => _clock());
+  }
+
+  /// Adding and changing entries (stage 2).
+  late final EntryFlow entries;
 
   /// The bot the server runs, or null when it has no token.
   static TelegramBot? instance;
@@ -68,7 +74,6 @@ class TelegramBot {
   };
 
   static const _comingSoon = {
-    btnAdd: 'Yozuv qoʻshish',
     btnBalance: 'Balans',
     btnToday: 'Bugungi hisob',
     btnMonth: 'Shu oy hisobi',
@@ -80,6 +85,9 @@ class TelegramBot {
   /// Commands shown in Telegram's menu.
   static const commands = [
     {'command': 'start', 'description': 'Boshlash va menyu'},
+    {'command': 'yangi', 'description': 'Yozuv qoʻshish, qadamma-qadam'},
+    {'command': 'oxirgi', 'description': 'Oxirgi yozuvlarim'},
+    {'command': 'hisob', 'description': 'Tez yozuvlar hisobini tanlash'},
     {'command': 'yordam', 'description': 'Bot nimalar qila oladi'},
     {'command': 'chiqish', 'description': 'Telegramni ilovadan uzish'},
   ];
@@ -106,9 +114,7 @@ class TelegramBot {
       }
       final callback = update['callback_query'];
       if (callback is Map<String, dynamic>) {
-        await api.call('answerCallbackQuery', {
-          'callback_query_id': callback['id'],
-        });
+        await _onCallback(session, callback);
         return;
       }
       final message = update['message'];
@@ -189,6 +195,17 @@ class TelegramBot {
       await _send(chatId, _helpText, menu: true);
       return;
     }
+    final isMenuButton =
+        _comingSoon.containsKey(text) || text == btnHelp || text == btnAdd;
+    if (await entries.onText(
+      session,
+      link,
+      chatId,
+      text,
+      isMenuButton: isMenuButton,
+    )) {
+      return;
+    }
     final soon = _comingSoon[text];
     if (soon != null) {
       await _send(
@@ -201,10 +218,28 @@ class TelegramBot {
     }
     await _send(
       chatId,
-      'Yozuv qoʻshish («50000 bozor» kabi) keyingi yangilanishda '
-      'ishga tushadi. Hozircha pastdagi menyu va /yordam bor.',
+      'Tushunmadim. Yozuv uchun summa va soʻz yozing, masalan: '
+      '50000 bozor. Batafsil: /yordam',
       menu: true,
     );
+  }
+
+  Future<void> _onCallback(Session session, Map<String, dynamic> cb) async {
+    final from = cb['from'];
+    final tgUserId = from is Map ? from['id'] : null;
+    if (tgUserId is! int || !_withinRate(tgUserId)) {
+      await api.call('answerCallbackQuery', {'callback_query_id': cb['id']});
+      return;
+    }
+    final link = await _linkOf(session, tgUserId);
+    if (link == null) {
+      await api.call('answerCallbackQuery', {
+        'callback_query_id': cb['id'],
+        'text': 'Avval Telegramni ilovadan ulang.',
+      });
+      return;
+    }
+    await entries.onCallback(session, link, cb);
   }
 
   /// The person's link, or null. A link whose person has left the family
@@ -323,8 +358,8 @@ class TelegramBot {
       chatId,
       '✅ Ulandi! Siz «${family?.name ?? 'Oila'}» oilasida '
       '${member.displayName} sifatida tanildingiz.\n\n'
-      'Bot ilovadagi ruxsatlaringiz bilan ishlaydi. Yozuv qoʻshish, balans '
-      'va hisobotlar keyingi yangilanishlarda qoʻshiladi.',
+      'Bot ilovadagi ruxsatlaringiz bilan ishlaydi. Yozuv qoʻshish uchun '
+      'summa va soʻz yozing, masalan: 50000 bozor. Batafsil: /yordam',
       menu: true,
     );
   }
@@ -345,13 +380,20 @@ class TelegramBot {
       'shu yerga yozing.';
 
   static const _helpText =
-      'Bot hozir nimalar qila oladi:\n'
-      '• Sizni ilovadagi oilangiz aʼzosi sifatida taniydi\n'
-      '• /chiqish — Telegramni ilovadan uzadi\n\n'
-      'Keyingi yangilanishlarda:\n'
-      '• «50000 bozor» kabi tez yozuv\n'
-      '• Balans, bugungi va oylik hisob, byudjet, qarzlar\n'
-      '• Takroriy toʻlov va qarz eslatmalari, haftalik xulosa';
+      'Yozuv qoʻshish: summa va bir-ikki soʻz yozing, darhol saqlanadi.\n'
+      '• 50000 bozor\n'
+      '• 25k taksi kecha\n'
+      '• 1,2 mln ijara\n'
+      '• +3 mln maosh (kirim)\n'
+      '• \$20 kiyim (dollar hisobidan)\n'
+      '• naqd > karta 500000 (oʻtkazma)\n\n'
+      'Saqlangan yozuv ostidagi tugmalar bilan toifa, hisob, sana va izohni '
+      'oʻzgartirish yoki bekor qilish mumkin.\n\n'
+      '/yangi — qadamma-qadam qoʻshish\n'
+      '/oxirgi — oxirgi yozuvlaringiz\n'
+      '/hisob — tez yozuvlar qaysi hisobga yozilishi\n'
+      '/chiqish — Telegramni ilovadan uzish\n\n'
+      'Balans, hisobot va eslatmalar keyingi yangilanishlarda qoʻshiladi.';
 
   String _telegramName(Map from) {
     final user = from['username'];

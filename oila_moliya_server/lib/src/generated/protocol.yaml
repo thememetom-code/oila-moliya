@@ -28,3 +28,5 @@ telegram:
   - status:
   - newLinkCode:
   - unlink:
+  - addTelegramMember:
+  - memberLinkCode:

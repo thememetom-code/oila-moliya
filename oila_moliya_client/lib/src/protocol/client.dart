@@ -394,6 +394,24 @@ class EndpointTelegram extends _isc.EndpointRef {
         'unlink',
         {},
       );
+
+  /// An Admin adds a family member who will use only the Telegram bot (no
+  /// app sign-in), and gets the code to pass on to them. They start as a
+  /// Child, like anyone who joins, and the Admin can change that.
+  _ida.Future<_ivbwx7xq.TelegramState> addTelegramMember(String displayName) =>
+      caller.callServerEndpoint<_ivbwx7xq.TelegramState>(
+        'telegram',
+        'addTelegramMember',
+        {'displayName': displayName},
+      );
+
+  /// A fresh code for a Telegram-only member, and whether they are linked.
+  _ida.Future<_ivbwx7xq.TelegramState> memberLinkCode(int memberId) =>
+      caller.callServerEndpoint<_ivbwx7xq.TelegramState>(
+        'telegram',
+        'memberLinkCode',
+        {'memberId': memberId},
+      );
 }
 
 class Modules {

@@ -46,12 +46,16 @@ Future<FamilyMember?> findMember(
 Future<MemberContext> loadContext(
   Session session, {
   Transaction? transaction,
+}) => loadContextFor(session, currentUser(session), transaction: transaction);
+
+/// Loads [userId]'s family, or refuses when they are in none. The Telegram
+/// bot uses it for the member a Telegram account is linked to.
+Future<MemberContext> loadContextFor(
+  Session session,
+  UuidValue userId, {
+  Transaction? transaction,
 }) async {
-  final me = await findMember(
-    session,
-    currentUser(session),
-    transaction: transaction,
-  );
+  final me = await findMember(session, userId, transaction: transaction);
   if (me == null) {
     throw familyError('not_in_family', 'Siz hali hech qaysi oilada emassiz.');
   }

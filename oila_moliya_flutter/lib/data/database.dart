@@ -110,6 +110,9 @@ class Entries extends Table {
   /// adding the same due payment change one entry.
   TextColumn get recurringId => text().nullable()();
 
+  /// Where the entry was made, when not in the app: 'telegram' for the bot.
+  TextColumn get source => text().nullable()();
+
   /// The day the money moved (local date at midnight).
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().withDefault(const Constant(''))();
@@ -447,7 +450,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -504,6 +507,14 @@ class AppDatabase extends _$AppDatabase {
         // they came from the server, so everything is fetched again.
         await m.createTable(recurrings);
         await m.addColumn(entries, entries.recurringId);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
+      }
+      if (from < 8) {
+        // Where an entry was made (the Telegram bot). Entries are fetched
+        // again, so those the bot made before this show where they came from.
+        await m.addColumn(entries, entries.source);
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );

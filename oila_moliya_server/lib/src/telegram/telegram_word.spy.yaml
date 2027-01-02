@@ -1,0 +1,12 @@
+### A word the bot learned for a category, from a family member's pick:
+### after "yandex" goes on Transport once, it goes there by itself.
+class: TelegramWord
+table: telegram_word
+fields:
+  familyId: int
+  word: String
+  categoryId: String
+indexes:
+  telegram_word_family_word_idx:
+    fields: familyId, word
+    unique: true

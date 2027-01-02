@@ -32,8 +32,10 @@ abstract class FamilyMember
     required this.canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) : permissionsVersion = permissionsVersion ?? 1,
-       joinedAt = joinedAt ?? DateTime.now();
+       joinedAt = joinedAt ?? DateTime.now(),
+       telegramOnly = telegramOnly ?? false;
 
   factory FamilyMember({
     int? id,
@@ -51,6 +53,7 @@ abstract class FamilyMember
     required bool canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) = _FamilyMemberImpl;
 
   factory FamilyMember.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -86,6 +89,9 @@ abstract class FamilyMember
       joinedAt: jsonSerialization['joinedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['joinedAt']),
+      telegramOnly: jsonSerialization['telegramOnly'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['telegramOnly']),
     );
   }
 
@@ -132,6 +138,9 @@ abstract class FamilyMember
 
   DateTime joinedAt;
 
+  /// Added by an Admin for the Telegram bot only: no app sign-in.
+  bool telegramOnly;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -154,6 +163,7 @@ abstract class FamilyMember
     bool? canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -174,6 +184,7 @@ abstract class FamilyMember
       'canSeeFullReport': canSeeFullReport,
       'permissionsVersion': permissionsVersion,
       'joinedAt': joinedAt.toJson(),
+      'telegramOnly': telegramOnly,
     };
   }
 
@@ -196,6 +207,7 @@ abstract class FamilyMember
       'canSeeFullReport': canSeeFullReport,
       'permissionsVersion': permissionsVersion,
       'joinedAt': joinedAt.toJson(),
+      'telegramOnly': telegramOnly,
     };
   }
 
@@ -246,6 +258,7 @@ class _FamilyMemberImpl extends FamilyMember {
     required bool canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) : super._(
          id: id,
          familyId: familyId,
@@ -262,6 +275,7 @@ class _FamilyMemberImpl extends FamilyMember {
          canSeeFullReport: canSeeFullReport,
          permissionsVersion: permissionsVersion,
          joinedAt: joinedAt,
+         telegramOnly: telegramOnly,
        );
 
   /// Returns a shallow copy of this [FamilyMember]
@@ -284,6 +298,7 @@ class _FamilyMemberImpl extends FamilyMember {
     bool? canSeeFullReport,
     int? permissionsVersion,
     DateTime? joinedAt,
+    bool? telegramOnly,
   }) {
     return FamilyMember(
       id: id is int? ? id : this.id,
@@ -301,6 +316,7 @@ class _FamilyMemberImpl extends FamilyMember {
       canSeeFullReport: canSeeFullReport ?? this.canSeeFullReport,
       permissionsVersion: permissionsVersion ?? this.permissionsVersion,
       joinedAt: joinedAt ?? this.joinedAt,
+      telegramOnly: telegramOnly ?? this.telegramOnly,
     );
   }
 }
@@ -380,6 +396,11 @@ class FamilyMemberUpdateTable extends _is.UpdateTable<FamilyMemberTable> {
         table.joinedAt,
         value,
       );
+
+  _is.ColumnValue<bool, bool> telegramOnly(bool value) => _is.ColumnValue(
+    table.telegramOnly,
+    value,
+  );
 }
 
 class FamilyMemberTable extends _is.Table<int?> {
@@ -443,6 +464,11 @@ class FamilyMemberTable extends _is.Table<int?> {
       this,
       hasDefault: true,
     );
+    telegramOnly = _is.ColumnBool(
+      'telegramOnly',
+      this,
+      hasDefault: true,
+    );
   }
 
   late final FamilyMemberUpdateTable updateTable;
@@ -483,6 +509,9 @@ class FamilyMemberTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime joinedAt;
 
+  /// Added by an Admin for the Telegram bot only: no app sign-in.
+  late final _is.ColumnBool telegramOnly;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -500,6 +529,7 @@ class FamilyMemberTable extends _is.Table<int?> {
     canSeeFullReport,
     permissionsVersion,
     joinedAt,
+    telegramOnly,
   ];
 }
 

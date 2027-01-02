@@ -24,6 +24,8 @@ fields:
   ### everything again.
   permissionsVersion: int, default=1
   joinedAt: DateTime, default=now
+  ### Added by an Admin for the Telegram bot only: no app sign-in.
+  telegramOnly: bool, default=false
 indexes:
   family_member_user_idx:
     fields: userId

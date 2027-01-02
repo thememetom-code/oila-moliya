@@ -36,7 +36,9 @@ import 'sync/sync_change.dart' as _ieydannz;
 import 'sync/sync_record.dart' as _iaziycyd;
 import 'telegram/telegram_link.dart' as _ih5bcmj4;
 import 'telegram/telegram_link_code.dart' as _ixogse6f;
+import 'telegram/telegram_pending.dart' as _i12b46h1;
 import 'telegram/telegram_state.dart' as _iyripcwj;
+import 'telegram/telegram_word.dart' as _ib3xtwzo;
 export 'budget/category_spent.dart';
 export 'family/account_access.dart';
 export 'family/family.dart';
@@ -51,7 +53,9 @@ export 'sync/sync_change.dart';
 export 'sync/sync_record.dart';
 export 'telegram/telegram_link.dart';
 export 'telegram/telegram_link_code.dart';
+export 'telegram/telegram_pending.dart';
 export 'telegram/telegram_state.dart';
+export 'telegram/telegram_word.dart';
 export 'client.dart';
 
 class Protocol extends _isc.SerializationManager
@@ -81,7 +85,9 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iaziycyd.SyncRecord>,
           _isc.getType<_ih5bcmj4.TelegramLink>,
           _isc.getType<_ixogse6f.TelegramLinkCode>,
+          _isc.getType<_i12b46h1.TelegramPending>,
           _isc.getType<_iyripcwj.TelegramState>,
+          _isc.getType<_ib3xtwzo.TelegramWord>,
           _isc.getType<_ibuqxau7.CategorySpent?>,
           _isc.getType<_i9qlrgss.AccountAccess?>,
           _isc.getType<_iptkoovr.Family?>,
@@ -96,7 +102,9 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iaziycyd.SyncRecord?>,
           _isc.getType<_ih5bcmj4.TelegramLink?>,
           _isc.getType<_ixogse6f.TelegramLinkCode?>,
+          _isc.getType<_i12b46h1.TelegramPending?>,
           _isc.getType<_iyripcwj.TelegramState?>,
+          _isc.getType<_ib3xtwzo.TelegramWord?>,
           _isc.getType<List<_ise9ctz2.FamilyMember>>,
           _isc.getType<List<_i9qlrgss.AccountAccess>>,
           _isc.getType<List<_ieydannz.SyncChange>>,
@@ -125,7 +133,9 @@ class Protocol extends _isc.SerializationManager
           'SyncRecord',
           'TelegramLink',
           'TelegramLinkCode',
+          'TelegramPending',
           'TelegramState',
+          'TelegramWord',
         ],
       );
 
@@ -195,8 +205,14 @@ class Protocol extends _isc.SerializationManager
     if (t == _ixogse6f.TelegramLinkCode) {
       return _ixogse6f.TelegramLinkCode.fromJson(data) as T;
     }
+    if (t == _i12b46h1.TelegramPending) {
+      return _i12b46h1.TelegramPending.fromJson(data) as T;
+    }
     if (t == _iyripcwj.TelegramState) {
       return _iyripcwj.TelegramState.fromJson(data) as T;
+    }
+    if (t == _ib3xtwzo.TelegramWord) {
+      return _ib3xtwzo.TelegramWord.fromJson(data) as T;
     }
     if (t == _isc.getType<_ibuqxau7.CategorySpent?>()) {
       return (data != null ? _ibuqxau7.CategorySpent.fromJson(data) : null)
@@ -244,9 +260,16 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _ixogse6f.TelegramLinkCode.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_i12b46h1.TelegramPending?>()) {
+      return (data != null ? _i12b46h1.TelegramPending.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_iyripcwj.TelegramState?>()) {
       return (data != null ? _iyripcwj.TelegramState.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_ib3xtwzo.TelegramWord?>()) {
+      return (data != null ? _ib3xtwzo.TelegramWord.fromJson(data) : null) as T;
     }
     if (t == List<_ise9ctz2.FamilyMember>) {
       return (data as List)
@@ -319,7 +342,9 @@ class Protocol extends _isc.SerializationManager
       _iaziycyd.SyncRecord => 'SyncRecord',
       _ih5bcmj4.TelegramLink => 'TelegramLink',
       _ixogse6f.TelegramLinkCode => 'TelegramLinkCode',
+      _i12b46h1.TelegramPending => 'TelegramPending',
       _iyripcwj.TelegramState => 'TelegramState',
+      _ib3xtwzo.TelegramWord => 'TelegramWord',
       _ => null,
     };
   }
@@ -362,8 +387,12 @@ class Protocol extends _isc.SerializationManager
         return 'TelegramLink';
       case _ixogse6f.TelegramLinkCode():
         return 'TelegramLinkCode';
+      case _i12b46h1.TelegramPending():
+        return 'TelegramPending';
       case _iyripcwj.TelegramState():
         return 'TelegramState';
+      case _ib3xtwzo.TelegramWord():
+        return 'TelegramWord';
     }
     className = _iaic.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -428,8 +457,14 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'TelegramLinkCode') {
       return deserialize<_ixogse6f.TelegramLinkCode>(data['data']);
     }
+    if (dataClassName == 'TelegramPending') {
+      return deserialize<_i12b46h1.TelegramPending>(data['data']);
+    }
     if (dataClassName == 'TelegramState') {
       return deserialize<_iyripcwj.TelegramState>(data['data']);
+    }
+    if (dataClassName == 'TelegramWord') {
+      return deserialize<_ib3xtwzo.TelegramWord>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iaic.Protocol().deserializeByClassName({

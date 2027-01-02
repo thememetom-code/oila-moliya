@@ -91,6 +91,7 @@ class EntryTile extends StatelessWidget {
     }
     if (entry.note.isNotEmpty) subtitle = '$subtitle · ${entry.note}';
     if (entry.recurringId != null) subtitle = 'Takroriy · $subtitle';
+    if (entry.source == 'telegram') subtitle = 'Telegram orqali · $subtitle';
     // In a family, each entry shows who made it.
     final access = FamilyScope.of(context);
     final who = access.isShared ? access.nameOf(entry.createdBy) : null;

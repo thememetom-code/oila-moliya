@@ -553,6 +553,44 @@ class Endpoints extends _is.EndpointDispatch {
               ) async => (endpoints['telegram'] as _i30qw2ko.TelegramEndpoint)
                   .unlink(session),
         ),
+        'addTelegramMember': _is.MethodConnector(
+          name: 'addTelegramMember',
+          params: {
+            'displayName': _is.ParameterDescription(
+              name: 'displayName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['telegram'] as _i30qw2ko.TelegramEndpoint)
+                  .addTelegramMember(
+                    session,
+                    params['displayName'],
+                  ),
+        ),
+        'memberLinkCode': _is.MethodConnector(
+          name: 'memberLinkCode',
+          params: {
+            'memberId': _is.ParameterDescription(
+              name: 'memberId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['telegram'] as _i30qw2ko.TelegramEndpoint)
+                  .memberLinkCode(
+                    session,
+                    params['memberId'],
+                  ),
+        ),
       },
     );
   }

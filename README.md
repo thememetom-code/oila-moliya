@@ -56,6 +56,16 @@ first version plan".
   password `telegramBotToken` (from the repository secret `TELEGRAM_BOT_TOKEN`, written into
   `.env` by `release-server`) and registers the webhook in production. The bot plan is the Claude
   Doc "Telegram bot for the family finance app: plan"; later stages add entries, reports and alerts.
+- **Telegram bot, stage 2 (0.12.0):** a linked member types "50000 bozor", "+3 mln maosh",
+  "$20 kiyim kecha" or "naqd > karta 500000" and the entry is saved at once, with buttons to
+  change its category, account, date or note, or take it back. Words are matched to category
+  names, to words the family taught the bot (`telegram_word`) and to the starting categories'
+  usual words (`quick_entry.dart`); the first entry asks for the account once. The bot saves
+  through `SyncEndpoint.pushAs`, the phones' own checks, as the linked member, with
+  `source: telegram` (the app shows "Telegram orqali"; Drift schema 8). /yangi walks through an
+  entry step by step, /oxirgi lists one's last entries, /hisob changes the quick-entry account.
+  An Admin can add a Telegram-only member (no app sign-in) under Oila aʼzolari and pass on their
+  link code.
 
 ## Working on it
 

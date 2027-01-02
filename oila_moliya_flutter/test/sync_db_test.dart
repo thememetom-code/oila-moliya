@@ -179,4 +179,45 @@ PRAGMA user_version = 1;
     expect((await db.watchEntries().first).single.amount, 3000);
     expect(await db.entryCount(), 1);
   });
+
+  test(
+    'an entry the Telegram bot made arrives whole and knows its source',
+    () async {
+      final db = openDb('u1');
+      addTearDown(db.close);
+      final t = DateTime.utc(2027, 1, 2, 4);
+      await db.applyRemote([
+        RemoteRecord(
+          kind: kindEntry,
+          id: 'bot-1',
+          data: {
+            'id': 'bot-1',
+            'type': 'expense',
+            'amount': 50000,
+            'currencyId': 'uzs',
+            'accountId': 'cash',
+            'categoryId': 'c1',
+            'toAccountId': null,
+            'toAmount': null,
+            'debtId': null,
+            'recurringId': null,
+            'date': DateTime.utc(2027, 1, 1, 19).millisecondsSinceEpoch,
+            'note': 'bozor',
+            'createdBy': 'u1',
+            'createdAt': t.millisecondsSinceEpoch,
+            'source': 'telegram',
+          },
+          deleted: false,
+          updatedAt: t,
+          createdBy: 'u1',
+        ),
+      ]);
+      final e = await (db.select(
+        db.entries,
+      )..where((e) => e.id.equals('bot-1'))).getSingle();
+      expect(e.amount, 50000);
+      expect(e.source, 'telegram');
+      expect(e.note, 'bozor');
+    },
+  );
 }

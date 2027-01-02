@@ -20,13 +20,23 @@ class SyncEndpoint extends Endpoint {
   /// saved before entries, so an entry can use an account sent with it.
   /// When the server already has a later change of a record, the server's
   /// copy is kept and sent back to the phone on its next fetch.
-  Future<PushResult> push(Session session, List<SyncChange> changes) async {
+  Future<PushResult> push(Session session, List<SyncChange> changes) =>
+      pushAs(session, currentUser(session), changes);
+
+  /// [push] for the member [user]: the phones' own calls, and the Telegram
+  /// bot's entries for the member a Telegram account is linked to. The same
+  /// permission checks apply either way.
+  static Future<PushResult> pushAs(
+    Session session,
+    UuidValue user,
+    List<SyncChange> changes,
+  ) async {
     if (changes.length > batchSize) {
       throw familyError('too_many', 'Bir martada juda koʻp yozuv yuborildi.');
     }
-    final userId = currentUser(session).toString();
+    final userId = user.toString();
     return session.db.transaction((tx) async {
-      final ctx = await loadContext(session, transaction: tx);
+      final ctx = await loadContextFor(session, user, transaction: tx);
       // Lock the family row, so two phones get different change numbers.
       final family = (await Family.db.findById(
         session,
@@ -222,7 +232,7 @@ class SyncEndpoint extends Endpoint {
   }
 
   /// Each account's personal owner (null when shared), by account id.
-  Future<Map<String, String?>> _accountOwners(
+  static Future<Map<String, String?>> _accountOwners(
     Session session,
     int familyId, {
     Transaction? transaction,
@@ -236,7 +246,7 @@ class SyncEndpoint extends Endpoint {
   }
 
   /// The record's fields, or null when they are not what its kind needs.
-  Map<String, dynamic>? _parse(SyncChange c) {
+  static Map<String, dynamic>? _parse(SyncChange c) {
     if (!syncKinds.contains(c.kind) || c.data.length > 20000) return null;
     Object? decoded;
     try {
@@ -297,7 +307,7 @@ class SyncEndpoint extends Endpoint {
     return ok ? decoded : null;
   }
 
-  bool _allowed(
+  static bool _allowed(
     MemberContext ctx,
     SyncChange c,
     Map<String, dynamic> data,

@@ -427,8 +427,9 @@ class _TelegramScreenState extends State<TelegramScreen>
         ),
         const SizedBox(height: 16),
         Text(
-          'Hozir bot sizni taniydi va menyu koʻrsatadi. Yozuv qoʻshish, '
-          'balans, hisobot va eslatmalar keyingi yangilanishlarda qoʻshiladi.',
+          'Botga summa va soʻz yozing, masalan «50000 bozor»: yozuv darhol '
+          'saqlanadi. Balans, hisobot va eslatmalar keyingi yangilanishlarda '
+          'qoʻshiladi.',
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
@@ -477,3 +478,152 @@ class _Step extends StatelessWidget {
 
 /// The menu's line under "Telegram".
 String telegramMenuLine() => 'Botni ulash · tez yozuv va eslatmalar';
+
+/// Shows a Telegram-only member's link code, for an Admin to pass on.
+Future<void> showTelegramMemberCode(
+  BuildContext context,
+  String name,
+  TelegramState s,
+) async {
+  final code = s.code;
+  if (code == null) return;
+  final bot = s.botUsername;
+  final spaced = '${code.substring(0, 3)} ${code.substring(3)}';
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.send_rounded, color: telegramBlue),
+      title: Text('$name uchun ulash kodi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SelectableText(
+            spaced,
+            key: const Key('telegram-member-code'),
+            style: Theme.of(context).textTheme.displaySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            bot == null
+                ? 'Kodni $name ga bering: u botga shu kodni yozadi. '
+                      'Kod 10 daqiqa ishlaydi.'
+                : 'Kodni $name ga bering: u Telegramda @$bot ni ochib, '
+                      'shu kodni yozadi. Kod 10 daqiqa ishlaydi.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton.icon(
+          icon: const Icon(Icons.copy_rounded),
+          label: const Text('Nusxalash'),
+          onPressed: () {
+            Clipboard.setData(
+              ClipboardData(
+                text: bot == null
+                    ? code
+                    : 'Oila moliyasi boti: https://t.me/$bot?start=$code',
+              ),
+            );
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Nusxalandi')),
+            );
+          },
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Tayyor'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Asks an Admin for the name of a family member who will use only the
+/// Telegram bot, adds them, and shows their link code.
+Future<void> addTelegramMember(BuildContext context) async {
+  final controller = TextEditingController();
+  final name = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Telegram orqali aʼzo'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ilovasiz, faqat Telegram botdan foydalanadigan oila aʼzosi '
+            '(masalan, iPhone egasi). U «Bola» boʻlib qoʻshiladi, '
+            'ruxsatlarini keyin oʻzgartirasiz.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('telegram-member-name'),
+            controller: controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Ismi'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Bekor qilish'),
+        ),
+        FilledButton(
+          key: const Key('telegram-member-add'),
+          onPressed: () => Navigator.pop(context, controller.text.trim()),
+          child: const Text('Qoʻshish'),
+        ),
+      ],
+    ),
+  );
+  if (name == null || name.isEmpty || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final s = await client.telegram.addTelegramMember(name);
+    if (context.mounted) await showTelegramMemberCode(context, name, s);
+  } on FamilyException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Serverga ulanib boʻlmadi. Internetni tekshiring.'),
+      ),
+    );
+  }
+}
+
+/// A fresh code for a Telegram-only member, or a note that they are linked.
+Future<void> telegramMemberCode(
+  BuildContext context,
+  FamilyMember m,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final s = await client.telegram.memberLinkCode(m.id!);
+    if (s.linked) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${m.displayName} Telegramga ulangan: ${s.telegramName ?? ''}',
+          ),
+        ),
+      );
+    } else if (context.mounted) {
+      await showTelegramMemberCode(context, m.displayName, s);
+    }
+  } on FamilyException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Serverga ulanib boʻlmadi. Internetni tekshiring.'),
+      ),
+    );
+  }
+}

@@ -7,6 +7,7 @@ import '../sync/family_access.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'family_setup_screen.dart';
+import 'telegram_screen.dart';
 
 /// Runs a change on the server and shows a message when it fails.
 Future<bool> runFamilyChange(
@@ -155,7 +156,11 @@ class MembersScreen extends StatelessWidget {
                             : m.displayName,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Text(presetName(m.preset)),
+                      subtitle: Text(
+                        m.telegramOnly
+                            ? '${presetName(m.preset)} · faqat Telegram'
+                            : presetName(m.preset),
+                      ),
                       trailing: access.canManageMembers || m.id == state.me.id
                           ? const Icon(Icons.chevron_right_rounded)
                           : null,
@@ -170,6 +175,18 @@ class MembersScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (access.canManageMembers) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('add-telegram-member'),
+                icon: const Icon(Icons.send_rounded, color: telegramBlue),
+                label: const Text('Telegram orqali aʼzo qoʻshish'),
+                onPressed: () async {
+                  await addTelegramMember(context);
+                  await sync.sync();
+                },
+              ),
+            ],
             if (!access.isOwner) ...[
               const SizedBox(height: 24),
               TextButton.icon(
@@ -302,6 +319,18 @@ class MemberScreen extends StatelessWidget {
               },
             ),
           ),
+          if (m.telegramOnly && access.canManageMembers)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.send_rounded, color: telegramBlue),
+                title: const Text('Faqat Telegram orqali'),
+                subtitle: const Text(
+                  'Ulash kodini olish yoki holatini koʻrish',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => telegramMemberCode(context, m),
+              ),
+            ),
           if (isOwnerRow)
             const Card(
               child: ListTile(
