@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../client.dart';
+import '../telegram/telegram_web_app.dart';
 import 'cheque.dart';
 
 /// How the scan of one cheque ended.
@@ -69,6 +72,9 @@ class _ChequeScreenState extends State<ChequeScreen> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _onCode(ChequeTestHooks.fakeScan!()),
       );
+    } else if (kIsWeb) {
+      // The Telegram Mini App: Telegram's own scanner, opened at once.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scanInTelegram());
     } else {
       _camera = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
     }
@@ -79,6 +85,29 @@ class _ChequeScreenState extends State<ChequeScreen> {
     _poll?.cancel();
     _camera?.dispose();
     super.dispose();
+  }
+
+  /// Telegram's scanner stays open until it sees a tax cheque's code.
+  Future<void> _scanInTelegram() async {
+    if (!TelegramWebApp.canScanQr) {
+      setState(
+        () => _scanProblem =
+            'Bu Telegram’da QR skaner yoʻq. Chekni telefondagi Telegram’da '
+            'skanerlang yoki summani oʻzingiz yozing.',
+      );
+      return;
+    }
+    final text = await TelegramWebApp.scanQr(
+      'Chekning pastidagi QR kodni koʻrsating',
+      accept: (t) => ChequeQr.parse(t) != null,
+    );
+    if (!mounted || _phase != _Phase.scanning) return;
+    if (text == null) {
+      // Closed without a code: back to where the scan started.
+      Navigator.pop(context);
+      return;
+    }
+    _onCode(text);
   }
 
   void _onCode(String? raw) {
@@ -115,6 +144,23 @@ class _ChequeScreenState extends State<ChequeScreen> {
           Navigator.pop(context, ChequeOutcome(qr, details: details));
         }
       });
+      return;
+    }
+    if (kIsWeb) {
+      // A browser page cannot open the tax site; the server reads it.
+      client.cheque
+          .pageText(qr.url)
+          .timeout(_timeout)
+          .then<String?>((t) => t, onError: (Object _) => null)
+          .then((text) {
+            if (!mounted || _phase != _Phase.reading || _qr != qr) return;
+            final details = text == null ? null : parseChequeText(text);
+            if (details == null) {
+              setState(() => _phase = _Phase.failed);
+            } else {
+              Navigator.pop(context, ChequeOutcome(qr, details: details));
+            }
+          });
       return;
     }
     final web = _web ??= WebViewController()
@@ -173,6 +219,7 @@ class _ChequeScreenState extends State<ChequeScreen> {
   }
 
   Widget _scanner(ColorScheme scheme) {
+    if (kIsWeb) return _telegramScanner(scheme);
     final camera = _camera;
     return Stack(
       fit: StackFit.expand,
@@ -233,6 +280,43 @@ class _ChequeScreenState extends State<ChequeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// In the Mini App the scanner is Telegram's own window over this one.
+  Widget _telegramScanner(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.qr_code_scanner_rounded, size: 56, color: scheme.primary),
+          const SizedBox(height: 16),
+          Text(
+            _scanProblem ??
+                'Chekdagi QR kodni Telegram skaneriga koʻrsating. Summa va '
+                    'doʻkon nomi soliq saytidagi chekdan olinadi.',
+            key: const Key('cheque-scan-hint'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _scanProblem == null ? null : scheme.error,
+            ),
+          ),
+          const SizedBox(height: 24),
+          if (TelegramWebApp.canScanQr)
+            FilledButton.icon(
+              onPressed: _scanInTelegram,
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: const Text('Skanerni ochish'),
+            ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Orqaga'),
+          ),
+        ],
+      ),
     );
   }
 

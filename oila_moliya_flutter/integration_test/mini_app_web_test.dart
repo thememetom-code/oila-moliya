@@ -5,11 +5,15 @@ import 'dart:js_interop_unsafe';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:oila_moliya/client.dart';
 import 'package:oila_moliya/data/database.dart';
+import 'package:oila_moliya/main.dart';
 import 'package:oila_moliya/telegram/telegram_web_app.dart';
 import 'package:oila_moliya/theme.dart';
 import 'package:oila_moliya/ui/mini_app_gate.dart';
+import 'package:oila_moliya/ui/shell.dart';
 
 /// Runs the Telegram Mini App's web build in Chrome (the build-miniapp job):
 /// the browser database opens, and the sign-in screen reads Telegram's
@@ -36,6 +40,90 @@ void main() {
     // A new database is filled with the starting accounts and categories.
     final accounts = await tester.runAsync(() => db.select(db.accounts).get());
     expect(accounts, isNotEmpty);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('every tab and menu screen opens, and an entry is saved', (
+    tester,
+  ) async {
+    Intl.defaultLocale = 'uz';
+    await initializeDateFormatting('uz');
+    final db = AppDatabase.onPhone();
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(OilaMoliyaApp(db: db, home: const AppShell()));
+    await pumpUntil(tester, find.text('Jami pul'));
+
+    // Add an expense: it lands in the browser database and on Home.
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await pumpUntil(tester, find.text('Yangi amal'));
+    for (final k in ['1', '2', '000']) {
+      await tester.tap(find.byKey(Key('key-$k')));
+    }
+    await tester.pump();
+    await tester.tap(find.text('Bozor'));
+    await tester.ensureVisible(find.byKey(const Key('entry-save')));
+    await tester.tap(find.byKey(const Key('entry-save')));
+    await pumpUntil(tester, find.text('Saqlandi'));
+    await pumpUntil(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            w.key == const Key('home-total') &&
+            (w.data ?? '').contains('12'),
+      ),
+    );
+
+    // Cheque scanning outside Telegram's phone app says why it can't scan.
+    await tester.tap(find.byKey(const Key('add-entry')));
+    await pumpUntil(tester, find.byKey(const Key('entry-scan-cheque')));
+    await tester.tap(find.byKey(const Key('entry-scan-cheque')));
+    await pumpUntil(tester, find.textContaining('QR skaner yoʻq'));
+    await tester.tap(find.text('Orqaga'));
+    await pumpUntil(tester, find.text('Yangi amal'));
+    Navigator.of(tester.element(find.text('Yangi amal'))).pop();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    // The four tabs.
+    for (final tab in ['Amallar', 'Byudjet', 'Hisobot', 'Asosiy']) {
+      await tester.tap(find.text(tab).last);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+
+    // Every menu screen that works without a family on the server.
+    for (final item in [
+      'Hisoblar',
+      'Qarzlar',
+      'Bozorlik roʻyxati',
+      'Takroriy toʻlovlar',
+      'Valyutalar',
+      'Toifalar',
+      'Ilova haqida',
+    ]) {
+      await tester.tap(find.byKey(const Key('menu')));
+      await pumpUntil(tester, find.text(item));
+      await tester.ensureVisible(find.text(item).last);
+      await tester.tap(find.text(item).last);
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull, reason: item);
+      if (item == 'Bozorlik roʻyxati') {
+        // Voice adding stays in the phone app.
+        expect(find.byKey(const Key('shopping-voice')), findsNothing);
+      }
+      await tester.pageBack();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
     await tester.runAsync(db.close);
   });
 

@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:oila_moliya_server/src/cheque/cheque_endpoint.dart';
+import 'package:oila_moliya_server/src/cheque/cheque_page.dart';
+import 'package:oila_moliya_server/src/cheque/cheque_text.dart';
 import 'package:oila_moliya_server/src/generated/protocol.dart';
 import 'package:oila_moliya_server/src/telegram/mini_app.dart';
 import 'package:oila_moliya_server/src/telegram/telegram_bot.dart';
@@ -28,6 +31,20 @@ String initDataFor(int tgUser, {String key = token}) {
   final hash = Hmac(sha256, secret).convert(utf8.encode(check)).toString();
   return Uri(queryParameters: {...fields, 'hash': hash}).query;
 }
+
+/// Stands in for the tax site.
+class FakePages implements ChequePages {
+  final asked = <String>[];
+
+  @override
+  Future<String?> read(ChequeQr qr) async {
+    asked.add(qr.url);
+    return 'Chek\nJami to\'lov: 45 000,00\n';
+  }
+}
+
+const chequeLink =
+    'https://ofd.soliq.uz/epi?t=EZ000000000102&r=1234&c=20270102101500&s=998877';
 
 void main() {
   withServerpod('Given the Mini App and a linked family', (
@@ -166,6 +183,115 @@ void main() {
         initDataFor(tgOnly),
       );
       expect(again.authUserId, member.userId);
+    });
+
+    test('a Child and a Telegram-only member see only what the app shows '
+        'them', () async {
+      final t0 = DateTime.utc(2027, 1, 2, 10);
+      SyncChange rec(String kind, Map<String, dynamic> data) => SyncChange(
+        kind: kind,
+        recordId: data['id'] as String,
+        data: jsonEncode(data),
+        deleted: false,
+        updatedAt: t0,
+      );
+      final pushed = await endpoints.sync.push(as(ownerId), [
+        rec('currency', {
+          'id': 'uzs',
+          'code': 'UZS',
+          'name': 'soʻm',
+          'symbol': 'soʻm',
+          'decimals': 0,
+        }),
+        rec('account', {
+          'id': 'acc-shared',
+          'name': 'Naqd',
+          'type': 'cash',
+          'currencyId': 'uzs',
+          'openingBalance': 0,
+          'ownerUserId': null,
+        }),
+        rec('entry', {
+          'id': 'e-1',
+          'type': 'expense',
+          'amount': 5000,
+          'currencyId': 'uzs',
+          'accountId': 'acc-shared',
+          'categoryId': null,
+          'toAccountId': null,
+          'toAmount': null,
+          'note': '',
+        }),
+      ]);
+      expect(pushed.rejected, isEmpty);
+
+      // A Child who joined with the family code and linked Telegram.
+      final childId = const Uuid().v4obj();
+      final family = await endpoints.family.mine(as(ownerId));
+      await endpoints.family.join(as(childId), family!.inviteCode!, 'Muslima');
+      await AuthUser.db.insertRow(
+        sessionBuilder.build(),
+        AuthUser(id: childId, scopeNames: const {}),
+      );
+      final code = await endpoints.telegram.newLinkCode(as(childId));
+      await send(7105, '/start ${code.code}');
+      final child = await endpoints.miniApp.signIn(
+        sessionBuilder,
+        initDataFor(7105),
+      );
+      expect(child.authUserId, childId);
+
+      // A Telegram-only member, who starts as a Child too.
+      final added = await endpoints.telegram.addTelegramMember(
+        as(ownerId),
+        'Buvi',
+      );
+      await send(tgOnly, '/start ${added.code}');
+      final only = await endpoints.miniApp.signIn(
+        sessionBuilder,
+        initDataFor(tgOnly),
+      );
+
+      for (final id in [child.authUserId, only.authUserId]) {
+        final state = await endpoints.sync.pull(as(id), 0, 0);
+        expect(state.state.me.preset, 'child');
+        final r = await endpoints.sync.pull(
+          as(id),
+          0,
+          state.state.me.permissionsVersion,
+        );
+        final ids = r.records.map((c) => c.recordId).toSet();
+        expect(ids, contains('uzs'));
+        expect(ids, isNot(contains('acc-shared')));
+        expect(ids, isNot(contains('e-1')));
+      }
+      // The owner still sees everything.
+      final ownerState = await endpoints.sync.pull(as(ownerId), 0, 0);
+      final all = await endpoints.sync.pull(
+        as(ownerId),
+        0,
+        ownerState.state.me.permissionsVersion,
+      );
+      expect(
+        all.records.map((c) => c.recordId),
+        containsAll(['acc-shared', 'e-1']),
+      );
+    });
+
+    test('the Mini App has the server read a cheque page', () async {
+      final pages = FakePages();
+      final before = chequePages;
+      chequePages = pages;
+      addTearDown(() => chequePages = before);
+      final text = await endpoints.cheque.pageText(as(ownerId), chequeLink);
+      expect(text, contains('Jami'));
+      expect(pages.asked.single, startsWith('https://ofd.soliq.uz/'));
+      // Anything but a tax cheque's code is not opened.
+      expect(
+        await endpoints.cheque.pageText(as(ownerId), 'https://example.com/x'),
+        isNull,
+      );
+      expect(pages.asked, hasLength(1));
     });
 
     test('the menu button follows whether the Mini App is there', () async {

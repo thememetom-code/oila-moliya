@@ -9,6 +9,7 @@ budget:
 cheque:
   - seen:
   - mark:
+  - pageText:
 family:
   - mine:
   - create:

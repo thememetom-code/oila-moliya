@@ -185,6 +185,18 @@ class EndpointCheque extends _isc.EndpointRef {
     'mark',
     {'key': key},
   );
+
+  /// The text of a cheque's page on the tax site, read by the server, for
+  /// the Telegram Mini App (a browser page cannot open soliq.uz itself).
+  /// [qrText] is what the cheque's QR code holds. Null when it is not a tax
+  /// cheque's code or the page could not be read; the app then asks for the
+  /// amount, as the bot does.
+  _ida.Future<String?> pageText(String qrText) =>
+      caller.callServerEndpoint<String?>(
+        'cheque',
+        'pageText',
+        {'qrText': qrText},
+      );
 }
 
 /// Making a family, joining one with a code, and the owner's settings for

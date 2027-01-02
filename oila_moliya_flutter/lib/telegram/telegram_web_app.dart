@@ -21,6 +21,19 @@ class TelegramWebApp {
   /// Tells Telegram the app is ready and opens it to full height.
   static void start() => impl.start();
 
+  /// Opens Telegram's own QR scanner with [hint] under it. [accept] says
+  /// whether a code is the one wanted; the scanner stays open until it is,
+  /// and then its text comes back. Null when the person closes the scanner,
+  /// or when this Telegram has no scanner ([canScanQr] false).
+  static Future<String?> scanQr(
+    String hint, {
+    required bool Function(String text) accept,
+  }) => impl.scanQr(hint, accept);
+
+  /// True when this Telegram can show its QR scanner (phones, Telegram
+  /// 6.4 or newer).
+  static bool get canScanQr => impl.canScanQr();
+
   /// Calls [onChange] when Telegram switches between light and dark.
   static void onThemeChanged(void Function() onChange) =>
       impl.onThemeChanged(onChange);

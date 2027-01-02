@@ -273,6 +273,25 @@ class Endpoints extends _is.EndpointDispatch {
                 params['key'],
               ),
         ),
+        'pageText': _is.MethodConnector(
+          name: 'pageText',
+          params: {
+            'qrText': _is.ParameterDescription(
+              name: 'qrText',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['cheque'] as _ifaeviob.ChequeEndpoint).pageText(
+                    session,
+                    params['qrText'],
+                  ),
+        ),
       },
     );
     connectors['family'] = _is.EndpointConnector(

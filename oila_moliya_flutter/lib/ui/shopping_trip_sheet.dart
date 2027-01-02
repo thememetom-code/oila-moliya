@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -353,15 +352,13 @@ class _TripSheetState extends State<TripSheet> {
               'ham boʻladi: unda jamini yozing.',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
-            if (!kIsWeb) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const Key('trip-scan'),
-                icon: const Icon(Icons.qr_code_scanner_rounded),
-                label: const Text('Chekni skanerlash'),
-                onPressed: _scan,
-              ),
-            ],
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('trip-scan'),
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: const Text('Chekni skanerlash'),
+              onPressed: _scan,
+            ),
             if (_note != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

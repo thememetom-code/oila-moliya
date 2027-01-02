@@ -158,6 +158,13 @@ first version plan".
   files are there. The web build follows Telegram's light or dark look, keeps its data in the
   browser (Drift with `sqlite3.wasm` + `drift_worker.js`), and hides what only the phone does
   (update banner, camera cheque scan until stage 2, voice adding).
+- **Telegram Mini App, stage 2 (server 0.24.0, web 0.22.0):** cheque scanning in the Mini App
+  opens Telegram's own QR scanner (`showScanQrPopup`, phones with Telegram 6.4+), and
+  `ChequeEndpoint.pageText` has the server read the tax site's page (soliq.uz only, 30 pages per
+  person per 10 minutes), since a browser page cannot. The `build-miniapp` job's Chrome test
+  opens every tab and menu screen and saves an entry in the browser database; a server test
+  checks that a Child and a Telegram-only member signed in through the Mini App see only their
+  own part of the family.
 
 ## Working on it
 
