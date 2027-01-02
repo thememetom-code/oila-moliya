@@ -34,6 +34,8 @@ Widget app(Brightness look) => MaterialApp(
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // The screens talk to the server through the one client, as in the app.
+  setUpAll(initializeClient);
 
   testWidgets('the database opens in the browser', (tester) async {
     final db = AppDatabase.onPhone();
@@ -149,7 +151,6 @@ void main() {
   testWidgets('outside Telegram it says to open it from the bot', (
     tester,
   ) async {
-    await initializeClient();
     expect(TelegramWebApp.inTelegram, isFalse);
     await tester.pumpWidget(app(Brightness.light));
     await pumpUntil(tester, find.text('Telegram orqali oching'));
