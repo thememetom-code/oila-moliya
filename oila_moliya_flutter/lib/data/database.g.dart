@@ -8221,6 +8221,35 @@ class $ShoppingTripsTable extends ShoppingTrips
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _entryIdsMeta = const VerificationMeta(
+    'entryIds',
+  );
+  @override
+  late final GeneratedColumn<String> entryIds = GeneratedColumn<String>(
+    'entry_ids',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _storeMeta = const VerificationMeta('store');
+  @override
+  late final GeneratedColumn<String> store = GeneratedColumn<String>(
+    'store',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _totalMeta = const VerificationMeta('total');
+  @override
+  late final GeneratedColumn<int> total = GeneratedColumn<int>(
+    'total',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _itemsJsonMeta = const VerificationMeta(
     'itemsJson',
   );
@@ -8299,6 +8328,9 @@ class $ShoppingTripsTable extends ShoppingTrips
     id,
     finishedAt,
     entryId,
+    entryIds,
+    store,
+    total,
     itemsJson,
     createdBy,
     createdAt,
@@ -8335,6 +8367,24 @@ class $ShoppingTripsTable extends ShoppingTrips
       context.handle(
         _entryIdMeta,
         entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    }
+    if (data.containsKey('entry_ids')) {
+      context.handle(
+        _entryIdsMeta,
+        entryIds.isAcceptableOrUnknown(data['entry_ids']!, _entryIdsMeta),
+      );
+    }
+    if (data.containsKey('store')) {
+      context.handle(
+        _storeMeta,
+        store.isAcceptableOrUnknown(data['store']!, _storeMeta),
+      );
+    }
+    if (data.containsKey('total')) {
+      context.handle(
+        _totalMeta,
+        total.isAcceptableOrUnknown(data['total']!, _totalMeta),
       );
     }
     if (data.containsKey('items_json')) {
@@ -8400,6 +8450,18 @@ class $ShoppingTripsTable extends ShoppingTrips
         DriftSqlType.string,
         data['${effectivePrefix}entry_id'],
       ),
+      entryIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_ids'],
+      ),
+      store: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store'],
+      ),
+      total: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total'],
+      ),
       itemsJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}items_json'],
@@ -8437,8 +8499,18 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
   final String id;
   final DateTime finishedAt;
 
-  /// The expense the trip was saved as, if any.
+  /// The expense the trip was saved as, if any (the first, when it was
+  /// split into one per category).
   final String? entryId;
+
+  /// Every expense it was saved as, comma-separated.
+  final String? entryIds;
+
+  /// The store, from the cheque.
+  final String? store;
+
+  /// What the whole trip cost, in soʻm.
+  final int? total;
 
   /// The items, as a JSON list of ShopLine.
   final String itemsJson;
@@ -8451,6 +8523,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
     required this.id,
     required this.finishedAt,
     this.entryId,
+    this.entryIds,
+    this.store,
+    this.total,
     required this.itemsJson,
     required this.createdBy,
     required this.createdAt,
@@ -8465,6 +8540,15 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
     map['finished_at'] = Variable<DateTime>(finishedAt);
     if (!nullToAbsent || entryId != null) {
       map['entry_id'] = Variable<String>(entryId);
+    }
+    if (!nullToAbsent || entryIds != null) {
+      map['entry_ids'] = Variable<String>(entryIds);
+    }
+    if (!nullToAbsent || store != null) {
+      map['store'] = Variable<String>(store);
+    }
+    if (!nullToAbsent || total != null) {
+      map['total'] = Variable<int>(total);
     }
     map['items_json'] = Variable<String>(itemsJson);
     map['created_by'] = Variable<String>(createdBy);
@@ -8482,6 +8566,15 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
       entryId: entryId == null && nullToAbsent
           ? const Value.absent()
           : Value(entryId),
+      entryIds: entryIds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(entryIds),
+      store: store == null && nullToAbsent
+          ? const Value.absent()
+          : Value(store),
+      total: total == null && nullToAbsent
+          ? const Value.absent()
+          : Value(total),
       itemsJson: Value(itemsJson),
       createdBy: Value(createdBy),
       createdAt: Value(createdAt),
@@ -8500,6 +8593,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
       id: serializer.fromJson<String>(json['id']),
       finishedAt: serializer.fromJson<DateTime>(json['finishedAt']),
       entryId: serializer.fromJson<String?>(json['entryId']),
+      entryIds: serializer.fromJson<String?>(json['entryIds']),
+      store: serializer.fromJson<String?>(json['store']),
+      total: serializer.fromJson<int?>(json['total']),
       itemsJson: serializer.fromJson<String>(json['itemsJson']),
       createdBy: serializer.fromJson<String>(json['createdBy']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -8515,6 +8611,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
       'id': serializer.toJson<String>(id),
       'finishedAt': serializer.toJson<DateTime>(finishedAt),
       'entryId': serializer.toJson<String?>(entryId),
+      'entryIds': serializer.toJson<String?>(entryIds),
+      'store': serializer.toJson<String?>(store),
+      'total': serializer.toJson<int?>(total),
       'itemsJson': serializer.toJson<String>(itemsJson),
       'createdBy': serializer.toJson<String>(createdBy),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -8528,6 +8627,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
     String? id,
     DateTime? finishedAt,
     Value<String?> entryId = const Value.absent(),
+    Value<String?> entryIds = const Value.absent(),
+    Value<String?> store = const Value.absent(),
+    Value<int?> total = const Value.absent(),
     String? itemsJson,
     String? createdBy,
     DateTime? createdAt,
@@ -8538,6 +8640,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
     id: id ?? this.id,
     finishedAt: finishedAt ?? this.finishedAt,
     entryId: entryId.present ? entryId.value : this.entryId,
+    entryIds: entryIds.present ? entryIds.value : this.entryIds,
+    store: store.present ? store.value : this.store,
+    total: total.present ? total.value : this.total,
     itemsJson: itemsJson ?? this.itemsJson,
     createdBy: createdBy ?? this.createdBy,
     createdAt: createdAt ?? this.createdAt,
@@ -8552,6 +8657,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
           ? data.finishedAt.value
           : this.finishedAt,
       entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      entryIds: data.entryIds.present ? data.entryIds.value : this.entryIds,
+      store: data.store.present ? data.store.value : this.store,
+      total: data.total.present ? data.total.value : this.total,
       itemsJson: data.itemsJson.present ? data.itemsJson.value : this.itemsJson,
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -8567,6 +8675,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
           ..write('id: $id, ')
           ..write('finishedAt: $finishedAt, ')
           ..write('entryId: $entryId, ')
+          ..write('entryIds: $entryIds, ')
+          ..write('store: $store, ')
+          ..write('total: $total, ')
           ..write('itemsJson: $itemsJson, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
@@ -8582,6 +8693,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
     id,
     finishedAt,
     entryId,
+    entryIds,
+    store,
+    total,
     itemsJson,
     createdBy,
     createdAt,
@@ -8596,6 +8710,9 @@ class ShoppingTrip extends DataClass implements Insertable<ShoppingTrip> {
           other.id == this.id &&
           other.finishedAt == this.finishedAt &&
           other.entryId == this.entryId &&
+          other.entryIds == this.entryIds &&
+          other.store == this.store &&
+          other.total == this.total &&
           other.itemsJson == this.itemsJson &&
           other.createdBy == this.createdBy &&
           other.createdAt == this.createdAt &&
@@ -8608,6 +8725,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
   final Value<String> id;
   final Value<DateTime> finishedAt;
   final Value<String?> entryId;
+  final Value<String?> entryIds;
+  final Value<String?> store;
+  final Value<int?> total;
   final Value<String> itemsJson;
   final Value<String> createdBy;
   final Value<DateTime> createdAt;
@@ -8619,6 +8739,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
     this.id = const Value.absent(),
     this.finishedAt = const Value.absent(),
     this.entryId = const Value.absent(),
+    this.entryIds = const Value.absent(),
+    this.store = const Value.absent(),
+    this.total = const Value.absent(),
     this.itemsJson = const Value.absent(),
     this.createdBy = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -8631,6 +8754,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
     required String id,
     required DateTime finishedAt,
     this.entryId = const Value.absent(),
+    this.entryIds = const Value.absent(),
+    this.store = const Value.absent(),
+    this.total = const Value.absent(),
     required String itemsJson,
     this.createdBy = const Value.absent(),
     required DateTime createdAt,
@@ -8647,6 +8773,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
     Expression<String>? id,
     Expression<DateTime>? finishedAt,
     Expression<String>? entryId,
+    Expression<String>? entryIds,
+    Expression<String>? store,
+    Expression<int>? total,
     Expression<String>? itemsJson,
     Expression<String>? createdBy,
     Expression<DateTime>? createdAt,
@@ -8659,6 +8788,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
       if (id != null) 'id': id,
       if (finishedAt != null) 'finished_at': finishedAt,
       if (entryId != null) 'entry_id': entryId,
+      if (entryIds != null) 'entry_ids': entryIds,
+      if (store != null) 'store': store,
+      if (total != null) 'total': total,
       if (itemsJson != null) 'items_json': itemsJson,
       if (createdBy != null) 'created_by': createdBy,
       if (createdAt != null) 'created_at': createdAt,
@@ -8673,6 +8805,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
     Value<String>? id,
     Value<DateTime>? finishedAt,
     Value<String?>? entryId,
+    Value<String?>? entryIds,
+    Value<String?>? store,
+    Value<int?>? total,
     Value<String>? itemsJson,
     Value<String>? createdBy,
     Value<DateTime>? createdAt,
@@ -8685,6 +8820,9 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
       id: id ?? this.id,
       finishedAt: finishedAt ?? this.finishedAt,
       entryId: entryId ?? this.entryId,
+      entryIds: entryIds ?? this.entryIds,
+      store: store ?? this.store,
+      total: total ?? this.total,
       itemsJson: itemsJson ?? this.itemsJson,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
@@ -8706,6 +8844,15 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
     }
     if (entryId.present) {
       map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (entryIds.present) {
+      map['entry_ids'] = Variable<String>(entryIds.value);
+    }
+    if (store.present) {
+      map['store'] = Variable<String>(store.value);
+    }
+    if (total.present) {
+      map['total'] = Variable<int>(total.value);
     }
     if (itemsJson.present) {
       map['items_json'] = Variable<String>(itemsJson.value);
@@ -8737,9 +8884,380 @@ class ShoppingTripsCompanion extends UpdateCompanion<ShoppingTrip> {
           ..write('id: $id, ')
           ..write('finishedAt: $finishedAt, ')
           ..write('entryId: $entryId, ')
+          ..write('entryIds: $entryIds, ')
+          ..write('store: $store, ')
+          ..write('total: $total, ')
           ..write('itemsJson: $itemsJson, ')
           ..write('createdBy: $createdBy, ')
           ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ShoppingGroupCategoriesTable extends ShoppingGroupCategories
+    with TableInfo<$ShoppingGroupCategoriesTable, ShoppingGroupCategory> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShoppingGroupCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    categoryId,
+    updatedAt,
+    deleted,
+    dirty,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shopping_group_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ShoppingGroupCategory> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ShoppingGroupCategory map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ShoppingGroupCategory(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $ShoppingGroupCategoriesTable createAlias(String alias) {
+    return $ShoppingGroupCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class ShoppingGroupCategory extends DataClass
+    implements Insertable<ShoppingGroupCategory> {
+  final String id;
+  final String categoryId;
+  final DateTime updatedAt;
+  final bool deleted;
+  final bool dirty;
+  const ShoppingGroupCategory({
+    required this.id,
+    required this.categoryId,
+    required this.updatedAt,
+    required this.deleted,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['category_id'] = Variable<String>(categoryId);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  ShoppingGroupCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return ShoppingGroupCategoriesCompanion(
+      id: Value(id),
+      categoryId: Value(categoryId),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory ShoppingGroupCategory.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ShoppingGroupCategory(
+      id: serializer.fromJson<String>(json['id']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  ShoppingGroupCategory copyWith({
+    String? id,
+    String? categoryId,
+    DateTime? updatedAt,
+    bool? deleted,
+    bool? dirty,
+  }) => ShoppingGroupCategory(
+    id: id ?? this.id,
+    categoryId: categoryId ?? this.categoryId,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
+  );
+  ShoppingGroupCategory copyWithCompanion(
+    ShoppingGroupCategoriesCompanion data,
+  ) {
+    return ShoppingGroupCategory(
+      id: data.id.present ? data.id.value : this.id,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShoppingGroupCategory(')
+          ..write('id: $id, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, categoryId, updatedAt, deleted, dirty);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ShoppingGroupCategory &&
+          other.id == this.id &&
+          other.categoryId == this.categoryId &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty);
+}
+
+class ShoppingGroupCategoriesCompanion
+    extends UpdateCompanion<ShoppingGroupCategory> {
+  final Value<String> id;
+  final Value<String> categoryId;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const ShoppingGroupCategoriesCompanion({
+    this.id = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ShoppingGroupCategoriesCompanion.insert({
+    required String id,
+    required String categoryId,
+    required DateTime updatedAt,
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       categoryId = Value(categoryId),
+       updatedAt = Value(updatedAt);
+  static Insertable<ShoppingGroupCategory> custom({
+    Expression<String>? id,
+    Expression<String>? categoryId,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (categoryId != null) 'category_id': categoryId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ShoppingGroupCategoriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? categoryId,
+    Value<DateTime>? updatedAt,
+    Value<bool>? deleted,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return ShoppingGroupCategoriesCompanion(
+      id: id ?? this.id,
+      categoryId: categoryId ?? this.categoryId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShoppingGroupCategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('categoryId: $categoryId, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
           ..write('dirty: $dirty, ')
@@ -8973,6 +9491,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ShoppingTemplatesTable shoppingTemplates =
       $ShoppingTemplatesTable(this);
   late final $ShoppingTripsTable shoppingTrips = $ShoppingTripsTable(this);
+  late final $ShoppingGroupCategoriesTable shoppingGroupCategories =
+      $ShoppingGroupCategoriesTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -8992,6 +9512,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     shoppingProducts,
     shoppingTemplates,
     shoppingTrips,
+    shoppingGroupCategories,
     settings,
   ];
 }
@@ -12973,6 +13494,9 @@ typedef $$ShoppingTripsTableCreateCompanionBuilder =
       required String id,
       required DateTime finishedAt,
       Value<String?> entryId,
+      Value<String?> entryIds,
+      Value<String?> store,
+      Value<int?> total,
       required String itemsJson,
       Value<String> createdBy,
       required DateTime createdAt,
@@ -12986,6 +13510,9 @@ typedef $$ShoppingTripsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<DateTime> finishedAt,
       Value<String?> entryId,
+      Value<String?> entryIds,
+      Value<String?> store,
+      Value<int?> total,
       Value<String> itemsJson,
       Value<String> createdBy,
       Value<DateTime> createdAt,
@@ -13016,6 +13543,21 @@ class $$ShoppingTripsTableFilterComposer
 
   ColumnFilters<String> get entryId => $composableBuilder(
     column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryIds => $composableBuilder(
+    column: $table.entryIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get store => $composableBuilder(
+    column: $table.store,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get total => $composableBuilder(
+    column: $table.total,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13074,6 +13616,21 @@ class $$ShoppingTripsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get entryIds => $composableBuilder(
+    column: $table.entryIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get store => $composableBuilder(
+    column: $table.store,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get total => $composableBuilder(
+    column: $table.total,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get itemsJson => $composableBuilder(
     column: $table.itemsJson,
     builder: (column) => ColumnOrderings(column),
@@ -13124,6 +13681,15 @@ class $$ShoppingTripsTableAnnotationComposer
 
   GeneratedColumn<String> get entryId =>
       $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<String> get entryIds =>
+      $composableBuilder(column: $table.entryIds, builder: (column) => column);
+
+  GeneratedColumn<String> get store =>
+      $composableBuilder(column: $table.store, builder: (column) => column);
+
+  GeneratedColumn<int> get total =>
+      $composableBuilder(column: $table.total, builder: (column) => column);
 
   GeneratedColumn<String> get itemsJson =>
       $composableBuilder(column: $table.itemsJson, builder: (column) => column);
@@ -13178,6 +13744,9 @@ class $$ShoppingTripsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<DateTime> finishedAt = const Value.absent(),
                 Value<String?> entryId = const Value.absent(),
+                Value<String?> entryIds = const Value.absent(),
+                Value<String?> store = const Value.absent(),
+                Value<int?> total = const Value.absent(),
                 Value<String> itemsJson = const Value.absent(),
                 Value<String> createdBy = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -13189,6 +13758,9 @@ class $$ShoppingTripsTableTableManager
                 id: id,
                 finishedAt: finishedAt,
                 entryId: entryId,
+                entryIds: entryIds,
+                store: store,
+                total: total,
                 itemsJson: itemsJson,
                 createdBy: createdBy,
                 createdAt: createdAt,
@@ -13202,6 +13774,9 @@ class $$ShoppingTripsTableTableManager
                 required String id,
                 required DateTime finishedAt,
                 Value<String?> entryId = const Value.absent(),
+                Value<String?> entryIds = const Value.absent(),
+                Value<String?> store = const Value.absent(),
+                Value<int?> total = const Value.absent(),
                 required String itemsJson,
                 Value<String> createdBy = const Value.absent(),
                 required DateTime createdAt,
@@ -13213,6 +13788,9 @@ class $$ShoppingTripsTableTableManager
                 id: id,
                 finishedAt: finishedAt,
                 entryId: entryId,
+                entryIds: entryIds,
+                store: store,
+                total: total,
                 itemsJson: itemsJson,
                 createdBy: createdBy,
                 createdAt: createdAt,
@@ -13253,6 +13831,239 @@ typedef $$ShoppingTripsTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $ShoppingTripsTable, ShoppingTrip>,
       ),
       ShoppingTrip,
+      PrefetchHooks Function()
+    >;
+typedef $$ShoppingGroupCategoriesTableCreateCompanionBuilder =
+    ShoppingGroupCategoriesCompanion Function({
+      required String id,
+      required String categoryId,
+      required DateTime updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+typedef $$ShoppingGroupCategoriesTableUpdateCompanionBuilder =
+    ShoppingGroupCategoriesCompanion Function({
+      Value<String> id,
+      Value<String> categoryId,
+      Value<DateTime> updatedAt,
+      Value<bool> deleted,
+      Value<bool> dirty,
+      Value<int> rowid,
+    });
+
+class $$ShoppingGroupCategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $ShoppingGroupCategoriesTable> {
+  $$ShoppingGroupCategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ShoppingGroupCategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ShoppingGroupCategoriesTable> {
+  $$ShoppingGroupCategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ShoppingGroupCategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ShoppingGroupCategoriesTable> {
+  $$ShoppingGroupCategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$ShoppingGroupCategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ShoppingGroupCategoriesTable,
+          ShoppingGroupCategory,
+          $$ShoppingGroupCategoriesTableFilterComposer,
+          $$ShoppingGroupCategoriesTableOrderingComposer,
+          $$ShoppingGroupCategoriesTableAnnotationComposer,
+          $$ShoppingGroupCategoriesTableCreateCompanionBuilder,
+          $$ShoppingGroupCategoriesTableUpdateCompanionBuilder,
+          (
+            ShoppingGroupCategory,
+            BaseReferences<
+              _$AppDatabase,
+              $ShoppingGroupCategoriesTable,
+              ShoppingGroupCategory
+            >,
+          ),
+          ShoppingGroupCategory,
+          PrefetchHooks Function()
+        > {
+  $$ShoppingGroupCategoriesTableTableManager(
+    _$AppDatabase db,
+    $ShoppingGroupCategoriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShoppingGroupCategoriesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ShoppingGroupCategoriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ShoppingGroupCategoriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ShoppingGroupCategoriesCompanion(
+                id: id,
+                categoryId: categoryId,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String categoryId,
+                required DateTime updatedAt,
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ShoppingGroupCategoriesCompanion.insert(
+                id: id,
+                categoryId: categoryId,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ShoppingGroupCategoriesTable,
+                    ShoppingGroupCategory
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ShoppingGroupCategoriesTable,
+                    ShoppingGroupCategory
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ShoppingGroupCategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ShoppingGroupCategoriesTable,
+      ShoppingGroupCategory,
+      $$ShoppingGroupCategoriesTableFilterComposer,
+      $$ShoppingGroupCategoriesTableOrderingComposer,
+      $$ShoppingGroupCategoriesTableAnnotationComposer,
+      $$ShoppingGroupCategoriesTableCreateCompanionBuilder,
+      $$ShoppingGroupCategoriesTableUpdateCompanionBuilder,
+      (
+        ShoppingGroupCategory,
+        BaseReferences<
+          _$AppDatabase,
+          $ShoppingGroupCategoriesTable,
+          ShoppingGroupCategory
+        >,
+      ),
+      ShoppingGroupCategory,
       PrefetchHooks Function()
     >;
 typedef $$SettingsTableCreateCompanionBuilder =
@@ -13427,6 +14238,11 @@ class $AppDatabaseManager {
       $$ShoppingTemplatesTableTableManager(_db, _db.shoppingTemplates);
   $$ShoppingTripsTableTableManager get shoppingTrips =>
       $$ShoppingTripsTableTableManager(_db, _db.shoppingTrips);
+  $$ShoppingGroupCategoriesTableTableManager get shoppingGroupCategories =>
+      $$ShoppingGroupCategoriesTableTableManager(
+        _db,
+        _db.shoppingGroupCategories,
+      );
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
 }

@@ -5,13 +5,50 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:oila_moliya/cheque/cheque.dart';
+import 'package:oila_moliya/cheque/cheque_screen.dart';
 import 'package:oila_moliya/data/database.dart';
 import 'package:oila_moliya/data/shopping_catalog.dart';
 import 'package:oila_moliya/main.dart';
 import 'package:oila_moliya/ui/shell.dart';
+import 'package:oila_moliya/ui/shopping_trip_sheet.dart';
 
 import 'sync_db_test.dart' show openDb;
+import 'cheque_test.dart' show samplePage;
 import 'widget_test.dart' show settle;
+
+/// A cheque page's text as the phone reads it, with each item's fields.
+const fullPage = '''
+Savdo cheki/Sotuv
+"ANGLESEY FOOD" MAS`ULIYATI CHEKLANGAN JAMIYAT XORIJIY KORXONA
+Toshkent viloyati, Ohangaron 202099756
+LG420211641614
+Chek raqami: 96020
+13.11.2026 17:45:00
+Nomi\tSoni\tNarxi
+Kartoshka sariq tortilgan
+365 kun 3kg\t1\t18,990.00
+QQS qiymati\t2034.64
+QQS foizi\t12 %
+Chegirma/Boshqa\t0/0
+Shtrix kodi\t4780094935452
+MXIK kodi\t00701001001000000
+MXIK nomi\tKartoshka
+O'lchov birligi\tқоп=3 килограмм
+Markirovka kodi
+Komitent STIR/JSHSHIR\t0
+Mol Go'shti shilingan suyak, kg (Qoz)\t0.906\t45,291.00
+QQS qiymati\t4852.61
+QQS foizi\t12 %
+MXIK nomi\tQoramol suyagi
+Komitent STIR/JSHSHIR\t0
+Shokolad Alpen Gold 90g\t2\t30,000.00
+QQS qiymati\t3214.29
+MXIK nomi\tShokolad
+Komitent STIR/JSHSHIR\t0
+Bank kartalari\t94,281.00
+Jami to'lov\t94,281.00
+''';
 
 const _shopKinds = {
   kindShopping,
@@ -109,6 +146,144 @@ void main() {
         'Guruch 1,5 kg',
       ]);
       expect(splitShoppingText('  ,  \n '), isEmpty);
+    });
+  });
+
+  group('prices', () {
+    test('a cheque page\'s items are read with their class names', () {
+      final sample = parseChequeText(samplePage)!;
+      expect(sample.items.map((i) => '${i.name}|${i.quantity}|${i.price}'), [
+        'Kartoshka 3kg|1.0|18990',
+        'Tuxum 30 dona|1.0|49800',
+      ]);
+      final full = parseChequeText(fullPage)!;
+      expect(full.total, 94281);
+      expect(
+        full.items.map((i) => '${i.name}|${i.quantity}|${i.price}|${i.mxik}'),
+        [
+          'Kartoshka sariq tortilgan 365 kun 3kg|1.0|18990|Kartoshka',
+          "Mol Go'shti shilingan suyak, kg (Qoz)|0.906|45291|Qoramol suyagi",
+          'Shokolad Alpen Gold 90g|2.0|30000|Shokolad',
+        ],
+      );
+    });
+
+    test('a cheque line finds its product, and a pack counts in its unit', () {
+      expect(
+        matchChequeProduct(
+          'Kartoshka sariq tortilgan 365 kun 3kg',
+          'Kartoshka',
+        )?.key,
+        'kartoshka',
+      );
+      expect(
+        matchChequeProduct(
+          "Mol Go'shti shilingan suyak, kg (Qoz)",
+          'Qoramol suyagi',
+        )?.key,
+        'mol_goshti',
+      );
+      expect(matchChequeProduct('Batareya AA', null)?.key, 'batareya');
+      expect(matchChequeProduct('XYZ 123', 'Boshqa narsa'), isNull);
+      expect(chequeQty('Kartoshka 3kg', 1, 'kg'), 3);
+      expect(chequeQty('Pomidor', 0.906, 'kg'), 0.906);
+    });
+
+    test('the last price is kept per unit and gives a cost for any '
+        'quantity', () {
+      final prices = latestPrices([
+        TripPrices(DateTime(2026, 12, 1), 'Bozor', [
+          const ShopLine(
+            name: 'Sariq sabzi',
+            groupKey: 'sabzavot',
+            productId: 'sabzi',
+            quantity: 2,
+            unit: 'kg',
+            price: 12000,
+          ),
+        ]),
+        TripPrices(DateTime(2026, 11, 1), null, [
+          const ShopLine(
+            name: 'Sariq sabzi',
+            groupKey: 'sabzavot',
+            productId: 'sabzi',
+            quantity: 1,
+            unit: 'kg',
+            price: 4000,
+          ),
+          const ShopLine(
+            name: 'Non',
+            groupKey: 'non',
+            productId: 'non',
+            price: 9000,
+          ),
+        ]),
+      ]);
+      expect(prices['sabzi']!.store, 'Bozor');
+      expect(prices['sabzi']!.costOf(3, 'kg'), 18000);
+      expect(prices['sabzi']!.costOf(500, 'g'), 3000);
+      expect(prices['sabzi']!.costOf(2, 'dona'), isNull);
+      expect(prices['non']!.costOf(null, null), 9000);
+      expect(prices['non']!.isOld(DateTime(2027, 1, 2)), isTrue);
+    });
+
+    test('a trip splits into one part per category', () {
+      ShopLine l(String g, int? price) =>
+          ShopLine(name: g, groupKey: g, price: price);
+      String? cat(String g) => switch (g) {
+        'uy' => 'home',
+        _ => 'food',
+      };
+      String show(List<TripPart> parts) =>
+          [for (final p in parts) '${p.categoryId}=${p.amount}'].join(' ');
+
+      expect(
+        show(
+          splitTrip(
+            lines: [l('sabzavot', 10000), l('sut', 5000), l('uy', 20000)],
+            total: 35000,
+            categoryOf: cat,
+            foodCategory: 'food',
+          ),
+        ),
+        'food=15000 home=20000',
+      );
+      // What the prices leave goes to the unpriced items' category.
+      expect(
+        show(
+          splitTrip(
+            lines: [l('sabzavot', 10000), l('uy', null)],
+            total: 40000,
+            categoryOf: cat,
+            foodCategory: 'food',
+          ),
+        ),
+        'food=10000 home=30000',
+      );
+      // A discount comes off the biggest part.
+      expect(
+        show(
+          splitTrip(
+            lines: [l('sabzavot', 10000), l('uy', 20000)],
+            total: 29000,
+            categoryOf: cat,
+            foodCategory: 'food',
+          ),
+        ),
+        'food=10000 home=19000',
+      );
+      // Nothing priced: one expense.
+      expect(
+        show(
+          splitTrip(
+            lines: [l('sabzavot', null), l('sut', null)],
+            total: 50000,
+            categoryOf: cat,
+            foodCategory: 'food',
+          ),
+        ),
+        'food=50000',
+      );
     });
   });
 
@@ -410,50 +585,138 @@ PRAGMA user_version = 9;
     expect(find.text('Sariq sabzi'), findsOneWidget);
   });
 
-  testWidgets('Xarid tugadi saves one expense and the trip, and the trip '
-      'can be bought again from the history', (tester) async {
+  testWidgets('Xarid tugadi takes a price per item, splits the trip by '
+      'the groups\' categories, and the trip can be bought again', (
+    tester,
+  ) async {
     final db = openDb('');
     addTearDown(db.close);
-    await tester.runAsync(() => db.addShoppingItems('Sut 2 l, Non 3, Guruch'));
+    await tester.runAsync(
+      () => db.addShoppingItems('Sut 2 l, Sovun 3, Guruch'),
+    );
     await openApp(tester, db);
     await tester.tap(find.byKey(const Key('shopping-home-card')));
     await settle(tester);
-    await tester.tap(find.byKey(const Key('shopping-item-Sut')));
+
+    // Uy-roʻzgʻor goes to Boshqa.
+    await tester.tap(find.byKey(const Key('shopping-more')));
     await settle(tester);
-    await tester.tap(find.byKey(const Key('shopping-item-Non')));
+    await tester.tap(find.byKey(const Key('shopping-groups')));
     await settle(tester);
-    expect(find.text('Xarid tugadi · 2 ta'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('shopping-finish')));
+    await tester.tap(find.byKey(const Key('group-uy')));
     await settle(tester);
-    expect(find.text('Yangi amal'), findsOneWidget);
-    for (final k in ['8', '5', '000']) {
-      await tester.tap(find.byKey(Key('key-$k')));
-    }
-    await tester.pump();
-    await tester.ensureVisible(find.byKey(const Key('entry-save')));
-    await tester.tap(find.byKey(const Key('entry-save')));
+    await tester.tap(find.byKey(const Key('group-category-Boshqa')));
+    await settle(tester);
+    await tester.tap(find.byType(BackButton));
     await settle(tester);
 
-    final e = (await tester.runAsync(() => db.watchEntries().first))!.single;
-    expect(e.amount, 85000);
-    expect(e.note, 'Sut 2 l, Non 3 dona');
+    await tester.tap(find.byKey(const Key('shopping-item-Sut')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('shopping-item-Sovun')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('shopping-finish')));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(const Key('trip-price-Sut')),
+      '24000',
+    );
+    await tester.enterText(
+      find.byKey(const Key('trip-price-Sovun')),
+      '15000',
+    );
+    await settle(tester, rounds: 5);
+    expect(find.text('2 ta xarajat boʻladi'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('trip-save')));
+    await tester.tap(find.byKey(const Key('trip-save')));
+    await settle(tester);
+
+    final entries = (await tester.runAsync(() => db.watchEntries().first))!;
+    final categories = (await tester.runAsync(
+      () => db.watchCategories().first,
+    ))!;
+    String cat(String? id) => categories.firstWhere((c) => c.id == id).name;
+    expect(
+      {for (final e in entries) cat(e.categoryId): (e.amount, e.note)},
+      {
+        'Oziq-ovqat': (24000, 'Sut 2 l'),
+        'Boshqa': (15000, 'Sovun 3 dona'),
+      },
+    );
+    expect(find.textContaining('2 ta xarajat saqlandi'), findsOneWidget);
     final left = await tester.runAsync(() => views(db));
     expect(left!.map((v) => v.name), ['Guruch']);
     final trip = (await tester.runAsync(
       () => db.watchShoppingTrips().first,
     ))!.single;
-    expect(trip.entryId, e.id);
+    expect(trip.total, 39000);
+    expect(trip.entryIds!.split(','), hasLength(2));
+
+    // The price is learned: 2 l of milk for 24 000 is 12 000 a litre.
+    await tester.runAsync(() => db.addShoppingItems('sut 3 l'));
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('shopping-estimate'))).data,
+      '≈ 36\u00A0000 soʻm',
+    );
+    expect(find.text('1 ta narsaning narxi hali nomaʼlum'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('shopping-history')));
     await settle(tester);
-    expect(find.text('Xaridlar tarixi'), findsOneWidget);
-    expect(find.text('2 ta'), findsOneWidget);
+    expect(find.text('39\u00A0000 soʻm'), findsOneWidget);
     await tester.tap(find.byKey(Key('trip-${trip.id}')));
     await settle(tester);
     await tester.tap(find.byKey(const Key('trip-again')));
     await settle(tester);
     final again = await tester.runAsync(() => views(db));
-    expect(again!.map((v) => v.label), ['Guruch', 'Sut 2 l', 'Non 3 dona']);
+    expect(again!.map((v) => v.label), ['Guruch', 'Sut 5 l', 'Sovun 3 dona']);
+  });
+
+  testWidgets('a scanned cheque fills each item\'s price, keeps what was not '
+      'on the list, and its total', (tester) async {
+    addTearDown(() {
+      ChequeTestHooks.fakeScan = null;
+      ChequeTestHooks.fakePageText = null;
+    });
+    final db = openDb('');
+    addTearDown(db.close);
+    await tester.runAsync(
+      () => db.addShoppingItems('kartoshka 3 kg, mol goʻshti 1 kg'),
+    );
+    await openApp(tester, db);
+    await tester.tap(find.byKey(const Key('shopping-home-card')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('shopping-item-Kartoshka')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('shopping-item-Mol goʻshti')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('shopping-finish')));
+    await settle(tester);
+
+    ChequeTestHooks.fakeScan = () =>
+        'https://ofd.soliq.uz/check?t=LG420211641614&r=96020&c=20261113174500&s=1';
+    ChequeTestHooks.fakePageText = (_) async => fullPage;
+    await tester.tap(find.byKey(const Key('trip-scan')));
+    await settle(tester, rounds: 30);
+    expect(find.text('Chekdan 3 ta narsa oʻqildi.'), findsOneWidget);
+    expect(find.text('Roʻyxatda yoʻq edi · 1'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('trip-save')));
+    await tester.tap(find.byKey(const Key('trip-save')));
+    await settle(tester);
+
+    final e = (await tester.runAsync(() => db.watchEntries().first))!.single;
+    expect(e.amount, 94281);
+    expect(e.date, DateTime(2026, 11, 13));
+    expect(e.note, startsWith('ANGLESEY FOOD: Kartoshka 3 kg'));
+    final trip = (await tester.runAsync(
+      () => db.watchShoppingTrips().first,
+    ))!.single;
+    expect(trip.store, 'ANGLESEY FOOD');
+    final lines = decodeShopLines(trip.itemsJson);
+    expect(lines.map((l) => '${l.name}|${l.price}|${l.unplanned}'), [
+      'Kartoshka|18990|false',
+      'Mol goʻshti|45291|false',
+      'Shokolad|30000|true',
+    ]);
   });
 
   testWidgets('the list is saved as a template and fills the list again', (

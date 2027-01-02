@@ -38,6 +38,7 @@ class EntryFlow {
     int chatId,
     List<String> itemIds,
     String entryId,
+    Map<String, dynamic> draft,
   )?
   onTripSaved;
 
@@ -338,9 +339,14 @@ class EntryFlow {
     await _showCard(s, link, chatId, book, data, editMessage: editMessage);
     final trip = draft['shopIds'];
     if (trip is List && trip.isNotEmpty) {
-      await onTripSaved?.call(s, link, chatId, [
-        for (final i in trip) '$i',
-      ], data['id'] as String);
+      await onTripSaved?.call(
+        s,
+        link,
+        chatId,
+        [for (final i in trip) '$i'],
+        data['id'] as String,
+        draft,
+      );
     }
   }
 

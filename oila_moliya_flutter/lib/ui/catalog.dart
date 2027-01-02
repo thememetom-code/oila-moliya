@@ -7,6 +7,7 @@ import '../data/database.dart';
 import '../data/debt_math.dart';
 import '../data/rates.dart';
 import '../data/recurring_math.dart';
+import '../data/shopping_catalog.dart';
 
 /// The phone's currencies, accounts (with balances) and categories, kept up
 /// to date from the local database and shared with every screen.
@@ -24,6 +25,8 @@ class Catalog {
     this.handledDueIds = const {},
     this.shopping = const [],
     this.shoppingProducts = const [],
+    this.shoppingTrips = const [],
+    this.shoppingGroupCategories = const {},
   });
 
   final AppDatabase db;
@@ -76,6 +79,18 @@ class Catalog {
   late final Map<String, ShoppingProduct> shoppingProductById = {
     for (final p in shoppingProducts) p.id: p,
   };
+
+  /// Recent finished trips, newest first: where prices are learned.
+  final List<ShoppingTrip> shoppingTrips;
+
+  /// Each shopping group's category id, as the family set them.
+  final Map<String, String> shoppingGroupCategories;
+
+  /// The last price paid for each product, by product id.
+  late final Map<String, PricePoint> shoppingPrices = latestPrices([
+    for (final t in shoppingTrips)
+      TripPrices(t.finishedAt, t.store, decodeShopLines(t.itemsJson)),
+  ]);
 
   /// The list's items with their products worked out.
   late final List<ShopView> shopViews = [
@@ -197,6 +212,8 @@ class _CatalogScopeState extends State<CatalogScope> {
   Set<String>? _handled;
   List<ShoppingItem>? _shopping;
   List<ShoppingProduct>? _shopProducts;
+  List<ShoppingTrip>? _shopTrips;
+  Map<String, String>? _shopGroups;
   String? _main;
   bool _mainLoaded = false;
   Catalog? _catalog;
@@ -219,6 +236,16 @@ class _CatalogScopeState extends State<CatalogScope> {
       ..add(
         db.watchShoppingProducts().listen(
           (v) => _set(() => _shopProducts = v),
+        ),
+      )
+      ..add(
+        db
+            .watchShoppingTrips(limit: 200)
+            .listen((v) => _set(() => _shopTrips = v)),
+      )
+      ..add(
+        db.watchShoppingGroupCategories().listen(
+          (v) => _set(() => _shopGroups = v),
         ),
       )
       ..add(
@@ -247,6 +274,8 @@ class _CatalogScopeState extends State<CatalogScope> {
           _handled != null &&
           _shopping != null &&
           _shopProducts != null &&
+          _shopTrips != null &&
+          _shopGroups != null &&
           _mainLoaded) {
         _catalog = Catalog(
           db: widget.db,
@@ -261,6 +290,8 @@ class _CatalogScopeState extends State<CatalogScope> {
           handledDueIds: _handled!,
           shopping: _shopping!,
           shoppingProducts: _shopProducts!,
+          shoppingTrips: _shopTrips!,
+          shoppingGroupCategories: _shopGroups!,
         );
       }
     });

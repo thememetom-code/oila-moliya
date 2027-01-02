@@ -122,6 +122,17 @@ first version plan".
   lists) and `shopping_trip` (a finished trip's items and its expense, also saved by the bot's
   Xarid tugadi). The server keeps an item's product and quantity when an older app sends it
   without them.
+- **Smart list, stage 2 (server 0.20.0, app 0.18.0):** prices. Xarid tugadi opens a trip sheet:
+  a price per ticked item (typed, or read from the cheque), the total and a soʻm account. The
+  cheque page's items are read (`parseChequeItems`: name, quantity, price and MXIK class name)
+  and matched to the catalog (`matchChequeProduct`); lines that were not on the list are kept
+  as unplanned. Saving makes one expense per category: each group's category is set on the Guruh
+  va toifa screen (`shopping_group` records, default the food category), and `splitTrip` sends
+  what the prices leave to the unpriced items' category. Trips keep their prices, store, total
+  and expenses; the last price of each product (`latestPrices`) gives the ≈ total on the list,
+  each item's price line (greyed after 60 days) and a warning when the list passes what is left
+  of a category's limit. The bot keeps a trip's cheque lines with their prices; its trips stay
+  one expense until stage 3.
 
 ## Working on it
 

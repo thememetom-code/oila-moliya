@@ -354,7 +354,15 @@ class SyncEndpoint extends Endpoint {
       kindShopTrip =>
         isInt('finishedAt') &&
             _optText(decoded['entryId'], 100) &&
+            _optText(decoded['entryIds'], 2000) &&
+            _optText(decoded['store'], 100) &&
+            (decoded['total'] == null ||
+                (decoded['total'] is int && (decoded['total'] as int) >= 0)) &&
             _linesOk(decoded['itemsJson']),
+      kindShopGroup =>
+        c.recordId.length <= 40 &&
+            isText('categoryId') &&
+            (decoded['categoryId'] as String).length <= 100,
       _ => false,
     };
     return ok ? decoded : null;
@@ -384,6 +392,8 @@ class SyncEndpoint extends Endpoint {
                 i is Map &&
                 _shopName(i['name'], shoppingNameMax) &&
                 _quantityOk(i['quantity']) &&
+                (i['price'] == null ||
+                    (i['price'] is num && (i['price'] as num) >= 0)) &&
                 (i['unit'] == null || shoppingUnits.contains(i['unit'])),
           );
     } on FormatException {

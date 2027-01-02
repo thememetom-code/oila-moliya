@@ -65,6 +65,7 @@ class ChequeDetails {
     this.store,
     this.dateTime,
     this.refund = false,
+    this.items = const [],
   });
 
   /// Whole soʻm.
@@ -74,6 +75,99 @@ class ChequeDetails {
 
   /// A cheque for money given back ("Qaytarish").
   final bool refund;
+
+  /// Each thing bought, when the page lists them.
+  final List<ChequeItem> items;
+}
+
+/// One line of a cheque: "Mol Goʻshti shilingan suyak, kg (Qoz)", 0.906,
+/// 45 291 soʻm, of the class "Qoramol suyagi".
+class ChequeItem {
+  const ChequeItem({
+    required this.name,
+    required this.quantity,
+    required this.price,
+    this.mxik,
+  });
+
+  final String name;
+  final double quantity;
+
+  /// What the line cost, whole soʻm.
+  final int price;
+
+  /// The product class name (MXIK nomi), when the page gives it.
+  final String? mxik;
+}
+
+/// The field lines under each item on the cheque's page.
+final _fieldLine = RegExp(
+  r"^(qqs|shtrix|mxik|o\W?lchov|markirovka|komitent|chegirma)",
+  caseSensitive: false,
+);
+
+/// Reads the items of a cheque page's text. Each item is its name, how
+/// many, and its price, followed by lines such as "QQS qiymati" and "MXIK
+/// nomi". The name may run over several lines.
+List<ChequeItem> parseChequeItems(List<String> lines) {
+  final out = <ChequeItem>[];
+  final row = RegExp(
+    r'^(.*?)\s+(\d+(?:[.,]\d+)?)\s+(\d{1,3}(?:[ ,]\d{3})*(?:\.\d{1,2})|\d+\.\d{1,2})$',
+  );
+  for (var i = 0; i < lines.length; i++) {
+    if (!lines[i].toLowerCase().startsWith('qqs qiymati')) continue;
+    // The item's own lines, just above its first field.
+    if (i > 0 && _fieldLine.hasMatch(lines[i - 1])) continue;
+    final own = <String>[];
+    for (var j = i - 1; j >= 0 && own.length < 6; j--) {
+      final l = lines[j];
+      final lower = l.toLowerCase();
+      if (_fieldLine.hasMatch(l) ||
+          (lower.contains('nomi') && lower.contains('narxi')) ||
+          lower == 'narxi' ||
+          lower.startsWith('soddalashtirilgan')) {
+        break;
+      }
+      own.insert(0, l);
+    }
+    final joined = own.join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final m = row.firstMatch(joined);
+    if (m == null) continue;
+    final qty = double.tryParse(m.group(2)!.replaceAll(',', '.'));
+    final price = _readAmount(m.group(3)!);
+    if (qty == null || qty <= 0 || price == null || price <= 0) continue;
+    String? mxik;
+    for (var j = i + 1; j < lines.length && j <= i + 10; j++) {
+      final lower = lines[j].toLowerCase();
+      if (lower.startsWith('qqs qiymati')) break;
+      if (lower.startsWith('mxik nomi')) {
+        final v = lines[j].substring('mxik nomi'.length).trim();
+        if (v.isNotEmpty) mxik = v;
+        break;
+      }
+    }
+    out.add(
+      ChequeItem(
+        name: m.group(1)!.trim(),
+        quantity: qty,
+        price: price,
+        mxik: mxik,
+      ),
+    );
+  }
+  if (out.isNotEmpty) return out;
+  // A page without the fields under each item: every table row of name,
+  // how many and price.
+  for (final l in lines) {
+    if (!l.contains('\t') || _fieldLine.hasMatch(l)) continue;
+    final m = row.firstMatch(l.replaceAll(RegExp(r'\s+'), ' ').trim());
+    if (m == null) continue;
+    final qty = double.tryParse(m.group(2)!.replaceAll(',', '.'));
+    final price = _readAmount(m.group(3)!);
+    if (qty == null || qty <= 0 || price == null || price <= 0) continue;
+    out.add(ChequeItem(name: m.group(1)!.trim(), quantity: qty, price: price));
+  }
+  return out;
 }
 
 final _amount = RegExp(r'(\d{1,3}(?:[ ,\u00A0]\d{3})+|\d+)(?:\.(\d{1,2}))?');
@@ -138,6 +232,7 @@ ChequeDetails? parseChequeText(String text) {
     store: store,
     dateTime: dateTime,
     refund: refund,
+    items: parseChequeItems(lines),
   );
 }
 

@@ -312,6 +312,24 @@ void main() {
         expect(e['categoryId'], 'c-food');
         expect(e['note'], 'NAMUNA FOOD: Kartoshka, Tuxum');
         expect(await items(), isEmpty);
+        // The trip keeps the cheque's lines with their prices, the store
+        // and the total.
+        final trip = data(
+          (await SyncRecord.db.find(
+            sessionBuilder.build(),
+            where: (r) => r.kind.equals('shopping_trip'),
+          )).single,
+        );
+        expect(trip['store'], 'NAMUNA FOOD');
+        expect(trip['total'], 68790);
+        final lines = jsonDecode(trip['itemsJson'] as String) as List;
+        expect(
+          [
+            for (final l in lines)
+              if (l['cheque'] == true) '${l['name']}|${l['price']}',
+          ],
+          ['Kartoshka 3kg|18990', 'Tuxum 30 dona|49800'],
+        );
       },
     );
 

@@ -358,13 +358,37 @@ class ShoppingTrips extends Table {
   TextColumn get id => text()();
   DateTimeColumn get finishedAt => dateTime()();
 
-  /// The expense the trip was saved as, if any.
+  /// The expense the trip was saved as, if any (the first, when it was
+  /// split into one per category).
   TextColumn get entryId => text().nullable()();
+
+  /// Every expense it was saved as, comma-separated.
+  TextColumn get entryIds => text().nullable()();
+
+  /// The store, from the cheque.
+  TextColumn get store => text().nullable()();
+
+  /// What the whole trip cost, in soʻm.
+  IntColumn get total => integer().nullable()();
 
   /// The items, as a JSON list of ShopLine.
   TextColumn get itemsJson => text()();
   TextColumn get createdBy => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Which expense category a shopping group's items are saved in when a trip
+/// is split (id is the group's key). A group with none goes to the food
+/// category.
+class ShoppingGroupCategories extends Table {
+  TextColumn get id => text()();
+  TextColumn get categoryId => text()();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
@@ -430,6 +454,7 @@ const kindShopping = 'shopping_item';
 const kindShopProduct = 'shopping_product';
 const kindShopTemplate = 'shopping_template';
 const kindShopTrip = 'shopping_trip';
+const kindShopGroup = 'shopping_group';
 
 /// The most items a template or a trip keeps (the server's limit).
 const shopLinesMax = 300;
@@ -618,6 +643,7 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
     ShoppingProducts,
     ShoppingTemplates,
     ShoppingTrips,
+    ShoppingGroupCategories,
     Settings,
   ],
 )
@@ -637,7 +663,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -726,6 +752,16 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(shoppingProducts);
         await m.createTable(shoppingTemplates);
         await m.createTable(shoppingTrips);
+      }
+      if (from < 11) {
+        // Smart list prices: a trip's store, total and expenses, and the
+        // category of each group.
+        if (from >= 10) {
+          await m.addColumn(shoppingTrips, shoppingTrips.entryIds);
+          await m.addColumn(shoppingTrips, shoppingTrips.store);
+          await m.addColumn(shoppingTrips, shoppingTrips.total);
+        }
+        await m.createTable(shoppingGroupCategories);
       }
     },
   );
@@ -1898,6 +1934,24 @@ ORDER BY a.sort_order, a.created_at
 
   // --------------------------------------------------- templates and trips
 
+  /// Each group's category, by group key.
+  Stream<Map<String, String>> watchShoppingGroupCategories() =>
+      (select(shoppingGroupCategories)..where((x) => x.deleted.equals(false)))
+          .watch()
+          .map((rows) => {for (final r in rows) r.id: r.categoryId});
+
+  /// Sets the category a group's items are saved in.
+  Future<void> setShoppingGroupCategory(String group, String categoryId) =>
+      into(shoppingGroupCategories).insertOnConflictUpdate(
+        ShoppingGroupCategory(
+          id: group,
+          categoryId: categoryId,
+          updatedAt: DateTime.now(),
+          deleted: false,
+          dirty: true,
+        ),
+      );
+
   Stream<List<ShoppingTemplate>> watchShoppingTemplates() =>
       (select(shoppingTemplates)
             ..where((x) => x.deleted.equals(false))
@@ -1952,14 +2006,21 @@ ORDER BY a.sort_order, a.created_at
   Future<String> recordShoppingTrip(
     List<ShopLine> lines, {
     String? entryId,
+    List<String> entryIds = const [],
+    String? store,
+    int? total,
+    DateTime? at,
   }) async {
     final id = newId();
     final now = DateTime.now();
     await into(shoppingTrips).insert(
       ShoppingTripsCompanion.insert(
         id: id,
-        finishedAt: now,
-        entryId: Value(entryId),
+        finishedAt: at ?? now,
+        entryId: Value(entryId ?? entryIds.firstOrNull),
+        entryIds: Value(entryIds.isEmpty ? null : entryIds.join(',')),
+        store: Value(store),
+        total: Value(total),
         itemsJson: encodeShopLines(lines),
         createdBy: Value(currentUser()),
         createdAt: now,
@@ -2090,6 +2151,15 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(shoppingGroupCategories)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindShopGroup, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(entries)
                 ..where((x) => x.dirty.equals(true))
                 ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
@@ -2155,6 +2225,12 @@ ORDER BY a.sort_order, a.created_at
           await (update(shoppingTrips)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const ShoppingTripsCompanion(dirty: Value(false)));
+        case kindShopGroup:
+          await (update(
+            shoppingGroupCategories,
+          )..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at))).write(
+            const ShoppingGroupCategoriesCompanion(dirty: Value(false)),
+          );
         case kindEntry:
           await (update(entries)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -2268,6 +2344,14 @@ ORDER BY a.sort_order, a.created_at
             await into(
               shoppingTrips,
             ).insertOnConflictUpdate(ShoppingTrip.fromJson(json));
+          case kindShopGroup:
+            final local = await (select(
+              shoppingGroupCategories,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(
+              shoppingGroupCategories,
+            ).insertOnConflictUpdate(ShoppingGroupCategory.fromJson(json));
           case kindEntry:
             final local = await (select(
               entries,
@@ -2297,6 +2381,9 @@ ORDER BY a.sort_order, a.created_at
       shoppingTemplates,
     )..where((x) => x.dirty.equals(false))).go();
     await (delete(shoppingTrips)..where((x) => x.dirty.equals(false))).go();
+    await (delete(
+      shoppingGroupCategories,
+    )..where((x) => x.dirty.equals(false))).go();
     await (delete(goals)..where((x) => x.dirty.equals(false))).go();
     await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
@@ -2315,6 +2402,7 @@ ORDER BY a.sort_order, a.created_at
     await delete(shoppingProducts).go();
     await delete(shoppingTemplates).go();
     await delete(shoppingTrips).go();
+    await delete(shoppingGroupCategories).go();
     await delete(goals).go();
     await delete(budgets).go();
     await delete(accounts).go();

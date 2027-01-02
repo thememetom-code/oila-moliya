@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import '../data/database.dart';
 import '../data/shopping_catalog.dart';
 import '../sync/sync_service.dart';
+import '../money.dart';
 import 'catalog.dart';
 import 'empty_state.dart';
 import 'shopping_screen.dart';
+import 'shopping_trip_sheet.dart';
 
 void _say(
   BuildContext context,
@@ -463,13 +465,23 @@ class _TripCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${lines.length} ta',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+                    trip.total == null
+                        ? '${lines.length} ta'
+                        : '${formatMinor(trip.total!, 0)} soʻm',
+                    style: TextStyle(
+                      color: trip.total == null
+                          ? scheme.onSurfaceVariant
+                          : null,
+                      fontWeight: trip.total == null ? null : FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
-              if (who != null)
-                Text(who, style: TextStyle(color: scheme.onSurfaceVariant)),
+              if (who != null || trip.store != null)
+                Text(
+                  [?trip.store, ?who, '${lines.length} ta'].join(' · '),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
               const SizedBox(height: 6),
               Text(
                 lines.map((l) => '${l.emoji} ${l.name}').join(', '),
@@ -519,7 +531,15 @@ Future<void> _showTrip(
                         color: groupByKey(l.groupKey).color,
                       ),
                       title: Text(l.name),
-                      trailing: Text(qtyLabel(l.quantity, l.unit)),
+                      subtitle: Text(
+                        [
+                          qtyLabel(l.quantity, l.unit),
+                          if (l.unplanned) 'roʻyxatda yoʻq edi',
+                        ].where((t) => t.isNotEmpty).join(' · '),
+                      ),
+                      trailing: l.price == null
+                          ? null
+                          : Text('${formatMinor(l.price!, 0)} soʻm'),
                     ),
                 ],
               ),
@@ -547,3 +567,104 @@ Future<void> _showTrip(
     );
   },
 );
+
+// ------------------------------------------------------ groups and categories
+
+void openShoppingGroups(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(builder: (_) => const ShoppingGroupsScreen()));
+
+/// Guruh va toifa: the expense category each group's items are saved in
+/// when a trip is finished. Groups in the same category share one expense.
+class ShoppingGroupsScreen extends StatelessWidget {
+  const ShoppingGroupsScreen({super.key});
+
+  Future<void> _pick(BuildContext context, ShopGroup group) async {
+    final catalog = Catalog.of(context);
+    final parents = subcategoryParents(catalog.categories);
+    final mains = catalog.mainCategoriesFor(EntryType.expense);
+    final current = groupCategoryId(catalog, group.key);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(
+              '${group.emoji} ${group.name}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          for (final m in mains) ...[
+            ListTile(
+              key: Key('group-category-${m.name}'),
+              title: Text(m.name),
+              trailing: m.id == current
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.pop(context, m.id),
+            ),
+            for (final c in catalog.categories)
+              if (!c.deleted && !c.hidden && parents[c.id] == m.id)
+                ListTile(
+                  key: Key('group-category-${c.name}'),
+                  contentPadding: const EdgeInsets.only(left: 40, right: 16),
+                  title: Text(c.name),
+                  trailing: c.id == current
+                      ? const Icon(Icons.check_rounded)
+                      : null,
+                  onTap: () => Navigator.pop(context, c.id),
+                ),
+          ],
+        ],
+      ),
+    );
+    if (picked != null) {
+      await catalog.db.setShoppingGroupCategory(group.key, picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = Catalog.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    String name(String? id) =>
+        catalog.categories.where((c) => c.id == id).firstOrNull?.name ??
+        'Toifasiz';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Guruh va toifa')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            'Xarid tugaganda har bir guruhdagi narsalar shu toifaga '
+            'yoziladi. Bir toifadagi guruhlar bitta xarajat boʻladi.',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final g in shopGroups)
+                  ListTile(
+                    key: Key('group-${g.key}'),
+                    leading: ShopEmoji(emoji: g.emoji, color: g.color),
+                    title: Text(g.name),
+                    subtitle: Text(name(groupCategoryId(catalog, g.key))),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _pick(context, g),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

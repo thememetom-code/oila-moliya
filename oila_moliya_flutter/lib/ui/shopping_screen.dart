@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import '../data/shopping_catalog.dart';
 import '../sync/sync_service.dart';
+import '../data/budget_math.dart';
+import '../money.dart';
 import 'catalog.dart';
 import 'empty_state.dart';
-import 'entry_sheet.dart';
 import 'icons.dart';
 import 'shopping_extras.dart';
 import 'shopping_picker.dart';
+import 'shopping_trip_sheet.dart';
 
 /// The longest note a finished trip's expense starts with.
 const tripNoteMax = 300;
@@ -63,7 +65,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHistory());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadHistory();
+      _loadBudget();
+    });
   }
 
   @override
@@ -143,41 +148,77 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       );
   }
 
-  /// Xarid tugadi: the ticked items become one expense. The Add sheet
-  /// opens with them as the note and the food category; the total is typed
-  /// or read from the cheque. Once it is saved, the trip goes into the
-  /// history and its items leave the list.
+  /// Xarid tugadi: the ticked items' prices and the total, then one
+  /// expense per category; the trip goes into the history and its items
+  /// leave the list.
   Future<void> _finishTrip(List<ShopView> ticked) async {
-    final catalog = Catalog.of(context);
-    final db = catalog.db;
     final messenger = ScaffoldMessenger.of(context);
-    final ids = [for (final t in ticked) t.item.id];
-    var note = ticked.map((t) => t.label).join(', ');
-    if (note.length > tripNoteMax) note = '${note.substring(0, tripNoteMax)}…';
-    var saved = false;
-    await showEntrySheet(
-      context,
-      categoryId: foodCategoryId(catalog),
-      note: note,
-      onSaved: (entryId) async {
-        saved = true;
-        await db.recordShoppingTrip([
-          for (final t in ticked) t.line,
-        ], entryId: entryId);
-        await db.deleteShoppingItems(ids);
-      },
-    );
-    if (!saved) return;
+    final message = await showTripSheet(context, ticked);
+    if (message == null) return;
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Xarajat saqlandi, ${ids.length} ta narsa roʻyxatdan olib '
-            'tashlandi',
-          ),
-        ),
+      ..showSnackBar(SnackBar(content: Text(message)));
+    await _loadBudget();
+  }
+
+  /// What is left this month of each main category's limit, by id (only
+  /// categories with a limit).
+  Map<String, int> _budgetLeft = const {};
+
+  Future<void> _loadBudget() async {
+    if (!mounted) return;
+    final catalog = Catalog.of(context);
+    final now = DateTime.now();
+    final from = DateTime(now.year, now.month);
+    final to = DateTime(now.year, now.month + 1);
+    final spent = await catalog.db.spentOnPhone(from, to);
+    final budgets = await catalog.db.watchBudgets().first;
+    final lines = budgetLines(
+      categories: catalog.categories,
+      budgets: budgets,
+      spent: spent,
+      month: monthKey(from),
+      mainCurrencyId: catalog.mainCurrency?.id,
+      rates: catalog.rates,
+    );
+    if (!mounted) return;
+    setState(
+      () => _budgetLeft = {
+        for (final l in lines)
+          if (l.limit != null) l.category.id: l.left,
+      },
+    );
+  }
+
+  /// A line when the list's estimate passes what is left of a category's
+  /// limit this month, or null.
+  String? _budgetWarning(Catalog catalog, List<ShopView> left) {
+    final parents = subcategoryParents(catalog.categories);
+    final byCategory = <String, int>{};
+    for (final v in left) {
+      final cost = catalog.shoppingPrices[v.productId]?.costOf(
+        v.quantity,
+        v.unit,
       );
+      final cat = groupCategoryId(catalog, v.group.key);
+      if (cost == null || cat == null) continue;
+      final main = parents[cat] ?? cat;
+      byCategory[main] = (byCategory[main] ?? 0) + cost;
+    }
+    for (final e in byCategory.entries) {
+      final budgetLeft = _budgetLeft[e.key];
+      if (budgetLeft == null || e.value <= budgetLeft) continue;
+      final name = catalog.categories
+          .where((c) => c.id == e.key)
+          .firstOrNull
+          ?.name;
+      if (name == null) continue;
+      return budgetLeft <= 0
+          ? '$name byudjeti bu oy tugagan'
+          : '$name byudjetida ${formatMinor(budgetLeft, 0)} soʻm qoldi, '
+                'roʻyxat ≈ ${formatMinor(e.value, 0)} soʻm';
+    }
+    return null;
   }
 
   @override
@@ -199,6 +240,23 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         if (filter == null || g.key == filter) g,
     ];
     final suggestions = _suggestions(catalog);
+    final left = [
+      for (final v in views)
+        if (!v.item.checked) v,
+    ];
+    var estimate = 0;
+    var unknown = 0;
+    for (final v in left) {
+      final cost = catalog.shoppingPrices[v.productId]?.costOf(
+        v.quantity,
+        v.unit,
+      );
+      if (cost == null) {
+        unknown++;
+      } else {
+        estimate += cost;
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -216,13 +274,26 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             icon: const Icon(Icons.history_rounded),
             onPressed: () => openShoppingHistory(context),
           ),
-          if (ticked.isNotEmpty)
-            IconButton(
-              key: const Key('shopping-clear-ticked'),
-              tooltip: 'Olinganlarni olib tashlash',
-              icon: const Icon(Icons.playlist_remove_rounded),
-              onPressed: _clearTicked,
-            ),
+          PopupMenuButton<String>(
+            key: const Key('shopping-more'),
+            onSelected: (v) => switch (v) {
+              'groups' => openShoppingGroups(context),
+              _ => _clearTicked(),
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                key: Key('shopping-groups'),
+                value: 'groups',
+                child: Text('Guruh va toifa'),
+              ),
+              if (ticked.isNotEmpty)
+                const PopupMenuItem(
+                  key: Key('shopping-clear-ticked'),
+                  value: 'clear',
+                  child: Text('Olinganlarni olib tashlash'),
+                ),
+            ],
+          ),
         ],
       ),
       body: Column(
@@ -243,6 +314,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                       _ProgressCard(
                         done: ticked.length,
                         total: views.length,
+                        estimate: estimate,
+                        unknown: unknown,
+                        warning: _budgetWarning(catalog, left),
                         onFinish: ticked.isEmpty
                             ? null
                             : () => _finishTrip(ticked),
@@ -361,11 +435,20 @@ class _ProgressCard extends StatelessWidget {
   const _ProgressCard({
     required this.done,
     required this.total,
+    required this.estimate,
+    required this.unknown,
+    required this.warning,
     required this.onFinish,
   });
 
   final int done;
   final int total;
+
+  /// What the items still to buy should cost, from their last prices, and
+  /// how many have no price yet.
+  final int estimate;
+  final int unknown;
+  final String? warning;
   final VoidCallback? onFinish;
 
   @override
@@ -392,8 +475,27 @@ class _ProgressCard extends StatelessWidget {
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ),
+                if (estimate > 0)
+                  Text(
+                    '≈ ${formatMinor(estimate, 0)} soʻm',
+                    key: const Key('shopping-estimate'),
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
               ],
             ),
+            if (estimate > 0 && unknown > 0)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '$unknown ta narsaning narxi hali nomaʼlum',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
@@ -403,6 +505,27 @@ class _ProgressCard extends StatelessWidget {
                 backgroundColor: scheme.surfaceContainerHighest,
               ),
             ),
+            if (warning != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: scheme.error,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        warning!,
+                        key: const Key('shopping-budget-warning'),
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (onFinish != null) ...[
               const SizedBox(height: 12),
               FilledButton.icon(
@@ -654,7 +777,13 @@ class ShoppingTile extends StatelessWidget {
     final tickedBy = item.checked && access.isShared
         ? access.nameOf(item.checkedBy)
         : null;
+    final catalog = Catalog.of(context);
+    final price = catalog.shoppingPrices[view.productId];
+    final cost = price?.costOf(view.quantity, view.unit);
+    final old = price?.isOld(DateTime.now()) ?? false;
     final subtitle = [
+      if (cost != null)
+        '≈ ${formatMinor(cost, 0)} soʻm${price!.store == null ? '' : ' · ${price.store}'}',
       if (who != null) '$who qoʻshdi',
       if (tickedBy != null) '$tickedBy oldi',
     ].join(' · ');
@@ -694,7 +823,12 @@ class ShoppingTile extends StatelessWidget {
                 )
               : const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: subtitle.isEmpty ? null : Text(subtitle),
+        subtitle: subtitle.isEmpty
+            ? null
+            : Text(
+                subtitle,
+                style: old ? TextStyle(color: scheme.outline) : null,
+              ),
         trailing: item.checked
             ? (view.qty.isEmpty
                   ? null

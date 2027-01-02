@@ -907,6 +907,37 @@ void main() {
           expect(jsonDecode(s['tr1']!.data)['createdBy'], childId.toString());
         });
 
+        test('a group\'s category and a trip\'s prices, store and total '
+            'are kept', () async {
+          final at = t0.millisecondsSinceEpoch;
+          final r = await endpoints.sync.push(as(memberId), [
+            rec('shopping_group', {
+              'id': 'uy',
+              'categoryId': 'c-other',
+            }),
+            rec('shopping_trip', {
+              'id': 'tr2',
+              'finishedAt': at,
+              'entryIds': 'e1,e2',
+              'store': 'Korzinka',
+              'total': 39000,
+              'itemsJson': jsonEncode([
+                {'name': 'Sut', 'quantity': 2, 'unit': 'l', 'price': 24000},
+                {
+                  'name': 'Shokolad',
+                  'price': 15000,
+                  'unplanned': true,
+                },
+              ]),
+              'createdAt': at,
+            }),
+          ]);
+          expect(r.rejected, isEmpty);
+          final s = await seen(childId);
+          expect(jsonDecode(s['uy']!.data)['categoryId'], 'c-other');
+          expect(jsonDecode(s['tr2']!.data)['total'], 39000);
+        });
+
         test('a template or trip with bad items is refused', () async {
           final at = t0.millisecondsSinceEpoch;
           final r = await endpoints.sync.push(as(ownerId), [
@@ -932,6 +963,14 @@ void main() {
               ]),
               'createdAt': at,
             }),
+            rec('shopping_trip', {
+              'id': 'tr-neg',
+              'finishedAt': at,
+              'itemsJson': jsonEncode([
+                {'name': 'Sut', 'price': -5},
+              ]),
+              'createdAt': at,
+            }),
             rec('shopping_product', {
               'id': 'o:x',
               'name': 'X',
@@ -942,7 +981,7 @@ void main() {
           ]);
           expect(
             r.rejected,
-            containsAll(['tp-bad', 'tp-noname', 'tr-many', 'o:x']),
+            containsAll(['tp-bad', 'tp-noname', 'tr-many', 'tr-neg', 'o:x']),
           );
         });
 

@@ -7,6 +7,7 @@ import '../cheque/cheque_endpoint.dart';
 import '../cheque/cheque_page.dart';
 import '../cheque/cheque_text.dart';
 import '../cheque/qr_decode.dart';
+import '../family/permissions.dart';
 import '../generated/protocol.dart';
 import 'telegram_api.dart';
 import 'telegram_book.dart';
@@ -127,6 +128,17 @@ class ChequeFlow {
         draft['categoryId'] = trip['categoryId'];
       }
       draft['shopIds'] = trip['shopIds'];
+      // The cheque's lines, so the trip keeps what each thing cost.
+      draft['chequeLines'] = [
+        for (final i in details?.items.take(shopLinesMax) ?? <ChequeItem>[])
+          {
+            'name': i.name,
+            'quantity': i.quantity,
+            'price': i.price,
+            'mxik': ?i.mxik,
+          },
+      ];
+      if (store != null) draft['store'] = store;
     }
     final som = book.currencies.values
         .where((c) => c.code == 'UZS')

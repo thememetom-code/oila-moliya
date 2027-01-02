@@ -137,12 +137,16 @@ const kindShopProduct = 'shopping_product';
 const kindShopTemplate = 'shopping_template';
 const kindShopTrip = 'shopping_trip';
 
+/// The expense category a shopping group's items go to (id is the group).
+const kindShopGroup = 'shopping_group';
+
 /// Every shopping kind.
 const shoppingKinds = [
   kindShopping,
   kindShopProduct,
   kindShopTemplate,
   kindShopTrip,
+  kindShopGroup,
 ];
 
 /// Units a shopping list quantity may be in.
@@ -170,6 +174,7 @@ const syncKinds = [
   kindShopProduct,
   kindShopTemplate,
   kindShopTrip,
+  kindShopGroup,
 ];
 
 /// Currencies (with their monthly rates), accounts and categories are the

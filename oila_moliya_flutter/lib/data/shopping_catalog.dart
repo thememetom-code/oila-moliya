@@ -695,6 +695,9 @@ class ShopLine {
     this.productId,
     this.quantity,
     this.unit,
+    this.price,
+    this.unplanned = false,
+    this.cheque = false,
   });
 
   /// A saved line. One with no product (from the Telegram bot, where the
@@ -703,17 +706,35 @@ class ShopLine {
     final name = j['name'] as String? ?? '';
     final quantity = (j['quantity'] as num?)?.toDouble();
     final productId = j['productId'] as String?;
+    final price = (j['price'] as num?)?.round();
+    final unplanned = j['unplanned'] == true;
+    final cheque = j['cheque'] == true;
+    if (productId == null && cheque) {
+      // A cheque's line kept by the Telegram bot: its product is found
+      // from its words.
+      final p = matchChequeProduct(name, j['mxik'] as String?);
+      return ShopLine(
+        name: name,
+        groupKey: p?.group ?? groupOther.key,
+        productId: p?.key,
+        quantity: quantity,
+        unit: j['unit'] as String? ?? p?.unit,
+        price: price,
+        unplanned: unplanned,
+        cheque: true,
+      );
+    }
     if (productId == null) {
       final p = ShopLine.parse(name);
-      return quantity == null
-          ? p
-          : ShopLine(
-              name: p.name,
-              groupKey: p.groupKey,
-              productId: p.productId,
-              quantity: quantity,
-              unit: j['unit'] as String? ?? p.unit,
-            );
+      return ShopLine(
+        name: p.name,
+        groupKey: p.groupKey,
+        productId: p.productId,
+        quantity: quantity ?? p.quantity,
+        unit: quantity == null ? p.unit : j['unit'] as String? ?? p.unit,
+        price: price,
+        unplanned: unplanned,
+      );
     }
     return ShopLine(
       name: name,
@@ -724,6 +745,9 @@ class ShopLine {
       productId: productId,
       quantity: quantity,
       unit: j['unit'] as String?,
+      price: price,
+      unplanned: unplanned,
+      cheque: cheque,
     );
   }
 
@@ -755,12 +779,35 @@ class ShopLine {
   final double? quantity;
   final String? unit;
 
+  /// What was paid for the whole line, in soʻm.
+  final int? price;
+
+  /// Bought though it was not on the list (a line of the cheque).
+  final bool unplanned;
+
+  /// A cheque's own line, as the Telegram bot keeps it.
+  final bool cheque;
+
+  ShopLine withPrice(int? price) => ShopLine(
+    name: name,
+    groupKey: groupKey,
+    productId: productId,
+    quantity: quantity,
+    unit: unit,
+    price: price,
+    unplanned: unplanned,
+    cheque: cheque,
+  );
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'group': groupKey,
     'productId': ?productId,
     'quantity': ?quantity,
     'unit': ?unit,
+    'price': ?price,
+    if (unplanned) 'unplanned': true,
+    if (cheque) 'cheque': true,
   };
 
   String get emoji =>
@@ -795,4 +842,128 @@ List<ShopLine> decodeShopLines(String json) {
   } on FormatException {
     return const [];
   }
+}
+
+// ------------------------------------------------------------------ prices
+
+/// [q] of [from] in [to], for kg and g, or l; null when they don't mix.
+double? convertQty(double q, String? from, String? to) {
+  if (from == to) return q;
+  if (from == 'g' && to == 'kg') return q / 1000;
+  if (from == 'kg' && to == 'g') return q * 1000;
+  return null;
+}
+
+/// The catalog product a cheque's line is for: its MXIK class name first
+/// ("Kartoshka"), else the longest product name found in its words ("Mol
+/// Goʻshti shilingan suyak" is Mol goʻshti).
+ShopProduct? matchChequeProduct(String name, [String? mxik]) {
+  if (mxik != null) {
+    final byClass = findProduct(mxik);
+    if (byClass != null) return byClass;
+  }
+  final text =
+      ' ${normalizeShopName(name).replaceAll(RegExp(r"[^a-z0-9' ]"), ' ')} '
+          .replaceAll(RegExp(r'\s+'), ' ');
+  ShopProduct? best;
+  var bestLength = 0;
+  for (final p in shopCatalog) {
+    for (final n in [p.name, ...p.aliases]) {
+      final k = normalizeShopName(n);
+      if (k.length > bestLength && text.contains(' $k ')) {
+        best = p;
+        bestLength = k.length;
+      }
+    }
+  }
+  if (best == null && mxik != null) {
+    return matchChequeProduct(mxik);
+  }
+  return best;
+}
+
+/// How much of [unit] a cheque line holds: 1 × "Kartoshka 3kg" is 3 kg,
+/// 0.906 of a kg item is 0.906 kg.
+double chequeQty(String name, double quantity, String? unit) {
+  if (unit == 'kg' || unit == 'l' || unit == 'g') {
+    final pack = RegExp(
+      r'(\d+(?:[.,]\d+)?)\s*(kg|g|gr|l|litr)\b',
+      caseSensitive: false,
+    ).firstMatch(name);
+    if (pack != null && quantity == quantity.roundToDouble()) {
+      final size = double.parse(pack.group(1)!.replaceAll(',', '.'));
+      var u = pack.group(2)!.toLowerCase();
+      if (u == 'gr') u = 'g';
+      if (u == 'litr') u = 'l';
+      final inUnit = convertQty(size, u, unit);
+      if (inUnit != null && inUnit > 0) return quantity * inUnit;
+    }
+  }
+  return quantity;
+}
+
+/// The last price the family paid for one product.
+class PricePoint {
+  const PricePoint({
+    required this.linePrice,
+    required this.at,
+    this.unitPrice,
+    this.unit,
+    this.store,
+  });
+
+  /// What the whole line cost.
+  final int linePrice;
+
+  /// Per [unit], when the line had a quantity.
+  final double? unitPrice;
+  final String? unit;
+  final DateTime at;
+  final String? store;
+
+  /// Older than 60 days: shown greyed.
+  bool isOld(DateTime now) => now.difference(at).inDays > 60;
+
+  /// What [quantity] of [qtyUnit] should cost, or the last line's price
+  /// when there is no quantity to go by.
+  int? costOf(double? quantity, String? qtyUnit) {
+    if (quantity == null) return linePrice;
+    final up = unitPrice;
+    if (up == null) return null;
+    final q = convertQty(quantity, qtyUnit, unit);
+    return q == null ? null : (up * q).round();
+  }
+}
+
+/// A finished trip, as prices are learned from it.
+class TripPrices {
+  const TripPrices(this.at, this.store, this.lines);
+
+  final DateTime at;
+  final String? store;
+  final List<ShopLine> lines;
+}
+
+/// The latest price of each product (by product id) from [trips], newest
+/// first or in any order.
+Map<String, PricePoint> latestPrices(Iterable<TripPrices> trips) {
+  final out = <String, PricePoint>{};
+  for (final t in trips) {
+    for (final l in t.lines) {
+      final id = l.productId;
+      final price = l.price;
+      if (id == null || price == null || price <= 0) continue;
+      final old = out[id];
+      if (old != null && !old.at.isBefore(t.at)) continue;
+      final q = l.quantity;
+      out[id] = PricePoint(
+        linePrice: price,
+        unitPrice: q == null || q <= 0 ? null : price / q,
+        unit: q == null ? null : l.unit,
+        at: t.at,
+        store: t.store,
+      );
+    }
+  }
+  return out;
 }

@@ -604,6 +604,7 @@ class ShoppingFlow {
     int chatId,
     List<String> itemIds,
     String entryId,
+    Map<String, dynamic> draft,
   ) async {
     await _clearTrip(s, link);
     await _setShopper(s, link, false);
@@ -612,7 +613,9 @@ class ShoppingFlow {
       for (final i in items)
         if (itemIds.contains(i.id)) i,
     ];
-    if (done.isNotEmpty) await _recordTrip(s, link, done, entryId);
+    if (done.isNotEmpty) {
+      await _recordTrip(s, link, done, entryId, draft);
+    }
     await _push(s, link, [for (final i in done) (i, i.data, true)]);
     final left = items.length - done.length;
     await _send(
@@ -628,9 +631,15 @@ class ShoppingFlow {
     TelegramLink link,
     List<ShopItem> done,
     String entryId,
+    Map<String, dynamic> draft,
   ) async {
     final at = now().toUtc();
     final id = const Uuid().v4();
+    final cheque = [
+      for (final l in (draft['chequeLines'] as List?) ?? const [])
+        if (l is Map) {...l, 'cheque': true},
+    ];
+    final amount = draft['amount'];
     await SyncEndpoint.pushAs(s, link.userId, [
       SyncChange(
         kind: kindShopTrip,
@@ -639,9 +648,14 @@ class ShoppingFlow {
           'id': id,
           'finishedAt': at.millisecondsSinceEpoch,
           'entryId': entryId,
-          'itemsJson': jsonEncode([
-            for (final i in done.take(shopLinesMax)) i.line,
-          ]),
+          'itemsJson': jsonEncode(
+            [
+              for (final i in done) i.line,
+              ...cheque,
+            ].take(shopLinesMax).toList(),
+          ),
+          'store': ?draft['store'],
+          if (amount is num && draft['cur'] == 'UZS') 'total': amount.round(),
           'createdBy': link.userId.toString(),
           'createdAt': at.millisecondsSinceEpoch,
           'updatedAt': at.millisecondsSinceEpoch,
