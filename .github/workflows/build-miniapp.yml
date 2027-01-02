@@ -42,17 +42,50 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
-      - name: Build the web app
+      - name: Database files for the browser
         working-directory: oila_moliya_flutter
         run: |
           flutter pub get
+          # The database worker and sqlite3 for the browser, put in web/ so
+          # both the test run and the build carry them.
+          dart compile js -O4 -o web/drift_worker.js web_worker/drift_worker.dart
+          rm -f web/drift_worker.js.deps web/drift_worker.js.map
+          curl -fsSL -o web/sqlite3.wasm "$SQLITE3_WASM_URL"
+          echo "$SQLITE3_WASM_SHA256  web/sqlite3.wasm" | sha256sum -c -
+      - name: Try it in Chrome
+        working-directory: oila_moliya_flutter
+        run: |
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 >/dev/null 2>&1 &
+          sleep 2
+          flutter drive --driver=test_driver/integration_test.dart \
+            --target=integration_test/mini_app_web_test.dart \
+            -d web-server --browser-name=chrome --no-pub
+      - name: Show the screenshots in the log
+        if: always()
+        working-directory: oila_moliya_flutter
+        run: |
+          # Small copies, so the pictures can be read from the log itself.
+          for f in build/screenshots/*.png; do
+            [ -f "$f" ] || continue
+            convert "$f" -resize 360x -quality 70 "${f%.png}.jpg"
+            echo "=== screenshot $(basename "$f" .png) ==="
+            base64 -w0 "${f%.png}.jpg"; echo
+            echo "=== end ==="
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: miniapp-look
+          path: oila_moliya_flutter/build/screenshots/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Build the web app
+        working-directory: oila_moliya_flutter
+        run: |
           VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
           flutter build web --release --base-href /ilova/ --no-web-resources-cdn \
             --dart-define=APP_VERSION="$VERSION"
-          # The database worker and sqlite3 for the browser.
-          dart compile js -O4 -o build/web/drift_worker.js web_worker/drift_worker.dart
-          curl -fsSL -o build/web/sqlite3.wasm "$SQLITE3_WASM_URL"
-          echo "$SQLITE3_WASM_SHA256  build/web/sqlite3.wasm" | sha256sum -c -
+          [ -f build/web/sqlite3.wasm ] && [ -f build/web/drift_worker.js ]
           # Debug leftovers the phone never needs.
           cd build/web
           find . \( -name '*.map' -o -name '*.symbols' -o -name '*.deps' -o -name '.last_build_id' \) -delete
@@ -63,29 +96,6 @@ jobs:
           echo "$VERSION" > miniapp-version.txt
           du -sh .
           echo "first open downloads about: $(cat main.dart.js.gz canvaskit/chromium/canvaskit.wasm.gz 2>/dev/null | wc -c) bytes (app + drawing engine, gzipped)"
-      - name: Look at it in a browser
-        run: |
-          mkdir -p site && cp -r oila_moliya_flutter/build/web site/ilova
-          (cd site && python3 -m http.server 8765 >/dev/null 2>&1 &)
-          sleep 2
-          mkdir -p look
-          # 1. Opened outside Telegram: a note to open it from the bot.
-          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=400,820 \
-            --virtual-time-budget=30000 --screenshot=look/outside-telegram.png \
-            http://127.0.0.1:8765/ilova/ || true
-          # 2. Opened as if from Telegram, dark, with made-up details: the
-          # server refuses them, so the app shows its "Kirib boʻlmadi" screen.
-          DATA=$(python3 -c "import urllib.parse,json,time;print(urllib.parse.quote(urllib.parse.urlencode({'auth_date':str(int(time.time())),'user':json.dumps({'id':1,'first_name':'Test'}),'hash':'0'*64})))")
-          THEME=$(python3 -c "import urllib.parse,json;print(urllib.parse.quote(json.dumps({'bg_color':'#111416','text_color':'#ffffff'})))")
-          google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=400,820 \
-            --virtual-time-budget=30000 --screenshot=look/from-telegram-dark.png \
-            "http://127.0.0.1:8765/ilova/#tgWebAppData=$DATA&tgWebAppVersion=8.0&tgWebAppPlatform=android&tgWebAppThemeParams=$THEME" || true
-          ls -l look
-      - uses: actions/upload-artifact@v4
-        with:
-          name: miniapp-look
-          path: look/
-          retention-days: 14
       - name: Pack
         run: |
           mkdir -p ops/out

@@ -17,3 +17,7 @@ pubspec_overrides.yaml
 
 # Serverpod Cloud CLI
 .scloud/
+
+# The Mini App's browser database files, made by build-miniapp
+oila_moliya_flutter/web/sqlite3.wasm
+oila_moliya_flutter/web/drift_worker.js
