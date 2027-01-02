@@ -27,6 +27,7 @@ abstract class FamilyState
     required this.me,
     required this.members,
     required this.access,
+    this.telegramLinked,
   });
 
   factory FamilyState({
@@ -38,6 +39,7 @@ abstract class FamilyState
     required _i3w7muzv.FamilyMember me,
     required List<_i3w7muzv.FamilyMember> members,
     required List<_ic3ohjdk.AccountAccess> access,
+    bool? telegramLinked,
   }) = _FamilyStateImpl;
 
   factory FamilyState.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -58,6 +60,9 @@ abstract class FamilyState
       access: _ibe2g88r.Protocol().deserialize<List<_ic3ohjdk.AccountAccess>>(
         jsonSerialization['access'],
       ),
+      telegramLinked: jsonSerialization['telegramLinked'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['telegramLinked']),
     );
   }
 
@@ -79,6 +84,10 @@ abstract class FamilyState
   /// Access set by hand: the caller's own, or everyone's for managers.
   List<_ic3ohjdk.AccountAccess> access;
 
+  /// The caller has linked Telegram, so their reminders come from the bot
+  /// and the phone sets none (stage 4 of the bot).
+  bool? telegramLinked;
+
   /// Returns a shallow copy of this [FamilyState]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -91,6 +100,7 @@ abstract class FamilyState
     _i3w7muzv.FamilyMember? me,
     List<_i3w7muzv.FamilyMember>? members,
     List<_ic3ohjdk.AccountAccess>? access,
+    bool? telegramLinked,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -104,6 +114,7 @@ abstract class FamilyState
       'me': me.toJson(),
       'members': members.toJson(valueToJson: (v) => v.toJson()),
       'access': access.toJson(valueToJson: (v) => v.toJson()),
+      if (telegramLinked != null) 'telegramLinked': telegramLinked,
     };
   }
 
@@ -119,6 +130,7 @@ abstract class FamilyState
       'me': me.toJsonForProtocol(),
       'members': members.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       'access': access.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (telegramLinked != null) 'telegramLinked': telegramLinked,
     };
   }
 
@@ -140,6 +152,7 @@ class _FamilyStateImpl extends FamilyState {
     required _i3w7muzv.FamilyMember me,
     required List<_i3w7muzv.FamilyMember> members,
     required List<_ic3ohjdk.AccountAccess> access,
+    bool? telegramLinked,
   }) : super._(
          familyId: familyId,
          name: name,
@@ -149,6 +162,7 @@ class _FamilyStateImpl extends FamilyState {
          me: me,
          members: members,
          access: access,
+         telegramLinked: telegramLinked,
        );
 
   /// Returns a shallow copy of this [FamilyState]
@@ -164,6 +178,7 @@ class _FamilyStateImpl extends FamilyState {
     _i3w7muzv.FamilyMember? me,
     List<_i3w7muzv.FamilyMember>? members,
     List<_ic3ohjdk.AccountAccess>? access,
+    Object? telegramLinked = _Undefined,
   }) {
     return FamilyState(
       familyId: familyId ?? this.familyId,
@@ -176,6 +191,9 @@ class _FamilyStateImpl extends FamilyState {
       me: me ?? this.me.copyWith(),
       members: members ?? this.members.map((e0) => e0.copyWith()).toList(),
       access: access ?? this.access.map((e0) => e0.copyWith()).toList(),
+      telegramLinked: telegramLinked is bool?
+          ? telegramLinked
+          : this.telegramLinked,
     );
   }
 }

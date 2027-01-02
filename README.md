@@ -73,6 +73,16 @@ first version plan".
   category's entries. Hisobot sends two pictures drawn on the server with the `image` package
   (`telegram_charts.dart`): a ring of this month's spending and six months of income against
   spending. Typed questions like "shu oy taksi" or "oʻtgan oy" work too (`telegram_reports.dart`).
+- **Telegram bot, stage 4 (server 0.14.0, app 0.13.0):** the bot sends reminders to linked
+  members (`telegram_alerts.dart`, every 5 minutes in production, remembered in
+  `telegram_alert` so each goes once): a repeating payment on its day at 9:00 to whoever set it
+  up, with Qoʻshish, Summani oʻzgartirish and Oʻtkazib yuborish (the same entry ids the phones
+  use, so a day is never handled twice); a debt the day before and on its due day to whoever
+  wrote it down, with Qaytarildi (pick the account; the whole remainder is repaid) and Keyinroq
+  (again the next morning); budget limits at 80% and 100% to the owner and Admins; and on Sunday
+  at 20:00 each member's week in their own view. Nothing is sent from 22:00 to 8:00 Tashkent
+  time. `FamilyState.telegramLinked` tells the app, which then sets no phone reminders for that
+  member.
 
 ## Working on it
 

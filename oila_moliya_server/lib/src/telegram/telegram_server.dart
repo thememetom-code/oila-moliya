@@ -69,6 +69,7 @@ Future<void> startTelegram(Serverpod pod) async {
   await api.call('setMyShortDescription', {
     'short_description': 'Oila moliyasi: xarajat va daromadlar Telegramda',
   });
+  startAlerts(pod, bot);
   _log(
     pod,
     ok == true
@@ -76,6 +77,33 @@ Future<void> startTelegram(Serverpod pod) async {
         : 'Telegram bot: setWebhook failed (${_err(api)})',
     ok == true ? LogLevel.info : LogLevel.error,
   );
+}
+
+/// How often the bot looks for reminders and alerts to send.
+const alertInterval = Duration(minutes: 5);
+
+Timer? _alertTimer;
+
+/// Looks for due alerts every [alertInterval] (production only).
+void startAlerts(Serverpod pod, TelegramBot bot) {
+  _alertTimer?.cancel();
+  var running = false;
+  Future<void> run() async {
+    if (running) return;
+    running = true;
+    final session = await pod.createSession();
+    try {
+      await bot.alerts.tick(session);
+    } on Object catch (e) {
+      session.log('Telegram alerts failed: $e', level: LogLevel.error);
+    } finally {
+      await session.close();
+      running = false;
+    }
+  }
+
+  _alertTimer = Timer.periodic(alertInterval, (_) => unawaited(run()));
+  unawaited(run());
 }
 
 String _err(TelegramApi api) =>

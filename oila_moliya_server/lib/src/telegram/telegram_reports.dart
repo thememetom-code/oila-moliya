@@ -365,6 +365,14 @@ GROUP BY 1
 
   /// Open debts the member sees: their own, or everyone's for the owner and
   /// those who see every account.
+  /// The open debts [link]'s member may see, with what is left of each.
+  /// Each map also holds `_id` and `_createdBy`.
+  Future<List<(Map<String, dynamic>, int)>> openDebts(
+    Session s,
+    TelegramLink link,
+    Book book,
+  ) => _openDebts(s, link, book);
+
   Future<List<(Map<String, dynamic>, int)>> _openDebts(
     Session s,
     TelegramLink link,
@@ -381,7 +389,14 @@ GROUP BY 1
     final debts = [
       for (final r in rows)
         if (all || r.createdBy == link.userId.toString())
-          (r.recordId, jsonDecode(r.data) as Map<String, dynamic>),
+          (
+            r.recordId,
+            {
+              ...jsonDecode(r.data) as Map<String, dynamic>,
+              '_id': r.recordId,
+              '_createdBy': r.createdBy,
+            },
+          ),
     ];
     if (debts.isEmpty) return [];
     final repaid = <String, int>{};
@@ -562,6 +577,15 @@ WHERE "familyId" = @family AND kind = @kind AND deleted = false
     return '▓' * n + '░' * (width - n);
   }
 
+  /// Public for the alerts: a period's totals with their buttons.
+  Future<void> showPeriod(
+    Session s,
+    TelegramLink link,
+    int chatId,
+    Period p, {
+    String? header,
+  }) => _period(s, link, chatId, p, header: header);
+
   Future<void> _period(
     Session s,
     TelegramLink link,
@@ -569,6 +593,7 @@ WHERE "familyId" = @family AND kind = @kind AND deleted = false
     Period p, {
     Book? book,
     int? edit,
+    String? header,
   }) async {
     book ??= await Book.load(s, link.userId);
     final rates = await _rates(s, book);
@@ -589,6 +614,7 @@ WHERE "familyId" = @family AND kind = @kind AND deleted = false
     final top = byCat.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final lines = <String>[
+      ?header,
       '📅 ${p.title}',
       if (!book.ctx.canSeeFullReport) '(faqat oʻz yozuvlaringiz)',
       '',
@@ -702,14 +728,23 @@ WHERE "familyId" = @family AND kind = @kind AND deleted = false
 
   // ------------------------------------------------------------- budget
 
-  Future<void> _budget(Session s, TelegramLink link, int chatId) async {
-    final book = await Book.load(s, link.userId);
-    final p = period('month');
+  /// Public for the alerts: the Byudjet message.
+  Future<void> showBudget(Session s, TelegramLink link, int chatId) =>
+      _budget(s, link, chatId);
+
+  /// This month's limits with the whole family's spending against each,
+  /// in the app's order.
+  Future<List<BudgetRow>> budgetRows(
+    Session s,
+    int familyId,
+    Book book,
+    Period p,
+  ) async {
     final rates = await _rates(s, book);
     final rows = await SyncRecord.db.find(
       s,
       where: (r) =>
-          r.familyId.equals(link.familyId) &
+          r.familyId.equals(familyId) &
           r.kind.equals(kindBudget) &
           r.deleted.equals(false),
     );
@@ -726,17 +761,10 @@ WHERE "familyId" = @family AND kind = @kind AND deleted = false
       }
     }
     limits.removeWhere((_, d) => (d['amount'] as num) <= 0);
-    if (limits.isEmpty) {
-      await _send(
-        chatId,
-        '🎯 Byudjet hali belgilanmagan. Ilovaning Byudjet boʻlimida '
-        'toifalarga oylik chegara qoʻyish mumkin.',
-      );
-      return;
-    }
+    if (limits.isEmpty) return [];
     // The bars count the whole family's spending, as in the app.
     final spentBy = <String, int>{};
-    for (final e in await _entries(s, link.familyId, p)) {
+    for (final e in await _entries(s, familyId, p)) {
       if (e.type != 'expense') continue;
       final v = rates.toMain(e.amount, e.currencyId, p.month);
       if (v == null) continue;
@@ -744,19 +772,43 @@ WHERE "familyId" = @family AND kind = @kind AND deleted = false
       final key = c?.parentId ?? c?.id;
       if (key != null) spentBy[key] = (spentBy[key] ?? 0) + v;
     }
-    final lines = <String>['🎯 Byudjet · ${p.title}', ''];
-    final ordered = limits.entries.toList()
-      ..sort(
-        (a, b) => (book.category(a.key)?.sortOrder ?? 0).compareTo(
-          book.category(b.key)?.sortOrder ?? 0,
+    final out = [
+      for (final e in limits.entries)
+        BudgetRow(
+          e.key,
+          book.category(e.key)?.name ?? 'Toifa',
+          (e.value['amount'] as num).toInt(),
+          spentBy[e.key] ?? 0,
+          e.value['currencyId'] as String,
         ),
+    ];
+    out.sort(
+      (a, b) => (book.category(a.categoryId)?.sortOrder ?? 0).compareTo(
+        book.category(b.categoryId)?.sortOrder ?? 0,
+      ),
+    );
+    return out;
+  }
+
+  Future<void> _budget(Session s, TelegramLink link, int chatId) async {
+    final book = await Book.load(s, link.userId);
+    final p = period('month');
+    final rows = await budgetRows(s, link.familyId, book, p);
+    if (rows.isEmpty) {
+      await _send(
+        chatId,
+        '🎯 Byudjet hali belgilanmagan. Ilovaning Byudjet boʻlimida '
+        'toifalarga oylik chegara qoʻyish mumkin.',
       );
-    for (final e in ordered) {
-      final limit = (e.value['amount'] as num).toInt();
-      final cur = e.value['currencyId'] as String;
-      final spent = spentBy[e.key] ?? 0;
+      return;
+    }
+    final lines = <String>['🎯 Byudjet · ${p.title}', ''];
+    for (final r in rows) {
+      final limit = r.limit;
+      final cur = r.currencyId;
+      final spent = r.spent;
       final share = spent / limit;
-      final name = book.category(e.key)?.name ?? 'Toifa';
+      final name = r.name;
       final flag = share >= 1 ? '🔴' : (share >= 0.8 ? '🟠' : '🟢');
       lines.add('$flag $name');
       lines.add('${_bar(share)} ${(share * 100).round()}%');
@@ -943,4 +995,21 @@ class _Rates {
     if (n == BigInt.zero) return null;
     return (n, BigInt.from(10).pow(frac.length));
   }
+}
+
+/// One category's monthly limit and what the family spent against it.
+class BudgetRow {
+  BudgetRow(
+    this.categoryId,
+    this.name,
+    this.limit,
+    this.spent,
+    this.currencyId,
+  );
+  final String categoryId;
+  final String name;
+  final int limit;
+  final int spent;
+  final String currencyId;
+  double get share => limit <= 0 ? 0 : spent / limit;
 }

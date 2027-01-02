@@ -11,3 +11,6 @@ fields:
   members: List<FamilyMember>
   ### Access set by hand: the caller's own, or everyone's for managers.
   access: List<AccountAccess>
+  ### The caller has linked Telegram, so their reminders come from the bot
+  ### and the phone sets none (stage 4 of the bot).
+  telegramLinked: bool?

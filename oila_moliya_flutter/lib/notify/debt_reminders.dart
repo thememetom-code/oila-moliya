@@ -144,17 +144,20 @@ class _DebtReminderScopeState extends State<DebtReminderScope> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final catalog = Catalog.of(context);
-    final me = FamilyScope.of(context).myUserId;
+    final access = FamilyScope.of(context);
+    final me = access.myUserId;
+    // A member who linked Telegram gets debt reminders from the bot.
+    final debts = access.remindersInTelegram ? <DebtStatus>[] : catalog.debts;
     final key = [
       me,
-      for (final d in catalog.debts)
+      for (final d in debts)
         if (!d.closed && d.debt.dueDate != null)
           '${d.debt.id}:${d.debt.dueDate!.millisecondsSinceEpoch}:${d.left}'
               ':${d.debt.personName}',
     ].join('|');
     if (key == _last) return;
     _last = key;
-    DebtReminders.instance.reschedule(catalog.debts, me, catalog.currency);
+    DebtReminders.instance.reschedule(debts, me, catalog.currency);
   }
 
   @override

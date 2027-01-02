@@ -7,6 +7,7 @@ import 'package:oila_moliya_client/oila_moliya_client.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../client.dart';
+import '../sync/sync_service.dart';
 import 'icons.dart';
 
 /// Telegram blue, for the menu line and this screen.
@@ -91,6 +92,7 @@ class _TelegramScreenState extends State<TelegramScreen>
       if (s.linked) {
         _tick?.cancel();
         setState(() => _state = s);
+        _syncFamily();
       }
     } catch (_) {
       // Offline for a moment: the next tick tries again.
@@ -148,11 +150,19 @@ class _TelegramScreenState extends State<TelegramScreen>
     try {
       final s = await _calls.unlink();
       if (mounted) setState(() => _state = s);
+      _syncFamily();
     } catch (e) {
       if (mounted) setState(() => _error = _message(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Fetches the family again, so the phone's reminders move to or from
+  /// Telegram straight away.
+  void _syncFamily() {
+    final sync = FamilyScope.syncOf(context);
+    if (sync != null) unawaited(sync.sync());
   }
 
   String _message(Object e) => e is FamilyException
@@ -428,8 +438,9 @@ class _TelegramScreenState extends State<TelegramScreen>
         const SizedBox(height: 16),
         Text(
           'Botga summa va soʻz yozing, masalan «50000 bozor»: yozuv darhol '
-          'saqlanadi. Balans, hisobot va eslatmalar keyingi yangilanishlarda '
-          'qoʻshiladi.',
+          'saqlanadi. Balans, hisobot va qarzlar menyuda. Takroriy toʻlov va '
+          'qarz eslatmalari endi telefonga emas, Telegramga keladi '
+          '(22:00 dan 8:00 gacha jim).',
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),

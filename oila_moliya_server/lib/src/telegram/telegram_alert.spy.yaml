@@ -1,0 +1,20 @@
+### A reminder the bot has sent, or one put off until a later day, so each is
+### sent once even when the server restarts.
+class: TelegramAlert
+table: telegram_alert
+fields:
+  ### The family member (auth user id) it is for.
+  userId: UuidValue
+  ### What it is about, e.g. rec:<entry id>, debt:<id>:<day>:day,
+  ### budget:<category>:<month>:80, week:<day>, later:debt:<id>.
+  key: String
+  ### For a reminder put off with Keyinroq: the Tashkent day (YYYY-MM-DD)
+  ### to send it again.
+  dueDay: String?
+  ### When it was sent; empty while it waits for dueDay.
+  sentAt: DateTime?
+  createdAt: DateTime, default=now
+indexes:
+  telegram_alert_key_idx:
+    fields: userId, key
+    unique: true

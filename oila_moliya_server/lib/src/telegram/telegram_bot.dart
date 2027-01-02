@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import 'telegram_alerts.dart';
 import 'telegram_api.dart';
 import 'telegram_entries.dart';
 import 'telegram_reports.dart';
@@ -17,7 +18,11 @@ class TelegramBot {
     : _clock = clock ?? DateTime.now {
     entries = EntryFlow(api, () => _clock());
     reports = ReportFlow(api, () => _clock());
+    alerts = AlertFlow(api, () => _clock(), entries, reports);
   }
+
+  /// Reminders and alerts (stage 4).
+  late final AlertFlow alerts;
 
   /// Balances, reports, budgets and debts (stage 3).
   late final ReportFlow reports;
@@ -208,6 +213,15 @@ class TelegramBot {
     }
     final isMenuButton =
         _menuButtons.contains(text) || text == btnHelp || text == btnAdd;
+    if (await alerts.onText(
+      session,
+      link,
+      chatId,
+      text,
+      isMenuButton: isMenuButton,
+    )) {
+      return;
+    }
     if (await entries.onText(
       session,
       link,
@@ -250,6 +264,13 @@ class TelegramBot {
     final messageId = message is Map ? message['message_id'] : null;
     if (m != null && chatId is int && messageId is int) {
       final row = await TelegramPending.db.findById(session, int.parse(m[1]!));
+      if (row != null &&
+          row.kind == 'alert' &&
+          row.telegramUserId == link.telegramUserId) {
+        await api.call('answerCallbackQuery', {'callback_query_id': cb['id']});
+        await alerts.onCallback(session, link, chatId, messageId, row, m[2]!);
+        return;
+      }
       if (row != null &&
           row.kind == 'report' &&
           row.telegramUserId == link.telegramUserId) {

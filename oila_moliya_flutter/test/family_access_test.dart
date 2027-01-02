@@ -73,4 +73,22 @@ void main() {
     expect(access.canManageSetup, isTrue);
     expect(access.canAddTo(tomsOwn), isTrue);
   });
+
+  test('a member who linked Telegram gets reminders there, not on the '
+      'phone', () {
+    FamilyState state({bool? linked}) => FamilyState(
+      familyId: 1,
+      name: 'Karimovlar',
+      ownerUserId: UuidValue.fromString(tom),
+      me: member('owner', user: tom),
+      members: [member('owner', user: tom)],
+      access: [],
+      telegramLinked: linked,
+    );
+    expect(FamilyAccess(state(linked: true)).remindersInTelegram, isTrue);
+    expect(FamilyAccess(state(linked: false)).remindersInTelegram, isFalse);
+    // A server before stage 4 says nothing: the phone keeps reminding.
+    expect(FamilyAccess(state()).remindersInTelegram, isFalse);
+    expect(FamilyAccess(null).remindersInTelegram, isFalse);
+  });
 }

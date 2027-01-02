@@ -152,7 +152,7 @@ class _RecurringReminderScopeState extends State<RecurringReminderScope> {
 
     final reminders = RecurringReminders.plan(
       catalog.recurrings,
-      (r) => access.remindsMe(r.plan),
+      (r) => !access.remindersInTelegram && access.remindsMe(r.plan),
       line,
       DateTime.now(),
     );

@@ -34,6 +34,7 @@ import 'sync/pull_result.dart' as _i2duglvw;
 import 'sync/push_result.dart' as _ipo6ddpn;
 import 'sync/sync_change.dart' as _ieydannz;
 import 'sync/sync_record.dart' as _iaziycyd;
+import 'telegram/telegram_alert.dart' as _iecz2w2c;
 import 'telegram/telegram_link.dart' as _ih5bcmj4;
 import 'telegram/telegram_link_code.dart' as _ixogse6f;
 import 'telegram/telegram_pending.dart' as _i12b46h1;
@@ -51,6 +52,7 @@ export 'sync/pull_result.dart';
 export 'sync/push_result.dart';
 export 'sync/sync_change.dart';
 export 'sync/sync_record.dart';
+export 'telegram/telegram_alert.dart';
 export 'telegram/telegram_link.dart';
 export 'telegram/telegram_link_code.dart';
 export 'telegram/telegram_pending.dart';
@@ -83,6 +85,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ipo6ddpn.PushResult>,
           _isc.getType<_ieydannz.SyncChange>,
           _isc.getType<_iaziycyd.SyncRecord>,
+          _isc.getType<_iecz2w2c.TelegramAlert>,
           _isc.getType<_ih5bcmj4.TelegramLink>,
           _isc.getType<_ixogse6f.TelegramLinkCode>,
           _isc.getType<_i12b46h1.TelegramPending>,
@@ -100,6 +103,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ipo6ddpn.PushResult?>,
           _isc.getType<_ieydannz.SyncChange?>,
           _isc.getType<_iaziycyd.SyncRecord?>,
+          _isc.getType<_iecz2w2c.TelegramAlert?>,
           _isc.getType<_ih5bcmj4.TelegramLink?>,
           _isc.getType<_ixogse6f.TelegramLinkCode?>,
           _isc.getType<_i12b46h1.TelegramPending?>,
@@ -131,6 +135,7 @@ class Protocol extends _isc.SerializationManager
           'PushResult',
           'SyncChange',
           'SyncRecord',
+          'TelegramAlert',
           'TelegramLink',
           'TelegramLinkCode',
           'TelegramPending',
@@ -199,6 +204,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _iaziycyd.SyncRecord) {
       return _iaziycyd.SyncRecord.fromJson(data) as T;
     }
+    if (t == _iecz2w2c.TelegramAlert) {
+      return _iecz2w2c.TelegramAlert.fromJson(data) as T;
+    }
     if (t == _ih5bcmj4.TelegramLink) {
       return _ih5bcmj4.TelegramLink.fromJson(data) as T;
     }
@@ -252,6 +260,10 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_iaziycyd.SyncRecord?>()) {
       return (data != null ? _iaziycyd.SyncRecord.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iecz2w2c.TelegramAlert?>()) {
+      return (data != null ? _iecz2w2c.TelegramAlert.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_ih5bcmj4.TelegramLink?>()) {
       return (data != null ? _ih5bcmj4.TelegramLink.fromJson(data) : null) as T;
@@ -340,6 +352,7 @@ class Protocol extends _isc.SerializationManager
       _ipo6ddpn.PushResult => 'PushResult',
       _ieydannz.SyncChange => 'SyncChange',
       _iaziycyd.SyncRecord => 'SyncRecord',
+      _iecz2w2c.TelegramAlert => 'TelegramAlert',
       _ih5bcmj4.TelegramLink => 'TelegramLink',
       _ixogse6f.TelegramLinkCode => 'TelegramLinkCode',
       _i12b46h1.TelegramPending => 'TelegramPending',
@@ -383,6 +396,8 @@ class Protocol extends _isc.SerializationManager
         return 'SyncChange';
       case _iaziycyd.SyncRecord():
         return 'SyncRecord';
+      case _iecz2w2c.TelegramAlert():
+        return 'TelegramAlert';
       case _ih5bcmj4.TelegramLink():
         return 'TelegramLink';
       case _ixogse6f.TelegramLinkCode():
@@ -450,6 +465,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'SyncRecord') {
       return deserialize<_iaziycyd.SyncRecord>(data['data']);
+    }
+    if (dataClassName == 'TelegramAlert') {
+      return deserialize<_iecz2w2c.TelegramAlert>(data['data']);
     }
     if (dataClassName == 'TelegramLink') {
       return deserialize<_ih5bcmj4.TelegramLink>(data['data']);

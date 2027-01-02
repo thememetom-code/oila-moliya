@@ -135,6 +135,10 @@ class FamilyAccess {
 
   /// Whether [plan]'s reminders show on this phone: only for the person who
   /// set it up.
+  /// This member linked Telegram, so the bot sends their reminders and the
+  /// phone sets none (they would come twice otherwise).
+  bool get remindersInTelegram => state?.telegramLinked ?? false;
+
   bool remindsMe(Recurring plan) =>
       !inFamily || plan.createdBy.isEmpty || plan.createdBy == myUserId;
 

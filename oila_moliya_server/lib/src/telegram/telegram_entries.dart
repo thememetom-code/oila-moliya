@@ -292,7 +292,7 @@ class EntryFlow {
     final type = draft['type'] as String;
     final categoryId = draft['categoryId'] as String?;
     final data = <String, dynamic>{
-      'id': _newId(),
+      'id': newId(),
       'type': type,
       'amount': amount,
       'currencyId': account.currencyId,
@@ -922,6 +922,33 @@ class EntryFlow {
     return jsonDecode(r.data) as Map<String, dynamic>;
   }
 
+  /// Saves [data] as the linked member (used by the alerts too).
+  Future<bool> push(
+    Session s,
+    TelegramLink link,
+    Map<String, dynamic> data, {
+    bool deleted = false,
+  }) => _push(s, link, data, deleted: deleted);
+
+  /// Shows a saved entry with its buttons (used by the alerts too).
+  Future<void> showCard(
+    Session s,
+    TelegramLink link,
+    int chatId,
+    Book book,
+    Map<String, dynamic> data, {
+    int? editMessage,
+    String header = '✅ Saqlandi',
+  }) => _showCard(
+    s,
+    link,
+    chatId,
+    book,
+    data,
+    editMessage: editMessage,
+    header: header,
+  );
+
   /// Saves the entry as the linked member, with the phones' own checks.
   Future<bool> _push(
     Session s,
@@ -976,7 +1003,7 @@ class EntryFlow {
   static final _random = Random.secure();
 
   /// A random id in the form the phones make (UUID v4).
-  static String _newId() {
+  static String newId() {
     final b = List<int>.generate(16, (_) => _random.nextInt(256));
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;

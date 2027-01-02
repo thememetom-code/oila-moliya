@@ -95,6 +95,11 @@ Future<FamilyState> buildState(
         : a.memberId.equals(ctx.me.id!),
     transaction: transaction,
   );
+  final telegram = await TelegramLink.db.findFirstRow(
+    session,
+    where: (l) => l.userId.equals(ctx.me.userId),
+    transaction: transaction,
+  );
   return FamilyState(
     familyId: ctx.family.id!,
     name: ctx.family.name,
@@ -104,6 +109,7 @@ Future<FamilyState> buildState(
     me: ctx.me,
     members: members,
     access: access,
+    telegramLinked: telegram != null && telegram.familyId == ctx.family.id,
   );
 }
 
