@@ -58,15 +58,32 @@ void main() {
     // Add an expense: it lands in the browser database and on Home.
     await tester.tap(find.byKey(const Key('add-entry')));
     await pumpUntil(tester, find.text('Yangi amal'));
-    for (final k in ['1', '2', '000']) {
-      await tester.tap(find.byKey(Key('key-$k')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
     }
+    for (final k in ['1', '2', '000']) {
+      await tester.ensureVisible(find.byKey(Key('key-$k')));
+      await tester.tap(find.byKey(Key('key-$k')));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('Bozor').first);
+    await tester.tap(find.text('Bozor').first);
     await tester.pump();
-    await tester.tap(find.text('Bozor'));
     await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
     // The sheet closes once the entry is in the database.
-    await pumpUntil(tester, find.byKey(const Key('home-total')));
+    for (var i = 0; i < 150; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (find.text('Yangi amal').evaluate().isEmpty) break;
+    }
+    final problem = find.byKey(const Key('entry-problem')).evaluate();
+    expect(
+      find.text('Yangi amal'),
+      findsNothing,
+      reason: problem.isEmpty
+          ? 'the sheet stayed open'
+          : 'sheet says: ${(problem.first.widget as Text).data}',
+    );
     await pumpUntil(
       tester,
       find.byWidgetPredicate(
