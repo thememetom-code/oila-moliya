@@ -11,6 +11,9 @@ import 'debts_screen.dart';
 import 'entry_sheet.dart';
 import 'icons.dart';
 
+/// Tiles swiped away, by key, until the list no longer holds them.
+final _swipedAway = <String>{};
+
 /// One entry in a list: tap to change it, swipe to delete it.
 class EntryTile extends StatelessWidget {
   const EntryTile({
@@ -108,10 +111,14 @@ class EntryTile extends StatelessWidget {
       subtitle = '${DateFormat('d-MMM', 'uz').format(entry.date)} · $subtitle';
     }
 
+    // An entry brought back with undo gets a fresh tile, since the old one
+    // was swiped away.
+    final tileKey = 'entry-${entry.id}-${restoreCount(entry.id)}';
+    // A swiped-away tile leaves the list at once, even when the list is
+    // built again before the delete has reached it.
+    if (_swipedAway.contains(tileKey)) return const SizedBox.shrink();
     return Dismissible(
-      // An entry brought back with undo gets a fresh tile, since the old one
-      // was swiped away.
-      key: ValueKey('entry-${entry.id}-${restoreCount(entry.id)}'),
+      key: ValueKey(tileKey),
       direction: canChange
           ? DismissDirection.endToStart
           : DismissDirection.none,
@@ -124,7 +131,10 @@ class EntryTile extends StatelessWidget {
           color: scheme.onErrorContainer,
         ),
       ),
-      onDismissed: (_) => deleteEntryWithUndo(context, entry),
+      onDismissed: (_) {
+        _swipedAway.add(tileKey);
+        deleteEntryWithUndo(context, entry);
+      },
       child: ListTile(
         leading: badge,
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
