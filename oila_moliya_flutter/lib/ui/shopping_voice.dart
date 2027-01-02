@@ -108,7 +108,8 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       _listening = true;
       // Some phones list no languages at all and still hear Uzbek, so this
       // is only said when the list has others but not Uzbek.
-      _noUzbek = uz == null && locales.isNotEmpty;
+      // The list always holds the phone's own language first.
+      _noUzbek = uz == null && locales.length > 1;
     });
     await _speech.listen(
       listenOptions: SpeechListenOptions(

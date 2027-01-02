@@ -830,6 +830,23 @@ class QtyStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final label = qtyLabel(quantity, unit);
+    // With no amount yet there is only a plus, which starts one.
+    if (quantity == null) {
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          shape: BoxShape.circle,
+        ),
+        child: _StepButton(
+          key: Key('${keyPrefix}plus'),
+          icon: Icons.add_rounded,
+          onTap: () => onChanged(
+            stepQty(quantity, unit, up: true),
+            unit ?? unitPiece.key,
+          ),
+        ),
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
@@ -841,14 +858,12 @@ class QtyStepper extends StatelessWidget {
           _StepButton(
             key: Key('${keyPrefix}minus'),
             icon: Icons.remove_rounded,
-            onTap: quantity == null
-                ? null
-                : () => onChanged(stepQty(quantity, unit, up: false), unit),
+            onTap: () => onChanged(stepQty(quantity, unit, up: false), unit),
           ),
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 40),
             child: Text(
-              label.isEmpty ? '—' : label,
+              label,
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),

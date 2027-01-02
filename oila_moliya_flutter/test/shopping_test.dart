@@ -394,6 +394,15 @@ void main() {
 
   test('voice finds Uzbek among the phone\'s languages and names each '
       'problem', () {
+    for (final typed in ['Non2 ta', 'non2', 'Non, 2 ta']) {
+      final l = ShopLine.parse(typed);
+      expect(
+        (l.name, l.quantity, l.productId),
+        ('Non', 2.0, 'non'),
+        reason: typed,
+      );
+    }
+    expect(ShopLine.parse('sut 1,5 l').quantity, 1.5);
     expect(uzbekLocale(['en_US', 'ru_RU', 'uz_UZ']), 'uz_UZ');
     expect(uzbekLocale(['en-US', 'uz-Latn-UZ']), 'uz-Latn-UZ');
     expect(uzbekLocale(['en_US', 'ru_RU']), isNull);

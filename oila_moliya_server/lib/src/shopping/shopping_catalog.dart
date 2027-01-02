@@ -708,8 +708,17 @@ List<String> _splitNames(List<String> words) {
 /// A number with no unit takes the product's usual unit.
 ParsedShopLine parseShoppingLine(String text) {
   final raw = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+  // "Non2 ta" → "Non 2 ta", and "Non, 2 ta" → "Non 2 ta" ("1,5" stays).
+  final split = raw
+      .replaceAllMapped(
+        RegExp(r'(\p{L})(\d)', unicode: true),
+        (m) => '${m[1]} ${m[2]}',
+      )
+      .replaceAll(RegExp(r'[,;.]+(?=\s|$)'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
   // "2kg" → "2 kg".
-  final spaced = raw.replaceAllMapped(
+  final spaced = split.replaceAllMapped(
     RegExp(r'(\d)(kg|gr|g|l|ta|litr)(?=\s|$)', caseSensitive: false),
     (m) => '${m[1]} ${m[2]}',
   );
