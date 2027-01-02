@@ -92,6 +92,19 @@ class Catalog {
       TripPrices(t.finishedAt, t.store, decodeShopLines(t.itemsJson)),
   ]);
 
+  /// Products bought regularly that are due again and not waiting on the
+  /// list, worked out when the catalog is made.
+  late final List<DueProduct> shoppingDue = [
+    for (final d in dueProducts([
+      for (final t in shoppingTrips)
+        TripPrices(t.finishedAt, t.store, decodeShopLines(t.itemsJson)),
+    ], DateTime.now()))
+      if (!shopViews.any(
+        (v) => !v.item.checked && v.productId == d.line.productId,
+      ))
+        d,
+  ];
+
   /// The list's items with their products worked out.
   late final List<ShopView> shopViews = [
     for (final s in shopping) shopViewOf(s, shoppingProductById),

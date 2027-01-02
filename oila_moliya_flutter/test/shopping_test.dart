@@ -12,6 +12,7 @@ import 'package:oila_moliya/data/shopping_catalog.dart';
 import 'package:oila_moliya/main.dart';
 import 'package:oila_moliya/ui/shell.dart';
 import 'package:oila_moliya/ui/shopping_trip_sheet.dart';
+import 'package:oila_moliya/ui/shopping_voice.dart';
 
 import 'sync_db_test.dart' show openDb;
 import 'cheque_test.dart' show samplePage;
@@ -284,6 +285,50 @@ void main() {
         ),
         'food=50000',
       );
+    });
+  });
+
+  group('smart help', () {
+    test('what was said splits into items with their quantities', () {
+      String read(String said) => [
+        for (final p in splitSpokenText(said)) ShopLine.parse(p).label,
+      ].join(' | ');
+      expect(
+        read('ikki kilo sabzi uchta non bir litr sut'),
+        'Sariq sabzi 2 kg | Non 3 dona | Sut 1 l',
+      );
+      expect(
+        read('sabzi ikki kilo non uch sut'),
+        'Sariq sabzi 2 kg | Non 3 dona | Sut',
+      );
+      expect(read('non sut tuxum'), 'Non | Sut | Tuxum');
+      expect(read('kartoshka va piyoz'), 'Kartoshka | Piyoz');
+      expect(read('qora sovun'), 'Qora sovun');
+      expect(
+        read("yarim kilo go'sht besh dona tuxum"),
+        'Mol goʻshti 0,5 kg | Tuxum 5 dona',
+      );
+    });
+
+    test('a product bought on three trips is suggested once its usual '
+        'gap has passed', () {
+      TripPrices trip(int day, List<String> names) => TripPrices(
+        DateTime(2027, 1, day),
+        null,
+        [for (final n in names) ShopLine.parse(n)],
+      );
+      final trips = [
+        trip(1, ['non 2', 'guruch 5 kg']),
+        trip(3, ['non 2']),
+        trip(5, ['non 3']),
+        trip(6, ['guruch 5 kg']),
+      ];
+      // Non every 2 days, last on the 5th; guruch only twice.
+      expect(dueProducts(trips, DateTime(2027, 1, 6)), isEmpty);
+      final due = dueProducts(trips, DateTime(2027, 1, 7, 12));
+      expect(due.map((d) => '${d.line.label} ${d.everyDays}'), [
+        'Non 3 dona 2',
+      ]);
     });
   });
 
@@ -751,5 +796,66 @@ PRAGMA user_version = 9;
     expect(find.text('2 ta narsa roʻyxatga qoʻshildi'), findsOneWidget);
     final back = await tester.runAsync(() => views(db));
     expect(back!.map((v) => v.label), ['Sut 2 l', 'Non 3 dona']);
+  });
+
+  testWidgets('items are added by voice, and Vaqti keldi offers what is '
+      'bought regularly', (tester) async {
+    addTearDown(() => ShoppingVoice.fake = null);
+    final db = openDb('');
+    addTearDown(db.close);
+    await tester.runAsync(() async {
+      final now = DateTime.now();
+      for (final days in [7, 5, 3]) {
+        await db
+            .into(db.shoppingTrips)
+            .insert(
+              ShoppingTripsCompanion.insert(
+                id: 'trip-$days',
+                finishedAt: now.subtract(Duration(days: days)),
+                itemsJson: encodeShopLines([ShopLine.parse('non 2')]),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+      }
+    });
+    await openApp(tester, db);
+    await tester.tap(find.byKey(const Key('menu')));
+    await settle(tester);
+    await tester.tap(find.text('Bozorlik roʻyxati'));
+    await settle(tester);
+
+    expect(find.text('Vaqti keldi'), findsOneWidget);
+    expect(find.text('Non · har 2 kunda'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('due-non')));
+    await settle(tester);
+    expect(find.text('Vaqti keldi'), findsNothing);
+    var list = await tester.runAsync(() => views(db));
+    expect(list!.map((v) => v.label), ['Non 2 dona']);
+
+    ShoppingVoice.fake = () async => 'ikki kilo sabzi uchta tuxum';
+    await tester.tap(find.byKey(const Key('shopping-voice')));
+    await settle(tester);
+    list = await tester.runAsync(() => views(db));
+    expect(list!.map((v) => v.label), [
+      'Non 2 dona',
+      'Sariq sabzi 2 kg',
+      'Tuxum 3 dona',
+    ]);
+    expect(
+      find.text('Sariq sabzi 2 kg, Tuxum 3 dona qoʻshildi'),
+      findsOneWidget,
+    );
+
+    // Taken off the list, it is suggested again; the cross hides it.
+    await tester.runAsync(
+      () => db.deleteShoppingItems([list!.first.item.id]),
+    );
+    await settle(tester);
+    expect(find.byKey(const Key('due-non')), findsOneWidget);
+    final chip = tester.widget<InputChip>(find.byKey(const Key('due-non')));
+    chip.onDeleted!();
+    await settle(tester);
+    expect(find.byKey(const Key('due-non')), findsNothing);
   });
 }

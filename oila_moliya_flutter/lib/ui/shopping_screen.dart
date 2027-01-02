@@ -12,6 +12,10 @@ import 'icons.dart';
 import 'shopping_extras.dart';
 import 'shopping_picker.dart';
 import 'shopping_trip_sheet.dart';
+import 'shopping_voice.dart';
+
+/// The setting that hides a Vaqti keldi suggestion until a day.
+String shopSnoozeKey(String productId) => 'shop_snooze_$productId';
 
 /// The longest note a finished trip's expense starts with.
 const tripNoteMax = 300;
@@ -68,6 +72,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadHistory();
       _loadBudget();
+      _loadSnoozed(Catalog.of(context).shoppingDue);
     });
   }
 
@@ -82,6 +87,52 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     if (!mounted) return;
     final h = await Catalog.of(context).db.shoppingHistory();
     if (mounted) setState(() => _history = h);
+  }
+
+  /// Suggestions hidden until a day, by product id.
+  Map<String, DateTime> _snoozed = const {};
+
+  Future<void> _loadSnoozed(List<DueProduct> due) async {
+    final db = Catalog.of(context).db;
+    final out = <String, DateTime>{};
+    for (final d in due) {
+      final id = d.line.productId!;
+      final until = DateTime.tryParse(
+        await db.getSetting(shopSnoozeKey(id)) ?? '',
+      );
+      if (until != null) out[id] = until;
+    }
+    if (mounted) setState(() => _snoozed = out);
+  }
+
+  Future<void> _snooze(DueProduct d) async {
+    final until = DateTime.now().add(Duration(days: d.everyDays));
+    await Catalog.of(
+      context,
+    ).db.setSetting(shopSnoozeKey(d.line.productId!), until.toIso8601String());
+    setState(() => _snoozed = {..._snoozed, d.line.productId!: until});
+  }
+
+  /// Adds what was said: "ikki kilo sabzi, uchta non".
+  Future<void> _voice() async {
+    final db = Catalog.of(context).db;
+    final messenger = ScaffoldMessenger.of(context);
+    final said = await listenForShopping(context);
+    if (said == null || said.trim().isEmpty) return;
+    final lines = [for (final p in splitSpokenText(said)) ShopLine.parse(p)];
+    final added = await db.addShoppingLines(lines);
+    await _loadHistory();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            added.isEmpty
+                ? 'Bu narsalar roʻyxatda bor'
+                : '${lines.map((l) => l.label).join(', ')} qoʻshildi',
+          ),
+        ),
+      );
   }
 
   Future<void> _add([String? text]) async {
@@ -240,6 +291,11 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         if (filter == null || g.key == filter) g,
     ];
     final suggestions = _suggestions(catalog);
+    final now = DateTime.now();
+    final due = [
+      for (final d in catalog.shoppingDue)
+        if (!(_snoozed[d.line.productId]?.isAfter(now) ?? false)) d,
+    ];
     final left = [
       for (final v in views)
         if (!v.item.checked) v,
@@ -298,6 +354,15 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       ),
       body: Column(
         children: [
+          if (due.isNotEmpty)
+            _DueRow(
+              due: due,
+              onAdd: (d) async {
+                await catalog.db.addShoppingLines([d.line]);
+                await _loadHistory();
+              },
+              onSnooze: _snooze,
+            ),
           Expanded(
             child: views.isEmpty
                 ? const EmptyState(
@@ -388,7 +453,14 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                             await _loadHistory();
                           },
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          key: const Key('shopping-voice'),
+                          tooltip: 'Ovoz bilan',
+                          icon: const Icon(Icons.mic_rounded),
+                          onPressed: _voice,
+                        ),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: TextField(
                             key: const Key('shopping-field'),
@@ -422,6 +494,65 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                   ],
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vaqti keldi: products the family buys regularly that are due again.
+/// A tap adds one with its usual quantity; the cross hides it until it is
+/// due the next time.
+class _DueRow extends StatelessWidget {
+  const _DueRow({
+    required this.due,
+    required this.onAdd,
+    required this.onSnooze,
+  });
+
+  final List<DueProduct> due;
+  final ValueChanged<DueProduct> onAdd;
+  final ValueChanged<DueProduct> onSnooze;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('shopping-due'),
+      color: scheme.secondaryContainer.withValues(alpha: 0.4),
+      padding: const EdgeInsets.fromLTRB(16, 10, 0, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Vaqti keldi',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final d in due)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: InputChip(
+                      key: Key('due-${d.line.productId}'),
+                      avatar: Text(d.line.emoji),
+                      label: Text(
+                        d.everyDays == 1
+                            ? '${d.line.name} · har kuni'
+                            : '${d.line.name} · har ${d.everyDays} kunda',
+                      ),
+                      onPressed: () => onAdd(d),
+                      deleteButtonTooltipMessage: 'Keyinroq',
+                      onDeleted: () => onSnooze(d),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

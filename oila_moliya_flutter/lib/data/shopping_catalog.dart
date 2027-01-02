@@ -585,7 +585,119 @@ class ParsedShopLine {
 double? _number(String token) {
   final n = double.tryParse(token.replaceAll(',', '.'));
   if (n != null) return n;
-  return _numberWords[token];
+  return _numberWords[token] ?? _countWord(token);
+}
+
+/// "uchta", "bitta", "ikkita": a number said with its counting word.
+double? _countWord(String token) {
+  if (!token.endsWith('ta') || token.length < 4) return null;
+  final stem = token.substring(0, token.length - 2);
+  if (stem == 'bit') return 1;
+  final n = _numberWords[stem] ?? double.tryParse(stem);
+  if (n != null) return n;
+  // "to'rtta", "yettita": a doubled t, or an i before ta.
+  if (stem.endsWith('t')) {
+    return _numberWords[stem.substring(0, stem.length - 1)];
+  }
+  if (stem.endsWith('i')) {
+    return _numberWords[stem.substring(0, stem.length - 1)];
+  }
+  return null;
+}
+
+bool _isCountWord(String token) => _countWord(token) != null;
+
+/// Splits what was said ("ikki kilo sabzi uchta non bir litr sut") into
+/// items. An item is a quantity and a name in either order ("sabzi ikki
+/// kilo" too); commas and "va" split as well, and names said one after
+/// another ("non sut tuxum") split when each is a catalog product.
+List<String> splitSpokenText(String text) {
+  final out = <String>[];
+  final parts = text.split(
+    RegExp(
+      r',(?!\d)|(?<!\d),|\.(?!\d)|(?<!\d)\.|\bva\b',
+      caseSensitive: false,
+    ),
+  );
+  for (final part in parts) {
+    final items = <List<String>>[];
+    var cur = <String>[];
+    var qtyFirst = false;
+    var hasName = false;
+    var hasQty = false;
+    void start(String t, {required bool qty}) {
+      if (cur.isNotEmpty) items.add(cur);
+      cur = [t];
+      qtyFirst = qty;
+      hasQty = qty;
+      hasName = !qty;
+    }
+
+    for (final t in part.trim().split(RegExp(r'\s+'))) {
+      if (t.isEmpty) continue;
+      final n = normalizeShopName(t);
+      final isQty = _number(n) != null;
+      final isUnit = !isQty && _unitWords.containsKey(n);
+      if (cur.isEmpty) {
+        start(t, qty: isQty);
+        continue;
+      }
+      if (isUnit) {
+        cur.add(t);
+      } else if (isQty) {
+        if (qtyFirst ? hasName : hasQty) {
+          start(t, qty: true);
+        } else {
+          cur.add(t);
+          hasQty = true;
+        }
+      } else if (!qtyFirst && hasQty) {
+        start(t, qty: false);
+      } else {
+        cur.add(t);
+        hasName = true;
+      }
+    }
+    if (cur.isNotEmpty) items.add(cur);
+    for (final item in items) {
+      final named = item.any((t) {
+        final n = normalizeShopName(t);
+        return _number(n) == null && !_unitWords.containsKey(n);
+      });
+      if (!named && out.isNotEmpty) {
+        out[out.length - 1] = '${out.last} ${item.join(' ')}';
+      } else if (!item.any((t) => _number(normalizeShopName(t)) != null)) {
+        out.addAll(_splitNames(item));
+      } else {
+        out.add(item.join(' '));
+      }
+    }
+  }
+  return [
+    for (final o in out)
+      if (o.trim().isNotEmpty) o.trim(),
+  ];
+}
+
+/// "non sut tuxum" as three products, when every word belongs to one;
+/// otherwise one name.
+List<String> _splitNames(List<String> words) {
+  final out = <String>[];
+  var i = 0;
+  while (i < words.length) {
+    var found = 0;
+    for (var len = 3; len >= 1; len--) {
+      if (i + len > words.length) continue;
+      if (findProduct(words.sublist(i, i + len).join(' ')) != null) {
+        found = len;
+        break;
+      }
+    }
+    if (found == 0) return [words.join(' ')];
+    out.add(words.sublist(i, i + found).join(' '));
+    i += found;
+  }
+  return out;
 }
 
 /// Reads one typed line into a name, a quantity and a unit. The quantity
@@ -614,12 +726,14 @@ ParsedShopLine parseShoppingLine(String text) {
         value += 0.5;
         last = i + 1;
       }
-      final u = last + 1 < norm.length ? _unitWords[norm[last + 1]] : null;
+      var u = last + 1 < norm.length ? _unitWords[norm[last + 1]] : null;
+      final counted = u == null && _isCountWord(norm[i]);
       // A number counts next to a unit or at either end: "Non 3", "3 ta
       // non", "sut 2 l".
       if (u == null && i != 0 && last != norm.length - 1) continue;
       qty = value;
       unit = u;
+      if (counted) unit = unitPiece.key;
       for (var k = i; k <= last; k++) {
         used.add(k);
       }
@@ -966,4 +1080,67 @@ Map<String, PricePoint> latestPrices(Iterable<TripPrices> trips) {
     }
   }
   return out;
+}
+
+// ------------------------------------------------------------- suggestions
+
+/// A product the family buys regularly that is due again.
+class DueProduct {
+  const DueProduct({
+    required this.line,
+    required this.everyDays,
+    required this.lastBought,
+  });
+
+  /// The product with its usual quantity.
+  final ShopLine line;
+  final int everyDays;
+  final DateTime lastBought;
+}
+
+/// Products bought on at least three trips, whose usual gap (the median of
+/// the gaps) has passed since they were last bought. Newest-due first.
+List<DueProduct> dueProducts(Iterable<TripPrices> trips, DateTime now) {
+  final days = <String, List<DateTime>>{};
+  final lastLine = <String, (DateTime, ShopLine)>{};
+  for (final t in trips) {
+    final seen = <String>{};
+    for (final l in t.lines) {
+      final id = l.productId;
+      if (id == null || !seen.add(id)) continue;
+      days.putIfAbsent(id, () => []).add(t.at);
+      final old = lastLine[id];
+      if (old == null || old.$1.isBefore(t.at)) lastLine[id] = (t.at, l);
+    }
+  }
+  final out = <(double, DueProduct)>[];
+  for (final e in days.entries) {
+    final when = e.value..sort();
+    if (when.length < 3) continue;
+    final gaps = [
+      for (var i = 1; i < when.length; i++)
+        when[i].difference(when[i - 1]).inHours / 24,
+    ]..sort();
+    final median = gaps[gaps.length ~/ 2];
+    if (median < 1) continue;
+    final since = now.difference(when.last).inHours / 24;
+    if (since < median) continue;
+    final last = lastLine[e.key]!.$2;
+    out.add((
+      since / median,
+      DueProduct(
+        line: ShopLine(
+          name: last.name,
+          groupKey: last.groupKey,
+          productId: last.productId,
+          quantity: last.quantity,
+          unit: last.unit,
+        ),
+        everyDays: median.round(),
+        lastBought: when.last,
+      ),
+    ));
+  }
+  out.sort((a, b) => b.$1.compareTo(a.$1));
+  return [for (final o in out) o.$2];
 }

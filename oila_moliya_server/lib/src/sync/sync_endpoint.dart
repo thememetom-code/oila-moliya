@@ -5,6 +5,7 @@ import 'package:serverpod/serverpod.dart';
 import '../family/family_service.dart';
 import '../family/permissions.dart';
 import '../generated/protocol.dart';
+import '../shopping/shopping_catalog.dart';
 import '../telegram/telegram_bot.dart';
 
 /// Phones send their new and changed records here, and fetch what changed
@@ -130,7 +131,17 @@ class SyncEndpoint extends Endpoint {
           updatedAt: c.updatedAt,
         );
         if (c.kind == kindShopping && existing == null && !c.deleted) {
-          newItems.add(data['name'] as String);
+          final q = data['quantity'];
+          newItems.add(
+            q is num
+                ? ShopLine(
+                    name: data['name'] as String,
+                    groupKey: '',
+                    quantity: q.toDouble(),
+                    unit: data['unit'] as String?,
+                  ).label
+                : data['name'] as String,
+          );
         }
         if (existing == null) {
           await SyncRecord.db.insertRow(session, record, transaction: tx);

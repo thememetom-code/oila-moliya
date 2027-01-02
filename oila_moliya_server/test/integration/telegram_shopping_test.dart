@@ -169,20 +169,36 @@ void main() {
       await say(tgOwner, 'sut 2 l, non 3');
       await say(tgOwner, 'guruch 5 kg');
       expect(api.lastText, contains('Roʻyxatga qoʻshildi: Guruch 5 kg'));
-      final list = await items();
-      expect(list.map((r) => data(r)['name']), [
-        'Sut 2 l',
-        'Non 3',
-        'Guruch 5 kg',
-      ]);
+      var list = await items();
+      // Read into products and quantities, as the app does.
+      expect(
+        list.map(
+          (r) =>
+              '${data(r)['name']}|${data(r)['productId']}|'
+              '${data(r)['quantity']} ${data(r)['unit']}',
+        ),
+        ['Sut|sut|2.0 l', 'Non|non|3.0 dona', 'Guruch|guruch|5.0 kg'],
+      );
       expect(list.map((r) => r.createdBy).toSet(), {ownerId.toString()});
+
+      // The same product again grows its quantity; speech-like text splits.
+      await say(tgOwner, 'bir litr sut ikkita tuxum');
+      expect(
+        api.lastText,
+        contains('Roʻyxatga qoʻshildi: Sut 3 l, Tuxum 2 dona'),
+      );
+      list = await items();
+      expect(
+        {for (final r in list) data(r)['name']: data(r)['quantity']},
+        {'Sut': 3, 'Non': 3, 'Guruch': 5, 'Tuxum': 2},
+      );
 
       await press(tgOwner, '✔️ Tayyor');
       expect(api.lastText, contains('Roʻyxat yozildi'));
       await say(tgOwner, '50000 bozor');
       // A quick entry again: it asks for its account, and the list stays.
       expect(api.lastText, isNot(contains('Roʻyxatga qoʻshildi')));
-      expect(await items(), hasLength(3));
+      expect(await items(), hasLength(4));
     });
 
     test('items from the app show with who added them, a press ticks one, '
@@ -251,9 +267,12 @@ void main() {
       await say(tgOwner, 'sut 2 l, non 3, guruch');
       await press(tgOwner, '📋 Roʻyxat');
       await press(tgOwner, '⬜ Sut 2 l');
-      await press(tgOwner, '⬜ Non 3');
+      await press(tgOwner, '⬜ Non 3 dona');
       await press(tgOwner, '🏁 Xarid tugadi');
-      expect(api.lastText, contains('Xarid tugadi: Sut 2 l, Non 3 (2 ta)'));
+      expect(
+        api.lastText,
+        contains('Xarid tugadi: Sut 2 l, Non 3 dona (2 ta)'),
+      );
 
       await say(tgOwner, '185000');
       final e = (await entries()).single;
@@ -261,7 +280,7 @@ void main() {
       expect(e['type'], 'expense');
       expect(e['categoryId'], 'c-food');
       expect(e['accountId'], 'card');
-      expect(e['note'], 'Sut 2 l, Non 3');
+      expect(e['note'], 'Sut 2 l, Non 3 dona');
       expect(api.lastText, contains('2 ta narsa roʻyxatdan olib tashlandi'));
       final left = await items();
       expect(left.map((r) => data(r)['name']), ['Guruch']);
@@ -276,7 +295,7 @@ void main() {
         (jsonDecode(data(trip)['itemsJson'] as String) as List).map(
           (l) => l['name'],
         ),
-        ['Sut 2 l', 'Non 3'],
+        ['Sut', 'Non'],
       );
 
       // The wait is over: a number is a quick entry again, not a trip.
@@ -324,11 +343,8 @@ void main() {
         expect(trip['total'], 68790);
         final lines = jsonDecode(trip['itemsJson'] as String) as List;
         expect(
-          [
-            for (final l in lines)
-              if (l['cheque'] == true) '${l['name']}|${l['price']}',
-          ],
-          ['Kartoshka 3kg|18990', 'Tuxum 30 dona|49800'],
+          [for (final l in lines) '${l['name']}|${l['price']}'],
+          ['Kartoshka|18990', 'Tuxum|49800'],
         );
       },
     );
@@ -352,6 +368,71 @@ void main() {
       },
     );
 
+    test('a cheque splits a trip into one expense per category, with what '
+        'was not on the list kept', () async {
+      await endpoints.sync.push(as(ownerId), [
+        rec('category', {
+          'id': 'c-home',
+          'name': 'Uy',
+          'kind': 'expense',
+          'icon': 'other',
+          'color': 0,
+          'parentId': null,
+        }),
+        rec('shopping_group', {'id': 'uy', 'categoryId': 'c-home'}),
+      ]);
+      pages.text = '''
+Savdo cheki/Sotuv
+"NAMUNA FOOD" MAS`ULIYATI CHEKLANGAN JAMIYAT
+13.11.2026 17:45:00
+Kartoshka 3kg\t1\t18,990.00
+QQS qiymati\t2034.64
+MXIK nomi\tKartoshka
+Sovun Dove\t2\t24,000.00
+QQS qiymati\t2571.43
+MXIK nomi\tSovun
+Shokolad Alpen Gold\t1\t15,000.00
+QQS qiymati\t1607.14
+Jami to'lov\t57,990.00
+''';
+      await say(tgOwner, ShoppingFlow.btnShopping);
+      await say(tgOwner, 'kartoshka, sovun 2');
+      await press(tgOwner, '📋 Roʻyxat');
+      await press(tgOwner, '⬜ Kartoshka');
+      await press(tgOwner, '⬜ Sovun 2 dona');
+      await press(tgOwner, '🏁 Xarid tugadi');
+      api.files['photo-2'] = chequePhoto(sampleLink);
+      await bot.handleUpdate(sessionBuilder.build(), {
+        'update_id': updateId++,
+        'message': {
+          'message_id': updateId,
+          'from': {'id': tgOwner, 'is_bot': false, 'first_name': 'Tom'},
+          'chat': {'id': tgOwner, 'type': 'private'},
+          'photo': [
+            {'file_id': 'photo-2', 'width': 900, 'height': 1200},
+          ],
+        },
+      });
+      final saved = await entries();
+      expect(
+        {for (final e in saved) e['categoryId']: (e['amount'], e['note'])},
+        {
+          'c-food': (
+            33990,
+            'NAMUNA FOOD: Kartoshka, Shokolad 1 dona',
+          ),
+          'c-home': (24000, 'NAMUNA FOOD: Sovun 2 dona'),
+        },
+      );
+      expect(
+        [
+          for (final c in api.calls)
+            if (c.$1 == 'sendMessage') c.$2['text'],
+        ],
+        contains(startsWith('✂️ Xarid 2 ta xarajatga boʻlindi')),
+      );
+    });
+
     test('whoever presses Bozordaman hears of items others add, from the '
         'bot or the app, until Bozordan qaytdim', () async {
       await say(tgChild, ShoppingFlow.btnShopping);
@@ -362,7 +443,7 @@ void main() {
       await say(tgOwner, 'sut 2 l, non 3');
       expect(
         sentTo(tgChild).last,
-        '🛒 Tom roʻyxatga qoʻshdi: Sut 2 l, Non 3',
+        '🛒 Tom roʻyxatga qoʻshdi: Sut 2 l, Non 3 dona',
       );
       // The one who added them is not told.
       expect(

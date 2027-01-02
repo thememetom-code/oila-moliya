@@ -5,6 +5,8 @@ import 'package:serverpod/serverpod.dart';
 import '../cheque/cheque_text.dart';
 import '../family/permissions.dart';
 import '../generated/protocol.dart';
+import '../shopping/shopping_catalog.dart';
+import '../shopping/trip_split.dart';
 import '../sync/sync_endpoint.dart';
 import 'telegram_alerts.dart';
 import 'telegram_api.dart';
@@ -50,32 +52,28 @@ class ShopItem {
 
   String get name => data['name'] as String? ?? '';
 
-  /// "Sut 2 l" from the app's quantity and unit; text from the bot already
-  /// has its quantity in the name.
-  String get label {
-    final q = (data['quantity'] as num?)?.toDouble();
-    if (q == null) return name;
-    final n = q == q.roundToDouble()
-        ? q.toInt().toString()
-        : q
-              .toStringAsFixed(2)
-              .replaceFirst(RegExp(r'0+$'), '')
-              .replaceAll(
-                '.',
-                ',',
-              );
-    final unit = data['unit'] == 'bog' ? 'bogʻ' : data['unit'] as String?;
-    return unit == null ? '$name $n' : '$name $n $unit';
+  /// The item with its product worked out: from the app's fields, or read
+  /// from its text ("Sut 2 l") as the app does.
+  ShopLine get shopLine {
+    final id = data['productId'] as String?;
+    if (id == null) return ShopLine.parse(name);
+    return ShopLine(
+      name: name,
+      groupKey:
+          data['groupKey'] as String? ??
+          productByKey(id)?.group ??
+          groupOther.key,
+      productId: id,
+      quantity: (data['quantity'] as num?)?.toDouble(),
+      unit: data['unit'] as String?,
+    );
   }
 
+  /// "Sut 2 l".
+  String get label => shopLine.label;
+
   /// As a finished trip keeps it.
-  Map<String, dynamic> get line => {
-    'name': name,
-    'group': ?data['groupKey'],
-    'productId': ?data['productId'],
-    'quantity': ?data['quantity'],
-    'unit': ?data['unit'],
-  };
+  Map<String, dynamic> get line => shopLine.toJson();
   bool get checked => data['checked'] == true;
   String get createdBy => data['createdBy'] as String? ?? '';
   int get createdAt => (data['createdAt'] as num?)?.toInt() ?? 0;
@@ -135,7 +133,9 @@ class ShoppingFlow {
       return true;
     }
     if (!await _inMode(s, link)) return false;
-    final names = splitShoppingText(text);
+    final names = [
+      for (final piece in splitShoppingText(text)) ...splitSpokenText(piece),
+    ];
     if (names.isEmpty) return false;
     final added = await _add(s, link, names);
     final row = await _newRow(s, link, {'ids': <String>[]});
@@ -310,14 +310,32 @@ class ShoppingFlow {
       return by == null ? i.label : '${i.label} · $by';
     }
 
+    final prices = await _prices(s, link.familyId);
+    var estimate = 0;
+    for (final i in left) {
+      final l = i.shopLine;
+      estimate += prices[l.productId]?.costOf(l.quantity, l.unit) ?? 0;
+    }
     final b = StringBuffer('🛒 Bozorlik roʻyxati');
     if (items.isEmpty) {
       b.write('\n\nRoʻyxat boʻsh.');
     } else {
+      b.write('\n${ticked.length}/${items.length} olindi');
+      if (estimate > 0) b.write(' · ≈ ${formatMinor(estimate, 0)} soʻm');
       if (left.isNotEmpty) {
-        b.write('\n\nOlish kerak (${left.length}):');
-        for (final i in left) {
-          b.write('\n• ${line(i)}');
+        for (final g in shopGroups) {
+          final inGroup = [
+            for (final i in left)
+              if (i.shopLine.groupKey == g.key) i,
+          ];
+          if (inGroup.isEmpty) continue;
+          b.write('\n\n${g.emoji} ${g.name}');
+          for (final i in inGroup) {
+            final l = i.shopLine;
+            final cost = prices[l.productId]?.costOf(l.quantity, l.unit);
+            b.write('\n• ${line(i)}');
+            if (cost != null) b.write(' · ≈ ${formatMinor(cost, 0)}');
+          }
         }
       } else {
         b.write('\n\nHammasi olingan.');
@@ -417,16 +435,47 @@ class ShoppingFlow {
     return {for (final m in members) m.userId.toString(): m.displayName};
   }
 
+  /// Adds typed items, read into products and quantities as the app does.
+  /// A product already waiting on the list gets the new quantity added.
+  /// Returns what was added, as shown.
   Future<List<String>> _add(
     Session s,
     TelegramLink link,
     List<String> names,
   ) async {
     final t = now().toUtc();
+    final waiting = [
+      for (final i in await _items(s, link.familyId))
+        if (!i.checked) i,
+    ];
     final changes = <SyncChange>[];
-    for (final (i, name) in names.indexed) {
+    final shown = <String>[];
+    final grown = <(ShopItem, Map<String, dynamic>, bool)>[];
+    for (final (n, name) in names.indexed) {
+      final line = ShopLine.parse(name);
+      final same = waiting
+          .where((i) => i.shopLine.productId == line.productId)
+          .firstOrNull;
+      if (same != null) {
+        final old = same.shopLine;
+        final q = line.quantity;
+        if (q != null && (old.quantity == null || old.unit == line.unit)) {
+          final merged = ShopLine(
+            name: old.name,
+            groupKey: old.groupKey,
+            productId: old.productId,
+            quantity: (old.quantity ?? 0) + q,
+            unit: line.unit,
+          );
+          grown.add((same, {...same.data, ..._fields(merged)}, false));
+          shown.add(merged.label);
+        } else {
+          shown.add(old.label);
+        }
+        continue;
+      }
       // A microsecond apart, so items typed together keep their order.
-      final at = t.add(Duration(microseconds: i));
+      final at = t.add(Duration(microseconds: n));
       final id = const Uuid().v4();
       changes.add(
         SyncChange(
@@ -434,7 +483,7 @@ class ShoppingFlow {
           recordId: id,
           data: jsonEncode({
             'id': id,
-            'name': name,
+            ..._fields(line),
             'checked': false,
             'checkedBy': '',
             'createdBy': link.userId.toString(),
@@ -445,12 +494,74 @@ class ShoppingFlow {
           updatedAt: at,
         ),
       );
+      shown.add(line.label);
     }
     final r = await SyncEndpoint.pushAs(s, link.userId, changes);
+    await _push(s, link, grown);
+    final refused = {
+      for (final c in changes)
+        if (!r.accepted.contains(c.recordId))
+          ShopLine.fromJson(jsonDecode(c.data) as Map<String, dynamic>).label,
+    };
     return [
-      for (final (i, c) in changes.indexed)
-        if (r.accepted.contains(c.recordId)) names[i],
+      for (final l in shown)
+        if (!refused.contains(l)) l,
     ];
+  }
+
+  /// An item's fields as the app saves them.
+  static Map<String, dynamic> _fields(ShopLine l) => {
+    'name': cleanShoppingName(l.name),
+    'productId': l.productId,
+    'quantity': l.quantity,
+    'unit': l.quantity == null ? null : l.unit,
+    'groupKey': l.groupKey,
+  };
+
+  /// The last price of each product, from the family's recent trips.
+  Future<Map<String, PricePoint>> _prices(Session s, int familyId) async {
+    final rows = await SyncRecord.db.find(
+      s,
+      where: (r) =>
+          r.familyId.equals(familyId) &
+          r.kind.equals(kindShopTrip) &
+          r.deleted.equals(false),
+      orderByList: (r) => [r.seq.desc()],
+      limit: 200,
+    );
+    return latestPrices([
+      for (final r in rows)
+        if (jsonDecode(r.data) case final Map<String, dynamic> d)
+          TripPrices(
+            DateTime.fromMillisecondsSinceEpoch(
+              (d['finishedAt'] as num?)?.toInt() ?? 0,
+              isUtc: true,
+            ),
+            d['store'] as String?,
+            [
+              if (jsonDecode(d['itemsJson'] as String? ?? '[]')
+                  case final List list)
+                for (final l in list)
+                  if (l is Map<String, dynamic>) ShopLine.fromJson(l),
+            ],
+          ),
+    ]);
+  }
+
+  /// Each group's category id, as the family set them in the app.
+  Future<Map<String, String>> _groupCategories(Session s, int familyId) async {
+    final rows = await SyncRecord.db.find(
+      s,
+      where: (r) =>
+          r.familyId.equals(familyId) &
+          r.kind.equals(kindShopGroup) &
+          r.deleted.equals(false),
+    );
+    return {
+      for (final r in rows)
+        if ((jsonDecode(r.data) as Map)['categoryId'] case final String c)
+          r.recordId: c,
+    };
   }
 
   /// Saves changed items as [link]'s member: (item, new data, deleted).
@@ -501,6 +612,12 @@ class ShoppingFlow {
     if (!await entries.mayAdd(book, chatId)) return;
     await _setMode(s, link, false);
     await _clearTrip(s, link);
+    // Items whose groups are all in one category are saved there; the
+    // split per category needs prices, which only a cheque gives here.
+    final groups = await _groupCategories(s, link.familyId);
+    final cats = {
+      for (final i in ticked) _categoryOf(book, groups, i.shopLine.groupKey),
+    };
     await TelegramPending.db.insertRow(
       s,
       TelegramPending(
@@ -509,6 +626,7 @@ class ShoppingFlow {
         data: jsonEncode({
           'ids': [for (final i in ticked) i.id],
           'names': [for (final i in ticked) i.label],
+          'categoryId': cats.length == 1 ? cats.single : foodCategoryId(book),
         }),
         createdAt: now().toUtc(),
       ),
@@ -556,7 +674,7 @@ class ShoppingFlow {
     if (note.length > tripNoteMax) note = '${note.substring(0, tripNoteMax)}…';
     return {
       'note': note,
-      'categoryId': ?foodCategoryId(book),
+      'categoryId': ?(d['categoryId'] as String? ?? foodCategoryId(book)),
       'shopIds': d['ids'],
     };
   }
@@ -613,11 +731,23 @@ class ShoppingFlow {
       for (final i in items)
         if (itemIds.contains(i.id)) i,
     ];
+    var lines = [for (final i in done) i.shopLine];
+    var parts = <TripPart>[];
     if (done.isNotEmpty) {
-      await _recordTrip(s, link, done, entryId, draft);
+      lines = _withCheque(lines, draft);
+      parts = await _split(s, link, entryId, lines, draft);
+      await _recordTrip(s, link, lines, entryId, draft, parts);
     }
     await _push(s, link, [for (final i in done) (i, i.data, true)]);
     final left = items.length - done.length;
+    if (parts.length > 1) {
+      final book = await Book.load(s, link.userId);
+      await _send(
+        chatId,
+        '✂️ Xarid ${parts.length} ta xarajatga boʻlindi: '
+        '${[for (final p in parts) '${book.categoryLabel(p.categoryId)} ${formatMinor(p.amount, 0)} soʻm'].join(', ')}.',
+      );
+    }
     await _send(
       chatId,
       '🧹 ${done.length} ta narsa roʻyxatdan olib tashlandi.'
@@ -625,21 +755,147 @@ class ShoppingFlow {
     );
   }
 
+  /// A group's category: the one the family picked, if it still exists,
+  /// else the food category.
+  static String? _categoryOf(
+    Book book,
+    Map<String, String> groups,
+    String group,
+  ) {
+    final picked = groups[group];
+    if (picked != null && book.category(picked) != null) return picked;
+    return foodCategoryId(book);
+  }
+
+  /// [lines] with the cheque's prices: each cheque line goes to the ticked
+  /// item of its product, and the rest are kept as bought though not on
+  /// the list.
+  static List<ShopLine> _withCheque(
+    List<ShopLine> lines,
+    Map<String, dynamic> draft,
+  ) {
+    final cheque = draft['chequeLines'];
+    if (cheque is! List || cheque.isEmpty) return lines;
+    final prices = <String, int>{};
+    final extra = <ShopLine>[];
+    final ids = {for (final l in lines) l.productId};
+    for (final c in cheque) {
+      if (c is! Map) continue;
+      final name = c['name'] as String? ?? '';
+      final qty = (c['quantity'] as num?)?.toDouble() ?? 1;
+      final price = (c['price'] as num?)?.round() ?? 0;
+      final p = matchChequeProduct(name, c['mxik'] as String?);
+      if (p != null && ids.contains(p.key)) {
+        prices[p.key] = (prices[p.key] ?? 0) + price;
+        continue;
+      }
+      final unit = p?.unit ?? (qty == qty.roundToDouble() ? 'dona' : 'kg');
+      extra.add(
+        ShopLine(
+          name: p?.name ?? cleanShoppingName(name),
+          groupKey: p?.group ?? groupOther.key,
+          productId: p?.key,
+          quantity: chequeQty(name, qty, unit),
+          unit: unit,
+          price: price,
+          unplanned: true,
+        ),
+      );
+    }
+    return [
+      for (final l in lines) l.withPrice(prices[l.productId]),
+      ...extra,
+    ];
+  }
+
+  /// Splits the saved expense [entryId] into one per category, when the
+  /// trip has prices and was paid in soʻm: the entry keeps the biggest
+  /// part, and the others are new entries beside it. Returns the parts.
+  Future<List<TripPart>> _split(
+    Session s,
+    TelegramLink link,
+    String entryId,
+    List<ShopLine> lines,
+    Map<String, dynamic> draft,
+  ) async {
+    if (!lines.any((l) => (l.price ?? 0) > 0)) return const [];
+    final row = await SyncRecord.db.findFirstRow(
+      s,
+      where: (r) =>
+          r.familyId.equals(link.familyId) &
+          r.kind.equals(kindEntry) &
+          r.recordId.equals(entryId),
+    );
+    if (row == null || row.deleted) return const [];
+    final entry = jsonDecode(row.data) as Map<String, dynamic>;
+    final book = await Book.load(s, link.userId);
+    final currency = book.currencies[entry['currencyId']];
+    if (currency?.code != 'UZS' || currency?.decimals != 0) return const [];
+    final total = (entry['amount'] as num).toInt();
+    final groups = await _groupCategories(s, link.familyId);
+    final parts = splitTrip(
+      lines: lines,
+      total: total,
+      categoryOf: (g) => _categoryOf(book, groups, g),
+      foodCategory: foodCategoryId(book),
+    )..sort((a, b) => b.amount.compareTo(a.amount));
+    if (parts.length < 2) return parts;
+    final store = draft['store'] as String?;
+    String noteOf(TripPart p) {
+      var note = p.lines.map((l) => l.label).join(', ');
+      if (store != null) note = '$store: $note';
+      return note.length > tripNoteMax
+          ? '${note.substring(0, tripNoteMax)}…'
+          : note;
+    }
+
+    final t = now().toUtc();
+    final last = row.updatedAt.millisecondsSinceEpoch;
+    final at = t.millisecondsSinceEpoch > last
+        ? t
+        : DateTime.fromMillisecondsSinceEpoch(last + 1, isUtc: true);
+    final changes = <SyncChange>[];
+    for (final (n, p) in parts.indexed) {
+      final id = n == 0 ? entryId : const Uuid().v4();
+      changes.add(
+        SyncChange(
+          kind: kindEntry,
+          recordId: id,
+          data: jsonEncode({
+            ...entry,
+            'id': id,
+            'amount': p.amount,
+            'categoryId': p.categoryId,
+            'note': noteOf(p),
+            if (n > 0) 'createdAt': at.millisecondsSinceEpoch,
+            'updatedAt': at.millisecondsSinceEpoch,
+          }),
+          deleted: false,
+          updatedAt: at,
+        ),
+      );
+    }
+    final r = await SyncEndpoint.pushAs(s, link.userId, changes);
+    if (r.accepted.length != changes.length) {
+      // Whatever was refused stays in the one expense already saved.
+      return const [];
+    }
+    return parts;
+  }
+
   /// Keeps a finished trip in the history the app shows.
   Future<void> _recordTrip(
     Session s,
     TelegramLink link,
-    List<ShopItem> done,
+    List<ShopLine> lines,
     String entryId,
     Map<String, dynamic> draft,
+    List<TripPart> parts,
   ) async {
     final at = now().toUtc();
     final id = const Uuid().v4();
-    final cheque = [
-      for (final l in (draft['chequeLines'] as List?) ?? const [])
-        if (l is Map) {...l, 'cheque': true},
-    ];
     final amount = draft['amount'];
+    final cheque = draft['chequeLines'];
     await SyncEndpoint.pushAs(s, link.userId, [
       SyncChange(
         kind: kindShopTrip,
@@ -648,14 +904,10 @@ class ShoppingFlow {
           'id': id,
           'finishedAt': at.millisecondsSinceEpoch,
           'entryId': entryId,
-          'itemsJson': jsonEncode(
-            [
-              for (final i in done) i.line,
-              ...cheque,
-            ].take(shopLinesMax).toList(),
-          ),
+          'itemsJson': encodeShopLines(lines),
           'store': ?draft['store'],
-          if (amount is num && draft['cur'] == 'UZS') 'total': amount.round(),
+          if (amount is num && (draft['cur'] == 'UZS' || cheque is List))
+            'total': amount.round(),
           'createdBy': link.userId.toString(),
           'createdAt': at.millisecondsSinceEpoch,
           'updatedAt': at.millisecondsSinceEpoch,

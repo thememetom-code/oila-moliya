@@ -133,6 +133,16 @@ first version plan".
   each item's price line (greyed after 60 days) and a warning when the list passes what is left
   of a category's limit. The bot keeps a trip's cheque lines with their prices; its trips stay
   one expense until stage 3.
+- **Smart list, stage 3 (server 0.21.0, app 0.19.0):** smart help. "Vaqti keldi" suggests a
+  product bought on at least three trips once its usual gap (the median) has passed
+  (`dueProducts`); the cross hides it for one gap (a phone setting). The microphone button adds
+  items by voice with the phone's own speech recognition (`speech_to_text`, Uzbek when the phone
+  has it, `RECORD_AUDIO`); `splitSpokenText` splits "ikki kilo sabzi uchta non" into items. The
+  bot uses the same catalog (`oila_moliya_server/lib/src/shopping/`, a copy of the app's): typed
+  items become products with quantities, a product already on the list grows, the list shows
+  groups, progress and ≈ prices, and a trip finished with a cheque is split per category like the
+  app's (the saved expense keeps the biggest part). A typed total stays one expense, in the
+  items' category when they share one.
 
 ## Working on it
 
