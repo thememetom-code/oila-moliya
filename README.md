@@ -98,6 +98,13 @@ first version plan".
   clears the ticked ones (each with an undo). Items sync as `shopping_item` records through the
   usual sync (Drift schema 9, everything fetched again once); everyone in the family, Children
   too, may add, tick, change and remove them, and the server keeps who added each.
+- **Shopping list, stage 2 (server 0.17.0):** the list in the bot (`telegram_shopping.dart`).
+  🛒 Bozorlik (or /bozorlik) shows the list with a button per item that ticks it, and turns on
+  list mode: each message is split into items and added, through `SyncEndpoint.pushAs`, until
+  Tayyor. Bozordaman marks the member as shopping now; until Bozordan qaytdim, `pushAs` tells
+  them of every item someone else adds, from the app or the bot (not from 22:00 to 8:00). Both
+  states are `telegram_pending` rows (`shopmode`, `shopper`), cleared with the others after two
+  days.
 
 ## Working on it
 

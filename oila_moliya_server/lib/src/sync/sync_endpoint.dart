@@ -5,6 +5,7 @@ import 'package:serverpod/serverpod.dart';
 import '../family/family_service.dart';
 import '../family/permissions.dart';
 import '../generated/protocol.dart';
+import '../telegram/telegram_bot.dart';
 
 /// Phones send their new and changed records here, and fetch what changed
 /// on the server since their last sync. The permission checks decide what
@@ -35,7 +36,9 @@ class SyncEndpoint extends Endpoint {
       throw familyError('too_many', 'Bir martada juda koʻp yozuv yuborildi.');
     }
     final userId = user.toString();
-    return session.db.transaction((tx) async {
+    final newItems = <String>[];
+    var familyId = 0;
+    final result = await session.db.transaction((tx) async {
       final ctx = await loadContextFor(session, user, transaction: tx);
       // Lock the family row, so two phones get different change numbers.
       final family = (await Family.db.findById(
@@ -47,6 +50,7 @@ class SyncEndpoint extends Endpoint {
       var counter = family.changeCounter;
       final accepted = <String>[];
       final rejected = <String>[];
+      familyId = family.id!;
       var ownersChanged = false;
       final accountOwners = await _accountOwners(
         session,
@@ -116,6 +120,9 @@ class SyncEndpoint extends Endpoint {
           ownerUserId: owner,
           updatedAt: c.updatedAt,
         );
+        if (c.kind == kindShopping && existing == null && !c.deleted) {
+          newItems.add(data['name'] as String);
+        }
         if (existing == null) {
           await SyncRecord.db.insertRow(session, record, transaction: tx);
         } else {
@@ -140,6 +147,20 @@ class SyncEndpoint extends Endpoint {
       }
       return PushResult(accepted: accepted, rejected: rejected);
     });
+    // Whoever is shopping now hears of new items on the list.
+    final bot = TelegramBot.instance;
+    if (bot != null && newItems.isNotEmpty) {
+      try {
+        await bot.shopping.notifyAdded(session, familyId, userId, newItems);
+      } catch (e, st) {
+        session.log(
+          'Shopping list news failed: ${e.runtimeType}',
+          level: LogLevel.warning,
+          stackTrace: st,
+        );
+      }
+    }
+    return result;
   }
 
   /// Records changed since [since] that the caller may see, with their

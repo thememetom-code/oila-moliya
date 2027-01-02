@@ -11,6 +11,7 @@ import 'telegram_api.dart';
 import 'telegram_cheque.dart';
 import 'telegram_entries.dart';
 import 'telegram_reports.dart';
+import 'telegram_shopping.dart';
 
 /// The Telegram bot: links a family member's Telegram account with a code
 /// from the app, and answers them in a private chat. Stage 1 of the bot
@@ -25,7 +26,11 @@ class TelegramBot {
     reports = ReportFlow(api, () => _clock());
     alerts = AlertFlow(api, () => _clock(), entries, reports);
     cheques = ChequeFlow(api, () => _clock(), entries, pages: chequePages);
+    shopping = ShoppingFlow(api, () => _clock());
   }
+
+  /// The family's shopping list (shopping list stage 2).
+  late final ShoppingFlow shopping;
 
   /// Store cheques sent as a QR photo or a link (stage 5).
   late final ChequeFlow cheques;
@@ -84,6 +89,9 @@ class TelegramBot {
       ],
       [
         {'text': btnReport},
+        {'text': ShoppingFlow.btnShopping},
+      ],
+      [
         {'text': btnHelp},
       ],
     ],
@@ -99,6 +107,7 @@ class TelegramBot {
     btnBudget,
     btnDebts,
     btnReport,
+    ShoppingFlow.btnShopping,
   };
 
   /// Commands shown in Telegram's menu.
@@ -113,6 +122,7 @@ class TelegramBot {
     {'command': 'byudjet', 'description': 'Byudjet chegaralari'},
     {'command': 'qarzlar', 'description': 'Ochiq qarzlar'},
     {'command': 'hisobot', 'description': 'Diagrammalar'},
+    {'command': 'bozorlik', 'description': 'Bozorlik roʻyxati'},
     {'command': 'yordam', 'description': 'Bot nimalar qila oladi'},
     {'command': 'chiqish', 'description': 'Telegramni ilovadan uzish'},
   ];
@@ -220,9 +230,18 @@ class TelegramBot {
       await _send(chatId, _helpText, menu: true);
       return;
     }
-    if (await cheques.onMessage(session, link, chatId, message)) return;
     final isMenuButton =
         _menuButtons.contains(text) || text == btnHelp || text == btnAdd;
+    if (await shopping.onText(
+      session,
+      link,
+      chatId,
+      text,
+      isMenuButton: isMenuButton,
+    )) {
+      return;
+    }
+    if (await cheques.onMessage(session, link, chatId, message)) return;
     if (await alerts.onText(
       session,
       link,
@@ -286,6 +305,13 @@ class TelegramBot {
           row.telegramUserId == link.telegramUserId) {
         await api.call('answerCallbackQuery', {'callback_query_id': cb['id']});
         await alerts.onCallback(session, link, chatId, messageId, row, m[2]!);
+        return;
+      }
+      if (row != null &&
+          row.kind == ShoppingFlow.listKind &&
+          row.telegramUserId == link.telegramUserId) {
+        await api.call('answerCallbackQuery', {'callback_query_id': cb['id']});
+        await shopping.onCallback(session, link, chatId, messageId, row, m[2]!);
         return;
       }
       if (row != null &&
@@ -447,6 +473,10 @@ class TelegramBot {
       'summa va doʻkon oʻzi yoziladi.\n\n'
       'Savol bering: «bugun», «kecha», «shu hafta», «shu oy taksi», '
       '«bozor dekabr», «balans».\n\n'
+      'Bozorlik roʻyxati: 🛒 Bozorlik ni bosing, keyin nima olish kerakligini '
+      'yozing (sut 2 l, non 3). Tugatganda Tayyor ni bosing. Bozorga '
+      'borganda Bozordaman ni bosing: roʻyxatga qoʻshilgan narsalar haqida '
+      'xabar keladi.\n\n'
       'Pastdagi menyu: balans, bugungi va oylik hisob, byudjet, qarzlar va '
       'diagrammalar.\n\n'
       '/yangi — qadamma-qadam qoʻshish\n'

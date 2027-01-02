@@ -1,0 +1,266 @@
+import 'dart:convert';
+
+import 'package:oila_moliya_server/src/generated/protocol.dart';
+import 'package:oila_moliya_server/src/telegram/telegram_bot.dart';
+import 'package:oila_moliya_server/src/telegram/telegram_shopping.dart';
+import 'package:serverpod/serverpod.dart';
+import 'package:test/test.dart';
+
+import 'telegram_cheque_test.dart' show FakeApi;
+import 'test_tools/serverpod_test_tools.dart';
+
+void main() {
+  test('typed text splits into items as in the app', () {
+    expect(splitShoppingText('sut 2 l, non 3,\nguruch 1,5 kg'), [
+      'Sut 2 l',
+      'Non 3',
+      'Guruch 1,5 kg',
+    ]);
+    expect(splitShoppingText(' , '), isEmpty);
+  });
+
+  withServerpod('Given a family using the shopping list in the bot', (
+    sessionBuilder,
+    endpoints,
+  ) {
+    final ownerId = const Uuid().v4obj();
+    final childId = const Uuid().v4obj();
+    const tgOwner = 9401;
+    const tgChild = 9402;
+    final t0 = DateTime.utc(2026, 11, 15, 7); // 12:00 in Tashkent
+    var clock = t0;
+
+    TestSessionBuilder as(UuidValue id) => sessionBuilder.copyWith(
+      authentication: AuthenticationOverride.authenticationInfo(
+        id.toString(),
+        {},
+      ),
+    );
+
+    late FakeApi api;
+    late TelegramBot bot;
+    var updateId = 2000;
+
+    Future<void> say(int tg, String text) =>
+        bot.handleUpdate(sessionBuilder.build(), {
+          'update_id': updateId++,
+          'message': {
+            'message_id': updateId,
+            'from': {'id': tg, 'is_bot': false, 'first_name': 'Tom'},
+            'chat': {'id': tg, 'type': 'private'},
+            'text': text,
+          },
+        });
+
+    /// Presses [label] on the last message [tg] got with buttons.
+    Future<void> press(int tg, String label) {
+      final withButtons = api.calls.lastWhere((c) {
+        final m = c.$2['reply_markup'];
+        return c.$2['chat_id'] == tg &&
+            m is Map &&
+            m['inline_keyboard'] is List &&
+            (m['inline_keyboard'] as List).isNotEmpty;
+      });
+      final rows =
+          (withButtons.$2['reply_markup'] as Map)['inline_keyboard'] as List;
+      String? data;
+      for (final row in rows) {
+        for (final b in row as List) {
+          if ((b as Map)['text'] == label) data = b['callback_data'] as String;
+        }
+      }
+      if (data == null) throw StateError('no button "$label"');
+      return bot.handleUpdate(sessionBuilder.build(), {
+        'update_id': updateId++,
+        'callback_query': {
+          'id': 'cb$updateId',
+          'from': {'id': tg},
+          'message': {
+            'message_id': 77,
+            'chat': {'id': tg, 'type': 'private'},
+          },
+          'data': data,
+        },
+      });
+    }
+
+    /// Texts sent (not edited) to [tg].
+    List<String> sentTo(int tg) => [
+      for (final c in api.calls)
+        if (c.$1 == 'sendMessage' && c.$2['chat_id'] == tg)
+          c.$2['text'] as String,
+    ];
+
+    Future<List<SyncRecord>> items({bool withDeleted = false}) async => [
+      for (final r in await SyncRecord.db.find(
+        sessionBuilder.build(),
+        where: (r) => r.kind.equals('shopping_item'),
+        orderBy: (r) => r.seq,
+      ))
+        if (withDeleted || !r.deleted) r,
+    ];
+
+    Map<String, dynamic> data(SyncRecord r) =>
+        jsonDecode(r.data) as Map<String, dynamic>;
+
+    SyncChange rec(String kind, Map<String, dynamic> d) => SyncChange(
+      kind: kind,
+      recordId: d['id'] as String,
+      data: jsonEncode(d),
+      deleted: false,
+      updatedAt: DateTime.utc(2026, 11, 1),
+    );
+
+    setUp(() async {
+      clock = t0;
+      api = FakeApi();
+      bot = TelegramBot(api, clock: () => clock)..username = 'oila_test_bot';
+      TelegramBot.instance = bot;
+      final fam = await endpoints.family.create(
+        as(ownerId),
+        'Karimovlar',
+        'Tom',
+        'uzs',
+      );
+      await endpoints.family.join(as(childId), fam.inviteCode!, 'Muslima');
+      await endpoints.sync.push(as(ownerId), [
+        rec('currency', {
+          'id': 'uzs',
+          'code': 'UZS',
+          'name': 'soʻm',
+          'symbol': 'soʻm',
+          'decimals': 0,
+        }),
+        rec('account', {
+          'id': 'card',
+          'name': 'Humo karta',
+          'type': 'card',
+          'currencyId': 'uzs',
+          'openingBalance': 0,
+          'ownerUserId': null,
+        }),
+        rec('category', {
+          'id': 'c-food',
+          'name': 'Oziq-ovqat',
+          'kind': 'expense',
+          'icon': 'food',
+          'color': 0,
+          'parentId': null,
+        }),
+      ]);
+      final code = await endpoints.telegram.newLinkCode(as(ownerId));
+      await say(tgOwner, '/start ${code.code}');
+      final childCode = await endpoints.telegram.newLinkCode(as(childId));
+      await say(tgChild, '/start ${childCode.code}');
+    });
+
+    tearDown(() => TelegramBot.instance = null);
+
+    test('Bozorlik turns on list mode: each message goes on the list until '
+        'Tayyor, then messages are entries again', () async {
+      await say(tgOwner, ShoppingFlow.btnShopping);
+      expect(api.lastText, contains('Roʻyxat boʻsh'));
+      expect(api.lastText, contains('Tayyor'));
+
+      await say(tgOwner, 'sut 2 l, non 3');
+      await say(tgOwner, 'guruch 5 kg');
+      expect(api.lastText, contains('Roʻyxatga qoʻshildi: Guruch 5 kg'));
+      final list = await items();
+      expect(list.map((r) => data(r)['name']), [
+        'Sut 2 l',
+        'Non 3',
+        'Guruch 5 kg',
+      ]);
+      expect(list.map((r) => r.createdBy).toSet(), {ownerId.toString()});
+
+      await press(tgOwner, '✔️ Tayyor');
+      expect(api.lastText, contains('Roʻyxat yozildi'));
+      await say(tgOwner, '50000 bozor');
+      // A quick entry again: it asks for its account, and the list stays.
+      expect(api.lastText, isNot(contains('Roʻyxatga qoʻshildi')));
+      expect(await items(), hasLength(3));
+    });
+
+    test('items from the app show with who added them, a press ticks one, '
+        'and the ticked ones can be cleared', () async {
+      await endpoints.sync.push(as(childId), [
+        rec('shopping_item', {
+          'id': 's-sut',
+          'name': 'Sut 2 l',
+          'checked': false,
+          'checkedBy': '',
+          'createdAt': t0.millisecondsSinceEpoch,
+        }),
+      ]);
+      await say(tgOwner, '/bozorlik');
+      expect(api.lastText, contains('• Sut 2 l · Muslima'));
+
+      await press(tgOwner, '⬜ Sut 2 l');
+      var sut = (await items()).single;
+      expect(data(sut)['checked'], isTrue);
+      expect(data(sut)['checkedBy'], ownerId.toString());
+      expect(sut.createdBy, childId.toString());
+      final edit = api.calls.lastWhere((c) => c.$1 == 'editMessageText');
+      expect(edit.$2['text'], contains('Olingan (1)'));
+
+      await press(tgOwner, '✅ Sut 2 l');
+      sut = (await items()).single;
+      expect(data(sut)['checked'], isFalse);
+
+      await press(tgOwner, '⬜ Sut 2 l');
+      await press(tgOwner, '🧹 Olinganlarni olib tashlash');
+      expect(await items(), isEmpty);
+      expect((await items(withDeleted: true)).single.deleted, isTrue);
+    });
+
+    test('whoever presses Bozordaman hears of items others add, from the '
+        'bot or the app, until Bozordan qaytdim', () async {
+      await say(tgChild, ShoppingFlow.btnShopping);
+      await press(tgChild, '🛍 Bozordaman');
+      expect(sentTo(tgChild).last, contains('Siz bozordasiz'));
+
+      await say(tgOwner, ShoppingFlow.btnShopping);
+      await say(tgOwner, 'sut 2 l, non 3');
+      expect(
+        sentTo(tgChild).last,
+        '🛒 Tom roʻyxatga qoʻshdi: Sut 2 l, Non 3',
+      );
+      // The one who added them is not told.
+      expect(
+        sentTo(tgOwner).where((t) => t.contains('roʻyxatga qoʻshdi')),
+        isEmpty,
+      );
+
+      await endpoints.sync.push(as(ownerId), [
+        rec('shopping_item', {
+          'id': 's-tuxum',
+          'name': 'Tuxum 10 ta',
+          'checked': false,
+          'checkedBy': '',
+          'createdAt': t0.millisecondsSinceEpoch,
+        }),
+      ]);
+      expect(sentTo(tgChild).last, '🛒 Tom roʻyxatga qoʻshdi: Tuxum 10 ta');
+
+      // What the shopper adds themselves tells nobody who is not shopping.
+      final before = sentTo(tgOwner).length;
+      await say(tgChild, 'guruch');
+      expect(sentTo(tgOwner).length, before);
+
+      // Late at night nothing is sent.
+      clock = DateTime.utc(2026, 11, 15, 18); // 23:00 in Tashkent
+      final count = sentTo(tgChild).length;
+      await say(tgOwner, 'yogʻ');
+      expect(sentTo(tgChild).length, count);
+      clock = t0;
+
+      await press(tgChild, '📋 Roʻyxat');
+      expect(api.lastText, contains('Siz bozordasiz'));
+      await press(tgChild, '🏠 Bozordan qaytdim');
+      expect(sentTo(tgChild).last, contains('Bozordan qaytdingiz'));
+      final after = sentTo(tgChild).length;
+      await say(tgOwner, 'piyoz');
+      expect(sentTo(tgChild).length, after);
+    });
+  });
+}
