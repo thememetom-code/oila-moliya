@@ -332,6 +332,66 @@ void main() {
     });
   });
 
+  test('the food report adds up a month by group and product, and compares '
+      'prices with the month before', () {
+    const meat = ShopLine(
+      name: 'Mol goʻshti',
+      groupKey: 'gosht',
+      productId: 'mol_goshti',
+    );
+    ShopLine priced(ShopLine l, double q, String unit, int price) => ShopLine(
+      name: l.name,
+      groupKey: l.groupKey,
+      productId: l.productId,
+      quantity: q,
+      unit: unit,
+      price: price,
+    );
+    final report = foodReport(
+      [
+        TripPrices(DateTime(2026, 12, 20), null, [
+          priced(meat, 1, 'kg', 100000),
+        ]),
+        TripPrices(DateTime(2027, 1, 5), 'Bozor', [
+          priced(meat, 1, 'kg', 110000),
+          ShopLine.parse('sut 2 l').withPrice(24000),
+        ]),
+        TripPrices(DateTime(2027, 1, 20), null, [
+          priced(meat, 1, 'kg', 106000),
+          const ShopLine(
+            name: 'Shokolad',
+            groupKey: 'shirin',
+            productId: 'shokolad',
+            price: 15000,
+            unplanned: true,
+          ),
+          const ShopLine(name: 'Guruch', groupKey: 'baqqol'),
+        ]),
+      ],
+      2027,
+      1,
+    );
+    expect(report.trips, 2);
+    expect(report.priced, 255000);
+    expect(report.unplanned, 15000);
+    expect(
+      [for (final (g, v) in report.byGroup) '${g.key}=$v'],
+      [
+        'gosht=216000',
+        'sut=24000',
+        'shirin=15000',
+      ],
+    );
+    expect(report.top.first.$1.name, 'Mol goʻshti');
+    expect(
+      [for (final (l, p) in report.changes) '${l.name} $p'],
+      [
+        'Mol goʻshti 8',
+      ],
+    );
+    expect(foodReport(const [], 2027, 1).isEmpty, isTrue);
+  });
+
   group('on one phone', () {
     late AppDatabase db;
     setUp(() => db = openDb('tom'));
@@ -857,5 +917,36 @@ PRAGMA user_version = 9;
     chip.onDeleted!();
     await settle(tester);
     expect(find.byKey(const Key('due-non')), findsNothing);
+  });
+
+  testWidgets('Hisobot shows the month\'s food report, and it opens whole', (
+    tester,
+  ) async {
+    final db = openDb('');
+    addTearDown(db.close);
+    await tester.runAsync(() async {
+      final now = DateTime.now();
+      await db.recordShoppingTrip(
+        [
+          ShopLine.parse('sut 2 l').withPrice(24000),
+          ShopLine.parse('non 3').withPrice(9000),
+        ],
+        total: 33000,
+        at: DateTime(now.year, now.month, 1, 12),
+      );
+    });
+    await openApp(tester, db);
+    await tester.tap(find.text('Hisobot'));
+    await settle(tester);
+    expect(find.byKey(const Key('food-report-card')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('food-report-card')));
+    await tester.tap(find.byKey(const Key('food-report-card')));
+    await settle(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('food-report-total'))).data,
+      '33\u00A0000 soʻm',
+    );
+    expect(find.text('Sut va tuxum'), findsOneWidget);
+    expect(find.text('1. Sut'), findsOneWidget);
   });
 }

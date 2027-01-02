@@ -35,6 +35,13 @@ class AlertFlow {
   /// Sunday's summary hour.
   static const summaryHour = 20;
 
+  /// The hour on the 1st when last month's food report is sent.
+  static const foodReportHour = 9;
+
+  /// Sends the food report of a month (set by the shopping list).
+  Future<void> Function(Session s, TelegramLink link, int year, int month)?
+  foodReport;
+
   /// How long a typed amount is waited for.
   static const waitTime = Duration(minutes: 30);
 
@@ -114,6 +121,16 @@ class AlertFlow {
     }
     if (isOwner(member) || member.preset == 'admin') {
       await _budgets(s, link, sent, bookOf);
+    }
+    if (t.day == 1 &&
+        t.hour >= foodReportHour &&
+        foodReport != null &&
+        (isOwner(member) || member.preset == 'admin')) {
+      final last = DateTime.utc(t.year, t.month - 1);
+      final key = 'food:${last.year}-${last.month.toString().padLeft(2, '0')}';
+      if (!sent.containsKey(key) && await _mark(s, link, key)) {
+        await foodReport!(s, link, last.year, last.month);
+      }
     }
     if (t.weekday == DateTime.sunday && t.hour >= summaryHour) {
       final key = 'week:${dayKey(today)}';

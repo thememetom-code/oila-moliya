@@ -143,6 +143,13 @@ first version plan".
   groups, progress and ≈ prices, and a trip finished with a cheque is split per category like the
   app's (the saved expense keeps the biggest part). A typed total stays one expense, in the
   items' category when they share one.
+- **Smart list, stage 4 (server 0.22.0, app 0.20.0):** the food report. `foodReport` adds up a
+  month's trips (lines with prices): spending by group, the ten products that cost most, the price
+  per unit against the month before, and what was bought though not on the list. Hisobot shows it
+  as a card that opens the whole report, with how much of the month's spending in the groups'
+  categories it covers (those who see the full report only). On the 1st at 9:00 the bot sends
+  last month's report as a picture and a short text to the owner and Admins (`food:YYYY-MM`
+  in `telegram_alert`), and nothing for a month without prices.
 
 ## Working on it
 

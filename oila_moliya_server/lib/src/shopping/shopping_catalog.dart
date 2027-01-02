@@ -1147,3 +1147,116 @@ List<DueProduct> dueProducts(Iterable<TripPrices> trips, DateTime now) {
   out.sort((a, b) => b.$1.compareTo(a.$1));
   return [for (final o in out) o.$2];
 }
+
+// ------------------------------------------------------------ food report
+
+/// What one month's shopping trips show: spending by group, the products
+/// that cost most, how their prices moved against the month before, and
+/// what was bought though it was not on the list.
+class FoodReport {
+  const FoodReport({
+    required this.year,
+    required this.month,
+    required this.trips,
+    required this.priced,
+    required this.unplanned,
+    required this.byGroup,
+    required this.top,
+    required this.changes,
+  });
+
+  final int year;
+  final int month;
+
+  /// Trips finished in the month.
+  final int trips;
+
+  /// What the lines with prices came to, and of that, lines not on the list.
+  final int priced;
+  final int unplanned;
+
+  /// Group key to spending, biggest first.
+  final List<(ShopGroup, int)> byGroup;
+
+  /// The ten products that cost most: the line (its name and emoji), and
+  /// what was spent on it.
+  final List<(ShopLine, int)> top;
+
+  /// Products bought in both months: the line and the change of the price
+  /// per unit, in percent, biggest change first (five at most).
+  final List<(ShopLine, int)> changes;
+
+  bool get isEmpty => priced == 0;
+}
+
+/// The food report for [month] of [year] from [trips] (any order).
+FoodReport foodReport(Iterable<TripPrices> trips, int year, int month) {
+  bool inMonth(DateTime d, int y, int m) => d.year == y && d.month == m;
+  final prev = DateTime(year, month - 1);
+  var count = 0;
+  var priced = 0;
+  var unplanned = 0;
+  final groups = <String, int>{};
+  final spent = <String, int>{};
+  final lineOf = <String, ShopLine>{};
+  // Product -> unit -> (price, quantity), for this month and the last.
+  final now = <String, Map<String?, (int, double)>>{};
+  final before = <String, Map<String?, (int, double)>>{};
+  for (final t in trips) {
+    final thisMonth = inMonth(t.at, year, month);
+    final lastMonth = inMonth(t.at, prev.year, prev.month);
+    if (!thisMonth && !lastMonth) continue;
+    if (thisMonth) count++;
+    for (final l in t.lines) {
+      final p = l.price;
+      if (p == null || p <= 0) continue;
+      final key = l.productId ?? 'n:${normalizeShopName(l.name)}';
+      final q = l.quantity;
+      if (q != null && q > 0) {
+        final into = thisMonth ? now : before;
+        final byUnit = into.putIfAbsent(key, () => {});
+        final old = byUnit[l.unit] ?? (0, 0.0);
+        byUnit[l.unit] = (old.$1 + p, old.$2 + q);
+      }
+      if (!thisMonth) continue;
+      priced += p;
+      if (l.unplanned) unplanned += p;
+      groups[l.groupKey] = (groups[l.groupKey] ?? 0) + p;
+      spent[key] = (spent[key] ?? 0) + p;
+      lineOf.putIfAbsent(key, () => l);
+    }
+  }
+  final byGroup = [
+    for (final e in groups.entries) (groupByKey(e.key), e.value),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  final top = [
+    for (final e in spent.entries) (lineOf[e.key]!, e.value),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  final changes = <(ShopLine, int)>[];
+  for (final e in now.entries) {
+    final old = before[e.key];
+    final line = lineOf[e.key];
+    if (old == null || line == null) continue;
+    for (final u in e.value.entries) {
+      final o = old[u.key];
+      if (o == null || o.$2 <= 0 || u.value.$2 <= 0) continue;
+      final was = o.$1 / o.$2;
+      final is_ = u.value.$1 / u.value.$2;
+      if (was <= 0) continue;
+      final pct = ((is_ - was) / was * 100).round();
+      if (pct != 0) changes.add((line, pct));
+      break;
+    }
+  }
+  changes.sort((a, b) => b.$2.abs().compareTo(a.$2.abs()));
+  return FoodReport(
+    year: year,
+    month: month,
+    trips: count,
+    priced: priced,
+    unplanned: unplanned,
+    byGroup: byGroup,
+    top: top.take(10).toList(),
+    changes: changes.take(5).toList(),
+  );
+}

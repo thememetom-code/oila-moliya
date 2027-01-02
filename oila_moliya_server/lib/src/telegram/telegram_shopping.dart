@@ -11,6 +11,7 @@ import '../sync/sync_endpoint.dart';
 import 'telegram_alerts.dart';
 import 'telegram_api.dart';
 import 'telegram_book.dart';
+import 'telegram_charts.dart';
 import 'telegram_entries.dart';
 import 'quick_entry.dart';
 
@@ -546,6 +547,94 @@ class ShoppingFlow {
             ],
           ),
     ]);
+  }
+
+  /// The food report of [month]: a picture of spending by group, then the
+  /// products that cost most and how prices moved. Nothing is sent for a
+  /// month with no priced trips.
+  Future<void> sendFoodReport(
+    Session s,
+    TelegramLink link,
+    int year,
+    int month,
+  ) async {
+    final rows = await SyncRecord.db.find(
+      s,
+      where: (r) =>
+          r.familyId.equals(link.familyId) &
+          r.kind.equals(kindShopTrip) &
+          r.deleted.equals(false),
+      orderByList: (r) => [r.seq.desc()],
+      limit: 500,
+    );
+    final report = foodReport(
+      [
+        for (final r in rows)
+          if (jsonDecode(r.data) case final Map<String, dynamic> d)
+            TripPrices(
+              DateTime.fromMillisecondsSinceEpoch(
+                (d['finishedAt'] as num?)?.toInt() ?? 0,
+                isUtc: true,
+              ).add(_tashkent),
+              d['store'] as String?,
+              [
+                if (jsonDecode(d['itemsJson'] as String? ?? '[]')
+                    case final List list)
+                  for (final l in list)
+                    if (l is Map<String, dynamic>) ShopLine.fromJson(l),
+              ],
+            ),
+      ],
+      year,
+      month,
+    );
+    if (report.isEmpty) return;
+    const months = [
+      'Yanvar',
+      'Fevral',
+      'Mart',
+      'Aprel',
+      'May',
+      'Iyun',
+      'Iyul',
+      'Avgust',
+      'Sentabr',
+      'Oktabr',
+      'Noyabr',
+      'Dekabr',
+    ];
+    final title = '${months[month - 1]} $year';
+    String som(int v) => '${formatMinor(v, 0)} soʻm';
+    final slices = <(String, String, int)>[
+      for (final (g, v) in report.byGroup.take(7)) (g.name, som(v), v),
+    ];
+    final rest = report.byGroup.skip(7).fold<int>(0, (a, e) => a + e.$2);
+    if (rest > 0) slices.add(('Boshqalar', som(rest), rest));
+    final picture = ringChart(
+      title: 'Oziq-ovqat: $title',
+      subtitle: '${report.trips} ta xarid',
+      centre: formatMinor(report.priced, 0),
+      slices: slices,
+    );
+    await api.sendPhoto(
+      link.chatId,
+      picture,
+      caption: '🛒 Oziq-ovqat hisoboti, $title: ${som(report.priced)}',
+    );
+    final b = StringBuffer('Eng koʻp pul ketganlar:');
+    for (final (i, (l, v)) in report.top.take(5).indexed) {
+      b.write('\n${i + 1}. ${l.emoji} ${l.name} · ${som(v)}');
+    }
+    if (report.changes.isNotEmpty) {
+      b.write('\n\nNarxlar oʻtgan oyga nisbatan:');
+      for (final (l, pct) in report.changes) {
+        b.write('\n${l.emoji} ${l.name} ${pct > 0 ? '+' : ''}$pct%');
+      }
+    }
+    if (report.unplanned > 0) {
+      b.write('\n\nRoʻyxatda yoʻq edi: ${som(report.unplanned)}');
+    }
+    await _send(link.chatId, b.toString());
   }
 
   /// Each group's category id, as the family set them in the app.

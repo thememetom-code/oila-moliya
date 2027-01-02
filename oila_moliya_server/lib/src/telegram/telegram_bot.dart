@@ -28,6 +28,7 @@ class TelegramBot {
     cheques = ChequeFlow(api, () => _clock(), entries, pages: chequePages);
     shopping = ShoppingFlow(api, () => _clock(), entries);
     entries.onTripSaved = shopping.tripSaved;
+    alerts.foodReport = shopping.sendFoodReport;
   }
 
   /// The family's shopping list (shopping list stage 2).

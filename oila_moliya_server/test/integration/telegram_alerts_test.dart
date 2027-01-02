@@ -417,6 +417,86 @@ void main() {
       expect(summary.single, contains('Xarajat: 85\u00A0000\u00A0soʻm'));
     });
 
+    test('last month\'s food report comes at 9:00 on the 1st, to the owner '
+        'and Admins only, once', () async {
+      await link(childId, tgChild);
+      int at(int y, int m, int d) =>
+          DateTime.utc(y, m, d, 7).millisecondsSinceEpoch;
+      Map<String, dynamic> trip(String id, int when, List<Object> lines) => {
+        'id': id,
+        'finishedAt': when,
+        'itemsJson': jsonEncode(lines),
+        'createdAt': when,
+      };
+      await endpoints.sync.push(as(childId), [
+        rec(
+          'shopping_trip',
+          trip('t-dec', at(2026, 12, 20), [
+            {
+              'name': 'Mol goʻshti',
+              'productId': 'mol_goshti',
+              'group': 'gosht',
+              'quantity': 1,
+              'unit': 'kg',
+              'price': 100000,
+            },
+          ]),
+        ),
+        rec(
+          'shopping_trip',
+          trip('t-jan', at(2027, 1, 20), [
+            {
+              'name': 'Mol goʻshti',
+              'productId': 'mol_goshti',
+              'group': 'gosht',
+              'quantity': 2,
+              'unit': 'kg',
+              'price': 216000,
+            },
+            {
+              'name': 'Sut',
+              'productId': 'sut',
+              'group': 'sut',
+              'quantity': 2,
+              'unit': 'l',
+              'price': 24000,
+            },
+            {'name': 'Shokolad', 'price': 15000, 'unplanned': true},
+          ]),
+        ),
+      ]);
+      final from = api.calls.length;
+      clock = DateTime.utc(2027, 2, 1, 3, 30); // 8:30 in Tashkent
+      await tick();
+      expect(
+        api.calls.skip(from).where((c) => c.$1 == 'sendPhoto'),
+        isEmpty,
+      );
+      clock = DateTime.utc(2027, 2, 1, 4, 5); // 9:05
+      await tick();
+      await tick();
+      final photos = [
+        for (final c in api.calls.skip(from))
+          if (c.$1 == 'sendPhoto' &&
+              (c.$2['caption'] as String).contains('Oziq-ovqat'))
+            c.$2,
+      ];
+      expect(photos, hasLength(1));
+      expect(photos.single['chat_id'], tgOwner);
+      expect(
+        photos.single['caption'],
+        '🛒 Oziq-ovqat hisoboti, Yanvar 2027: 255\u00A0000 soʻm',
+      );
+      final text = sentTo(
+        tgOwner,
+        from,
+      ).where((t) => t.startsWith('Eng koʻp')).single;
+      expect(text, contains('1. 🥩 Mol goʻshti · 216\u00A0000 soʻm'));
+      expect(text, contains('🥩 Mol goʻshti +8%'));
+      expect(text, contains('Roʻyxatda yoʻq edi: 15\u00A0000 soʻm'));
+      expect(sentTo(tgChild, from).where((t) => t.startsWith('Eng')), isEmpty);
+    });
+
     test('the app knows who gets reminders in Telegram', () async {
       final owner = await endpoints.family.mine(as(ownerId));
       final child = await endpoints.family.mine(as(childId));

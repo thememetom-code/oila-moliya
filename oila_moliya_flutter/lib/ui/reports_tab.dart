@@ -11,6 +11,7 @@ import '../money.dart';
 import '../sync/sync_service.dart';
 import '../theme.dart';
 import 'catalog.dart';
+import 'food_report.dart';
 import 'icons.dart';
 import 'rate_dialog.dart';
 
@@ -196,6 +197,7 @@ class _ReportsTabState extends State<ReportsTab> {
         ),
         const SizedBox(height: 4),
         if (main != null) _Summary(report: report, currency: main),
+        if (full) FoodReportCard(month: _month),
         if (!full)
           _Note(
             icon: Icons.person_outline_rounded,
