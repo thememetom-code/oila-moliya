@@ -2,11 +2,14 @@
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
+import '../data/shopping_catalog.dart';
 import '../sync/sync_service.dart';
 import 'catalog.dart';
 import 'empty_state.dart';
 import 'entry_sheet.dart';
 import 'icons.dart';
+import 'shopping_extras.dart';
+import 'shopping_picker.dart';
 
 /// The longest note a finished trip's expense starts with.
 const tripNoteMax = 300;
@@ -37,9 +40,10 @@ void openShoppingScreen(BuildContext context) => Navigator.of(
   context,
 ).push(MaterialPageRoute<void>(builder: (_) => const ShoppingScreen()));
 
-/// Bozorlik roʻyxati: the family's one shared shopping list. Anyone adds
-/// items, whoever is shopping ticks them off, and the list is the same on
-/// every phone.
+/// Bozorlik roʻyxati: the family's one shared shopping list, grouped by
+/// kind of product, with quantities and a progress bar. Products come from
+/// the catalog or are typed; anyone adds, whoever is shopping ticks them
+/// off, and the list is the same on every phone.
 class ShoppingScreen extends StatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -51,6 +55,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   List<String> _history = const [];
+
+  /// The group shown alone, or null for all.
+  String? _filter;
 
   @override
   void initState() {
@@ -84,7 +91,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   /// is typed), leaving out those already waiting on the list.
   List<String> _suggestions(Catalog catalog) {
     final onList = {
-      for (final s in catalog.shoppingLeft) s.name.toLowerCase(),
+      for (final v in catalog.shopViews)
+        if (!v.item.checked) v.name.toLowerCase(),
     };
     final typed = _text.text.trim().toLowerCase();
     if (typed.contains(',') || typed.contains('\n')) return const [];
@@ -136,22 +144,26 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 
   /// Xarid tugadi: the ticked items become one expense. The Add sheet
-  /// opens with their names as the note and the food category; the total is
-  /// typed or read from the cheque. Once it is saved, they leave the list.
-  Future<void> _finishTrip(List<ShoppingItem> ticked) async {
+  /// opens with them as the note and the food category; the total is typed
+  /// or read from the cheque. Once it is saved, the trip goes into the
+  /// history and its items leave the list.
+  Future<void> _finishTrip(List<ShopView> ticked) async {
     final catalog = Catalog.of(context);
     final db = catalog.db;
     final messenger = ScaffoldMessenger.of(context);
-    final ids = [for (final t in ticked) t.id];
-    var note = ticked.map((t) => t.name).join(', ');
+    final ids = [for (final t in ticked) t.item.id];
+    var note = ticked.map((t) => t.label).join(', ');
     if (note.length > tripNoteMax) note = '${note.substring(0, tripNoteMax)}…';
     var saved = false;
     await showEntrySheet(
       context,
       categoryId: foodCategoryId(catalog),
       note: note,
-      onSaved: () async {
+      onSaved: (entryId) async {
         saved = true;
+        await db.recordShoppingTrip([
+          for (final t in ticked) t.line,
+        ], entryId: entryId);
         await db.deleteShoppingItems(ids);
       },
     );
@@ -168,47 +180,23 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       );
   }
 
-  Future<void> _edit(ShoppingItem item) async {
-    final db = Catalog.of(context).db;
-    final controller = TextEditingController(text: item.name);
-    final text = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Oʻzgartirish'),
-        content: TextField(
-          key: const Key('shopping-edit-field'),
-          controller: controller,
-          autofocus: true,
-          maxLength: shoppingNameMax,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'Masalan: Sut 2 l'),
-          onSubmitted: (v) => Navigator.pop(context, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Bekor qilish'),
-          ),
-          FilledButton(
-            key: const Key('shopping-edit-save'),
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Saqlash'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (text != null) await db.renameShoppingItem(item.id, text);
-  }
-
   @override
   Widget build(BuildContext context) {
     final catalog = Catalog.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final left = catalog.shoppingLeft;
+    final views = catalog.shopViews;
     final ticked = [
-      for (final s in catalog.shopping)
-        if (s.checked) s,
+      for (final v in views)
+        if (v.item.checked) v,
+    ];
+    final groups = [
+      for (final g in shopGroups)
+        if (views.any((v) => v.group.key == g.key)) g,
+    ];
+    final filter = groups.any((g) => g.key == _filter) ? _filter : null;
+    final shown = [
+      for (final g in groups)
+        if (filter == null || g.key == filter) g,
     ];
     final suggestions = _suggestions(catalog);
 
@@ -216,6 +204,18 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       appBar: AppBar(
         title: const Text('Bozorlik roʻyxati'),
         actions: [
+          IconButton(
+            key: const Key('shopping-templates'),
+            tooltip: 'Shablonlar',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => showShoppingTemplates(context),
+          ),
+          IconButton(
+            key: const Key('shopping-history'),
+            tooltip: 'Xaridlar tarixi',
+            icon: const Icon(Icons.history_rounded),
+            onPressed: () => openShoppingHistory(context),
+          ),
           if (ticked.isNotEmpty)
             IconButton(
               key: const Key('shopping-clear-ticked'),
@@ -228,89 +228,45 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       body: Column(
         children: [
           Expanded(
-            child: catalog.shopping.isEmpty
+            child: views.isEmpty
                 ? const EmptyState(
                     icon: Icons.shopping_basket_rounded,
                     title: 'Roʻyxat boʻsh',
                     message:
-                        'Nima olish kerakligini pastda yozing: sut, non, '
-                        'guruch. Roʻyxat oiladagi hamma telefonda koʻrinadi, '
+                        'Katalogdan tanlang yoki pastda yozing: sabzi 2 kg, '
+                        'non 3. Roʻyxat oiladagi hamma telefonda koʻrinadi, '
                         'bozordagi odam olganini belgilab boradi.',
                   )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     children: [
-                      if (left.isNotEmpty)
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              for (final s in left)
-                                _ShoppingTile(
-                                  item: s,
-                                  onRemove: () => _remove([
-                                    s.id,
-                                  ], '"${s.name}" olib tashlandi'),
-                                  onEdit: () => _edit(s),
-                                ),
-                            ],
-                          ),
+                      _ProgressCard(
+                        done: ticked.length,
+                        total: views.length,
+                        onFinish: ticked.isEmpty
+                            ? null
+                            : () => _finishTrip(ticked),
+                      ),
+                      if (groups.length > 1)
+                        _GroupFilter(
+                          groups: groups,
+                          views: views,
+                          selected: filter,
+                          onSelected: (g) => setState(() => _filter = g),
                         ),
-                      if (left.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text(
-                                  'Hammasi olingan',
-                                  style: TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                            ],
-                          ),
+                      for (final g in shown)
+                        _GroupSection(
+                          group: g,
+                          views: [
+                            for (final v in views)
+                              if (v.group.key == g.key && !v.item.checked) v,
+                            for (final v in views)
+                              if (v.group.key == g.key && v.item.checked) v,
+                          ],
+                          onRemove: (v) => _remove([
+                            v.item.id,
+                          ], '"${v.name}" olib tashlandi'),
                         ),
-                      if (ticked.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-                          child: Text(
-                            'Olingan · ${ticked.length}',
-                            style: TextStyle(
-                              color: scheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: FilledButton.icon(
-                            key: const Key('shopping-finish'),
-                            icon: const Icon(Icons.flag_rounded),
-                            label: Text('Xarid tugadi · ${ticked.length} ta'),
-                            onPressed: () => _finishTrip(ticked),
-                          ),
-                        ),
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              for (final s in ticked)
-                                _ShoppingTile(
-                                  item: s,
-                                  onRemove: () => _remove([
-                                    s.id,
-                                  ], '"${s.name}" olib tashlandi'),
-                                  onEdit: () => _edit(s),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
           ),
@@ -335,9 +291,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ActionChip(
-                                  avatar: const Icon(
-                                    Icons.add_rounded,
-                                    size: 18,
+                                  avatar: Text(
+                                    ShopLine.parse(h).emoji,
+                                    style: const TextStyle(fontSize: 15),
                                   ),
                                   label: Text(h),
                                   onPressed: () => _add(h),
@@ -349,6 +305,16 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                     if (suggestions.isNotEmpty) const SizedBox(height: 6),
                     Row(
                       children: [
+                        IconButton.filledTonal(
+                          key: const Key('shopping-catalog'),
+                          tooltip: 'Katalog',
+                          icon: const Icon(Icons.grid_view_rounded),
+                          onPressed: () async {
+                            await showShoppingPicker(context);
+                            await _loadHistory();
+                          },
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
                             key: const Key('shopping-field'),
@@ -358,7 +324,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                             textCapitalization: TextCapitalization.sentences,
                             textInputAction: TextInputAction.done,
                             decoration: const InputDecoration(
-                              hintText: 'Nima olish kerak? Masalan: Sut 2 l',
+                              hintText: 'Masalan: sabzi 2 kg, non 3',
                               counterText: '',
                               isDense: true,
                             ),
@@ -390,23 +356,300 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 }
 
-/// One item: tap to tick or untick, hold to change, swipe to remove.
-class _ShoppingTile extends StatelessWidget {
-  const _ShoppingTile({
-    required this.item,
-    required this.onRemove,
-    required this.onEdit,
+/// How much of the list is ticked, and Xarid tugadi once something is.
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({
+    required this.done,
+    required this.total,
+    required this.onFinish,
   });
 
-  final ShoppingItem item;
+  final int done;
+  final int total;
+  final VoidCallback? onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      key: const Key('shopping-progress'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '$done/$total',
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    done == total ? 'Hammasi olingan' : 'olindi',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : done / total,
+                minHeight: 8,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
+            ),
+            if (onFinish != null) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const Key('shopping-finish'),
+                icon: const Icon(Icons.flag_rounded),
+                label: Text('Xarid tugadi · $done ta'),
+                onPressed: onFinish,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of chips that shows one group at a time.
+class _GroupFilter extends StatelessWidget {
+  const _GroupFilter({
+    required this.groups,
+    required this.views,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<ShopGroup> groups;
+  final List<ShopView> views;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    int left(String? g) => views
+        .where((v) => !v.item.checked && (g == null || v.group.key == g))
+        .length;
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        key: const Key('shopping-filter'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text('Hammasi · ${left(null)}'),
+              selected: selected == null,
+              onSelected: (_) => onSelected(null),
+            ),
+          ),
+          for (final g in groups)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                key: Key('shopping-filter-${g.key}'),
+                avatar: Text(g.emoji),
+                label: Text('${g.name} · ${left(g.key)}'),
+                selected: selected == g.key,
+                onSelected: (_) => onSelected(selected == g.key ? null : g.key),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupSection extends StatelessWidget {
+  const _GroupSection({
+    required this.group,
+    required this.views,
+    required this.onRemove,
+  });
+
+  final ShopGroup group;
+  final List<ShopView> views;
+  final ValueChanged<ShopView> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final left = views.where((v) => !v.item.checked).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Color(group.color),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  group.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                left == 0 ? 'olingan' : '$left/${views.length}',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final v in views)
+                ShoppingTile(view: v, onRemove: () => onRemove(v)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An emoji in a soft circle of its group's colour.
+class ShopEmoji extends StatelessWidget {
+  const ShopEmoji({
+    super.key,
+    required this.emoji,
+    required this.color,
+    this.size = 40,
+  });
+
+  final String emoji;
+  final int color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Color(color).withValues(alpha: dark ? 0.25 : 0.12),
+        shape: BoxShape.circle,
+      ),
+      child: Text(emoji, style: TextStyle(fontSize: size * 0.5)),
+    );
+  }
+}
+
+/// − 2 kg +: changes an item's quantity.
+class QtyStepper extends StatelessWidget {
+  const QtyStepper({
+    super.key,
+    required this.quantity,
+    required this.unit,
+    required this.onChanged,
+    this.keyPrefix = '',
+  });
+
+  final double? quantity;
+  final String? unit;
+  final void Function(double? quantity, String? unit) onChanged;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = qtyLabel(quantity, unit);
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _StepButton(
+            key: Key('${keyPrefix}minus'),
+            icon: Icons.remove_rounded,
+            onTap: quantity == null
+                ? null
+                : () => onChanged(stepQty(quantity, unit, up: false), unit),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 40),
+            child: Text(
+              label.isEmpty ? '—' : label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          _StepButton(
+            key: Key('${keyPrefix}plus'),
+            icon: Icons.add_rounded,
+            onTap: () => onChanged(
+              stepQty(quantity, unit, up: true),
+              unit ?? unitPiece.key,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  const _StepButton({super.key, required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkResponse(
+    onTap: onTap,
+    radius: 18,
+    child: Padding(
+      padding: const EdgeInsets.all(6),
+      child: Icon(
+        icon,
+        size: 18,
+        color: onTap == null
+            ? Theme.of(context).disabledColor
+            : Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
+}
+
+/// One item: tap to tick or untick, hold to change, swipe to remove, and
+/// − and + for the quantity while it is still to buy.
+class ShoppingTile extends StatelessWidget {
+  const ShoppingTile({super.key, required this.view, required this.onRemove});
+
+  final ShopView view;
   final VoidCallback onRemove;
-  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final db = Catalog.of(context).db;
     final access = FamilyScope.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final item = view.item;
     final who = access.isShared ? access.nameOf(item.createdBy) : null;
     final tickedBy = item.checked && access.isShared
         ? access.nameOf(item.checkedBy)
@@ -429,15 +672,21 @@ class _ShoppingTile extends StatelessWidget {
       ),
       onDismissed: (_) => onRemove(),
       child: ListTile(
-        key: Key('shopping-item-${item.name}'),
-        leading: Icon(
-          item.checked
-              ? Icons.check_circle_rounded
-              : Icons.radio_button_unchecked_rounded,
-          color: item.checked ? scheme.primary : scheme.outline,
-        ),
+        key: Key('shopping-item-${view.name}'),
+        contentPadding: const EdgeInsets.only(left: 12, right: 8),
+        leading: item.checked
+            ? Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.check_rounded, color: scheme.onPrimary),
+              )
+            : ShopEmoji(emoji: view.emoji, color: view.group.color),
         title: Text(
-          item.name,
+          view.name,
           style: item.checked
               ? TextStyle(
                   color: scheme.onSurfaceVariant,
@@ -446,8 +695,21 @@ class _ShoppingTile extends StatelessWidget {
               : const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: subtitle.isEmpty ? null : Text(subtitle),
+        trailing: item.checked
+            ? (view.qty.isEmpty
+                  ? null
+                  : Text(
+                      view.qty,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ))
+            : QtyStepper(
+                keyPrefix: 'qty-${view.name}-',
+                quantity: view.quantity,
+                unit: view.unit,
+                onChanged: (q, u) => db.setShoppingQuantity(item.id, q, u),
+              ),
         onTap: () => db.setShoppingChecked(item.id, !item.checked),
-        onLongPress: onEdit,
+        onLongPress: () => showShoppingItemEditor(context, view),
       ),
     );
   }
@@ -460,10 +722,14 @@ class ShoppingHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final left = Catalog.of(context).shoppingLeft;
+    final catalog = Catalog.of(context);
+    final left = [
+      for (final v in catalog.shopViews)
+        if (!v.item.checked) v,
+    ];
     if (left.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final names = left.take(3).map((s) => s.name).join(', ');
+    final names = left.take(3).map((v) => '${v.emoji} ${v.label}').join(', ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(

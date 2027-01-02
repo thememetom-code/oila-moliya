@@ -217,6 +217,26 @@ void main() {
       expect((await items(withDeleted: true)).single.deleted, isTrue);
     });
 
+    test('an item from the app shows its quantity', () async {
+      await endpoints.sync.push(as(ownerId), [
+        rec('shopping_item', {
+          'id': 's-sabzi',
+          'name': 'Sariq sabzi',
+          'checked': false,
+          'checkedBy': '',
+          'productId': 'sabzi',
+          'quantity': 1.5,
+          'unit': 'kg',
+          'groupKey': 'sabzavot',
+          'createdAt': t0.millisecondsSinceEpoch,
+        }),
+      ]);
+      await say(tgOwner, '/bozorlik');
+      expect(api.lastText, contains('• Sariq sabzi 1,5 kg'));
+      await press(tgOwner, '⬜ Sariq sabzi 1,5 kg');
+      expect(data((await items()).single)['quantity'], 1.5);
+    });
+
     Future<List<Map<String, dynamic>>> entries() async => [
       for (final r in await SyncRecord.db.find(
         sessionBuilder.build(),
@@ -245,6 +265,19 @@ void main() {
       expect(api.lastText, contains('2 ta narsa roʻyxatdan olib tashlandi'));
       final left = await items();
       expect(left.map((r) => data(r)['name']), ['Guruch']);
+      // The trip goes into the history the app shows.
+      final trip = (await SyncRecord.db.find(
+        sessionBuilder.build(),
+        where: (r) => r.kind.equals('shopping_trip'),
+      )).single;
+      expect(data(trip)['entryId'], e['id']);
+      expect(trip.createdBy, ownerId.toString());
+      expect(
+        (jsonDecode(data(trip)['itemsJson'] as String) as List).map(
+          (l) => l['name'],
+        ),
+        ['Sut 2 l', 'Non 3'],
+      );
 
       // The wait is over: a number is a quick entry again, not a trip.
       await say(tgOwner, '20000 bozor');

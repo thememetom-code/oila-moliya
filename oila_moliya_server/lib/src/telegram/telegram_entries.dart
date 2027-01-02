@@ -30,12 +30,14 @@ class EntryFlow {
   static const waitTime = Duration(minutes: 30);
 
   /// Called after an entry made from a finished shopping trip is saved, with
-  /// the ids of the list items it was for (set by the shopping list).
+  /// the ids of the list items it was for and the entry's id (set by the
+  /// shopping list).
   Future<void> Function(
     Session s,
     TelegramLink link,
     int chatId,
     List<String> itemIds,
+    String entryId,
   )?
   onTripSaved;
 
@@ -336,7 +338,9 @@ class EntryFlow {
     await _showCard(s, link, chatId, book, data, editMessage: editMessage);
     final trip = draft['shopIds'];
     if (trip is List && trip.isNotEmpty) {
-      await onTripSaved?.call(s, link, chatId, [for (final i in trip) '$i']);
+      await onTripSaved?.call(s, link, chatId, [
+        for (final i in trip) '$i',
+      ], data['id'] as String);
     }
   }
 

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import 'recurring_math.dart';
 import 'seed.dart';
+import 'shopping_catalog.dart';
 
 part 'database.g.dart';
 
@@ -289,6 +290,19 @@ class ShoppingItems extends Table {
   TextColumn get name => text()();
   BoolColumn get checked => boolean().withDefault(const Constant(false))();
 
+  /// The catalog product's key ("sabzi"), the family's own product's id
+  /// ("o:…"), or null for an item that is only text (from before the
+  /// catalog, or from the Telegram bot), which is read with
+  /// parseShoppingLine when shown.
+  TextColumn get productId => text().nullable()();
+  RealColumn get quantity => real().nullable()();
+
+  /// A unit key from shopping_catalog.dart (kg, g, l, dona, bog, quti).
+  TextColumn get unit => text().nullable()();
+
+  /// The group it is listed under (shopping_catalog.dart).
+  TextColumn get groupKey => text().nullable()();
+
   /// Who ticked it (auth user id), empty when not ticked.
   TextColumn get checkedBy => text().withDefault(const Constant(''))();
   TextColumn get createdBy => text().withDefault(const Constant(''))();
@@ -297,6 +311,62 @@ class ShoppingItems extends Table {
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
   /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A product the family keeps: one they typed that is not in the catalog
+/// (id "o:" and its name), or a catalog product they made a favourite (id
+/// is its catalog key).
+class ShoppingProducts extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get groupKey => text()();
+  TextColumn get unit => text()();
+  BoolColumn get favorite => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A saved list, such as "Haftalik bozor", that fills the list again.
+class ShoppingTemplates extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// The items, as a JSON list of ShopLine.
+  TextColumn get itemsJson => text()();
+  TextColumn get createdBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A finished shopping trip: what was bought, when, by whom, and the
+/// expense it was saved as.
+class ShoppingTrips extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get finishedAt => dateTime()();
+
+  /// The expense the trip was saved as, if any.
+  TextColumn get entryId => text().nullable()();
+
+  /// The items, as a JSON list of ShopLine.
+  TextColumn get itemsJson => text()();
+  TextColumn get createdBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
@@ -357,6 +427,12 @@ const kindDebt = 'debt';
 const kindRecurring = 'recurring';
 const kindEntry = 'entry';
 const kindShopping = 'shopping_item';
+const kindShopProduct = 'shopping_product';
+const kindShopTemplate = 'shopping_template';
+const kindShopTrip = 'shopping_trip';
+
+/// The most items a template or a trip keeps (the server's limit).
+const shopLinesMax = 300;
 
 /// The longest text one shopping list item may have (the server's limit).
 const shoppingNameMax = 200;
@@ -449,6 +525,70 @@ List<String> splitShoppingText(String text) => [
     if (cleanShoppingName(piece) case final n when n.isNotEmpty) n,
 ];
 
+/// A shopping list item as the list shows it: its product worked out, for
+/// items typed before the catalog or in the Telegram bot too.
+class ShopView {
+  const ShopView({
+    required this.item,
+    required this.name,
+    required this.productId,
+    required this.group,
+    required this.quantity,
+    required this.unit,
+  });
+
+  final ShoppingItem item;
+  final String name;
+  final String? productId;
+  final ShopGroup group;
+  final double? quantity;
+  final String? unit;
+
+  String get emoji => productByKey(productId)?.shownEmoji ?? group.emoji;
+
+  /// "2 kg", or empty.
+  String get qty => qtyLabel(quantity, unit);
+
+  /// "Sariq sabzi 2 kg".
+  String get label => qty.isEmpty ? name : '$name $qty';
+
+  ShopLine get line => ShopLine(
+    name: name,
+    groupKey: group.key,
+    productId: productId,
+    quantity: quantity,
+    unit: unit,
+  );
+}
+
+/// [item] as the list shows it. [own] is the family's own products by id,
+/// whose groups they may have changed.
+ShopView shopViewOf(ShoppingItem item, Map<String, ShoppingProduct> own) {
+  if (item.productId case final id?) {
+    final product = productByKey(id);
+    return ShopView(
+      item: item,
+      name: item.name,
+      productId: id,
+      group: groupByKey(
+        own[id]?.groupKey ?? item.groupKey ?? product?.group,
+      ),
+      quantity: item.quantity,
+      unit: item.unit,
+    );
+  }
+  final parsed = parseShoppingLine(item.name);
+  final id = parsed.product?.key ?? ownProductId(parsed.name);
+  return ShopView(
+    item: item,
+    name: parsed.name,
+    productId: id,
+    group: groupByKey(own[id]?.groupKey ?? parsed.groupKey),
+    quantity: parsed.quantity,
+    unit: parsed.unit,
+  );
+}
+
 const _uuid = Uuid();
 String newId() => _uuid.v4();
 
@@ -475,6 +615,9 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
     Debts,
     Recurrings,
     ShoppingItems,
+    ShoppingProducts,
+    ShoppingTemplates,
+    ShoppingTrips,
     Settings,
   ],
 )
@@ -494,7 +637,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -570,6 +713,19 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );
+      }
+      if (from < 10) {
+        // The Smart list: products, quantities, templates and trips.
+        // Tables made just above already have the new columns.
+        if (from >= 9) {
+          await m.addColumn(shoppingItems, shoppingItems.productId);
+          await m.addColumn(shoppingItems, shoppingItems.quantity);
+          await m.addColumn(shoppingItems, shoppingItems.unit);
+          await m.addColumn(shoppingItems, shoppingItems.groupKey);
+        }
+        await m.createTable(shoppingProducts);
+        await m.createTable(shoppingTemplates);
+        await m.createTable(shoppingTrips);
       }
     },
   );
@@ -1439,30 +1595,240 @@ ORDER BY a.sort_order, a.created_at
             ]))
           .watch();
 
-  /// Adds [text] to the list, one item per line or comma ("sut 2 l, non 3").
-  /// Blank pieces are skipped and long ones cut. Returns the new ids.
-  Future<List<String>> addShoppingItems(String text) async {
-    final names = splitShoppingText(text);
-    final now = DateTime.now();
+  /// The family's own products and favourites.
+  Stream<List<ShoppingProduct>> watchShoppingProducts() => (select(
+    shoppingProducts,
+  )..where((x) => x.deleted.equals(false))).watch();
+
+  Future<Map<String, ShoppingProduct>> _ownProducts() async => {
+    for (final p in await (select(
+      shoppingProducts,
+    )..where((x) => x.deleted.equals(false))).get())
+      p.id: p,
+  };
+
+  /// Adds [text] to the list, one item per line or comma ("sut 2 l, non
+  /// 3"). Each piece is read into a product and a quantity; a product
+  /// already waiting on the list gets the new quantity added instead of a
+  /// second line. Returns the ids of the items added or changed.
+  Future<List<String>> addShoppingItems(String text) => addShoppingLines([
+    for (final piece in splitShoppingText(text)) ShopLine.parse(piece),
+  ]);
+
+  /// Adds [lines] to the list (typed text, a template, a past trip), as
+  /// [addShoppingItems] does.
+  Future<List<String>> addShoppingLines(List<ShopLine> lines) async {
     final ids = <String>[];
     await transaction(() async {
-      for (final (i, name) in names.indexed) {
+      final own = await _ownProducts();
+      final waiting = [
+        for (final i
+            in await (select(shoppingItems)..where(
+                  (x) => x.deleted.equals(false) & x.checked.equals(false),
+                ))
+                .get())
+          shopViewOf(i, own),
+      ];
+      final now = DateTime.now();
+      for (final (n, line) in lines.indexed) {
+        if (line.name.trim().isEmpty) continue;
+        // A microsecond apart, so items added together keep their order.
+        final at = now.add(Duration(microseconds: n));
+        final same = waiting
+            .where((v) => v.productId == line.productId)
+            .firstOrNull;
+        if (same != null) {
+          final q = _mergeQty(same, line);
+          if (q != null) {
+            await _writeItem(same, quantity: q.$1, unit: q.$2, at: at);
+            ids.add(same.item.id);
+          }
+          continue;
+        }
+        if (isOwnProductId(line.productId) &&
+            !own.containsKey(line.productId)) {
+          final p = await _putOwnProduct(line, at);
+          own[p.id] = p;
+        }
         final id = newId();
-        // A microsecond apart, so items typed together keep their order.
-        final at = now.add(Duration(microseconds: i));
-        await into(shoppingItems).insert(
-          ShoppingItemsCompanion.insert(
-            id: id,
-            name: name,
-            createdBy: Value(currentUser()),
-            createdAt: at,
-            updatedAt: at,
-          ),
+        final item = ShoppingItemsCompanion.insert(
+          id: id,
+          name: cleanShoppingName(line.name),
+          productId: Value(line.productId),
+          quantity: Value(line.quantity),
+          unit: Value(line.quantity == null ? null : line.unit),
+          groupKey: Value(own[line.productId]?.groupKey ?? line.groupKey),
+          createdBy: Value(currentUser()),
+          createdAt: at,
+          updatedAt: at,
         );
+        await into(shoppingItems).insert(item);
         ids.add(id);
+        final row = await (select(
+          shoppingItems,
+        )..where((x) => x.id.equals(id))).getSingle();
+        waiting.add(shopViewOf(row, own));
       }
     });
     return ids;
+  }
+
+  /// The quantity after adding [line] to [item] already on the list, or
+  /// null to leave it: quantities in the same unit are added together, and
+  /// an item with none takes the new one.
+  (double?, String?)? _mergeQty(ShopView item, ShopLine line) {
+    final q = line.quantity;
+    if (q == null) return null;
+    if (item.quantity == null) return (q, line.unit);
+    if (item.unit != line.unit) return null;
+    return (item.quantity! + q, line.unit);
+  }
+
+  /// Saves [view]'s item with its product worked out, and the new
+  /// quantity, name or group.
+  Future<void> _writeItem(
+    ShopView view, {
+    required double? quantity,
+    required String? unit,
+    String? name,
+    String? groupKey,
+    DateTime? at,
+  }) => (update(shoppingItems)..where((x) => x.id.equals(view.item.id))).write(
+    ShoppingItemsCompanion(
+      name: Value(name ?? view.name),
+      productId: Value(view.productId),
+      groupKey: Value(groupKey ?? view.group.key),
+      quantity: Value(quantity),
+      unit: Value(quantity == null ? null : unit),
+      dirty: const Value(true),
+      updatedAt: Value(at ?? DateTime.now()),
+    ),
+  );
+
+  Future<ShoppingProduct> _putOwnProduct(ShopLine line, DateTime at) async {
+    final p = ShoppingProduct(
+      id: line.productId!,
+      name: cleanShoppingName(line.name),
+      groupKey: line.groupKey,
+      unit: line.unit ?? unitPiece.key,
+      favorite: false,
+      createdAt: at,
+      updatedAt: at,
+      deleted: false,
+      dirty: true,
+    );
+    await into(shoppingProducts).insertOnConflictUpdate(p);
+    return p;
+  }
+
+  /// Picks a catalog or own product from the catalog screen: it goes on
+  /// the list with its usual starting quantity, unless it is already
+  /// waiting there. Returns the item's id.
+  Future<String> addShoppingProduct(ShopLine line) async {
+    final own = await _ownProducts();
+    final waiting = await (select(
+      shoppingItems,
+    )..where((x) => x.deleted.equals(false) & x.checked.equals(false))).get();
+    for (final i in waiting) {
+      if (shopViewOf(i, own).productId == line.productId) return i.id;
+    }
+    return (await addShoppingLines([line])).first;
+  }
+
+  /// Sets an item's quantity (null for none).
+  Future<void> setShoppingQuantity(
+    String id,
+    double? quantity,
+    String? unit,
+  ) async {
+    final item = await (select(
+      shoppingItems,
+    )..where((x) => x.id.equals(id))).getSingleOrNull();
+    if (item == null) return;
+    await _writeItem(
+      shopViewOf(item, await _ownProducts()),
+      quantity: quantity,
+      unit: unit,
+    );
+  }
+
+  /// Changes an item from its edit sheet. A new name is looked up in the
+  /// catalog again; a new group for a product of the family's own is kept
+  /// for next time too. Blank names are ignored.
+  Future<void> updateShoppingItem(
+    String id, {
+    required String name,
+    required double? quantity,
+    required String? unit,
+    required String groupKey,
+  }) async {
+    final clean = cleanShoppingName(name);
+    if (clean.isEmpty) return;
+    await transaction(() async {
+      final item = await (select(
+        shoppingItems,
+      )..where((x) => x.id.equals(id))).getSingleOrNull();
+      if (item == null) return;
+      final own = await _ownProducts();
+      var view = shopViewOf(item, own);
+      if (normalizeShopName(clean) != normalizeShopName(view.name)) {
+        final p = findProduct(clean);
+        view = ShopView(
+          item: item,
+          name: p?.name ?? clean,
+          productId: p?.key ?? ownProductId(clean),
+          group: groupByKey(p?.group ?? groupKey),
+          quantity: quantity,
+          unit: unit,
+        );
+      }
+      final now = DateTime.now();
+      if (isOwnProductId(view.productId)) {
+        final old = own[view.productId];
+        await into(shoppingProducts).insertOnConflictUpdate(
+          ShoppingProduct(
+            id: view.productId!,
+            name: view.name,
+            groupKey: groupKey,
+            unit: unit ?? old?.unit ?? unitPiece.key,
+            favorite: old?.favorite ?? false,
+            createdAt: old?.createdAt ?? now,
+            updatedAt: now,
+            deleted: false,
+            dirty: true,
+          ),
+        );
+      }
+      await _writeItem(
+        view,
+        name: view.name,
+        quantity: quantity,
+        unit: unit,
+        groupKey: productByKey(view.productId)?.group ?? groupKey,
+        at: now,
+      );
+    });
+  }
+
+  /// Makes a product a favourite, or stops it being one.
+  Future<void> setShoppingFavorite(ShopLine product, bool favorite) async {
+    final id = product.productId;
+    if (id == null) return;
+    final now = DateTime.now();
+    final old = (await _ownProducts())[id];
+    await into(shoppingProducts).insertOnConflictUpdate(
+      ShoppingProduct(
+        id: id,
+        name: old?.name ?? product.name,
+        groupKey: old?.groupKey ?? product.groupKey,
+        unit: old?.unit ?? product.unit ?? unitPiece.key,
+        favorite: favorite,
+        createdAt: old?.createdAt ?? now,
+        updatedAt: now,
+        deleted: false,
+        dirty: true,
+      ),
+    );
   }
 
   /// Ticks or unticks an item.
@@ -1475,19 +1841,6 @@ ORDER BY a.sort_order, a.created_at
           updatedAt: Value(DateTime.now()),
         ),
       );
-
-  /// Changes an item's text. Blank text is ignored.
-  Future<void> renameShoppingItem(String id, String text) async {
-    final name = cleanShoppingName(text);
-    if (name.isEmpty) return;
-    await (update(shoppingItems)..where((x) => x.id.equals(id))).write(
-      ShoppingItemsCompanion(
-        name: Value(name),
-        dirty: const Value(true),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
-  }
 
   /// Removes items from the list.
   Future<void> deleteShoppingItems(Iterable<String> ids) =>
@@ -1534,11 +1887,86 @@ ORDER BY a.sort_order, a.created_at
               ])
               ..limit(limit * 3))
             .get();
+    final own = await _ownProducts();
     final seen = <String>{};
     return [
       for (final r in rows)
-        if (seen.add(r.name.toLowerCase())) r.name,
+        if (shopViewOf(r, own).name case final n when seen.add(n.toLowerCase()))
+          n,
     ].take(limit).toList();
+  }
+
+  // --------------------------------------------------- templates and trips
+
+  Stream<List<ShoppingTemplate>> watchShoppingTemplates() =>
+      (select(shoppingTemplates)
+            ..where((x) => x.deleted.equals(false))
+            ..orderBy([(x) => OrderingTerm(expression: x.name)]))
+          .watch();
+
+  /// Saves [lines] as a template called [name]. Returns its id.
+  Future<String> saveShoppingTemplate(
+    String name,
+    List<ShopLine> lines,
+  ) async {
+    final id = newId();
+    final now = DateTime.now();
+    var n = cleanShoppingName(name);
+    if (n.length > 100) n = n.substring(0, 100);
+    await into(shoppingTemplates).insert(
+      ShoppingTemplatesCompanion.insert(
+        id: id,
+        name: n,
+        itemsJson: encodeShopLines(lines),
+        createdBy: Value(currentUser()),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return id;
+  }
+
+  Future<void> setShoppingTemplateDeleted(String id, bool deleted) =>
+      (update(shoppingTemplates)..where((x) => x.id.equals(id))).write(
+        ShoppingTemplatesCompanion(
+          deleted: Value(deleted),
+          dirty: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Past trips, newest first.
+  Stream<List<ShoppingTrip>> watchShoppingTrips({int limit = 100}) =>
+      (select(shoppingTrips)
+            ..where((x) => x.deleted.equals(false))
+            ..orderBy([
+              (x) => OrderingTerm(
+                expression: x.finishedAt,
+                mode: OrderingMode.desc,
+              ),
+            ])
+            ..limit(limit))
+          .watch();
+
+  /// Keeps a finished trip's items in the history. Returns its id.
+  Future<String> recordShoppingTrip(
+    List<ShopLine> lines, {
+    String? entryId,
+  }) async {
+    final id = newId();
+    final now = DateTime.now();
+    await into(shoppingTrips).insert(
+      ShoppingTripsCompanion.insert(
+        id: id,
+        finishedAt: now,
+        entryId: Value(entryId),
+        itemsJson: encodeShopLines(lines),
+        createdBy: Value(currentUser()),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    return id;
   }
 
   // -------------------------------------------------------------------- sync
@@ -1631,6 +2059,37 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(shoppingProducts)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(
+          LocalChange.of(kindShopProduct, r.id, r.toJson(), r.updatedAt),
+        );
+      }
+    }
+    if (left() > 0) {
+      for (final r
+          in await (select(shoppingTemplates)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(
+          LocalChange.of(kindShopTemplate, r.id, r.toJson(), r.updatedAt),
+        );
+      }
+    }
+    if (left() > 0) {
+      for (final r
+          in await (select(shoppingTrips)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindShopTrip, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(entries)
                 ..where((x) => x.dirty.equals(true))
                 ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
@@ -1684,6 +2143,18 @@ ORDER BY a.sort_order, a.created_at
           await (update(shoppingItems)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const ShoppingItemsCompanion(dirty: Value(false)));
+        case kindShopProduct:
+          await (update(shoppingProducts)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const ShoppingProductsCompanion(dirty: Value(false)));
+        case kindShopTemplate:
+          await (update(shoppingTemplates)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const ShoppingTemplatesCompanion(dirty: Value(false)));
+        case kindShopTrip:
+          await (update(shoppingTrips)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const ShoppingTripsCompanion(dirty: Value(false)));
         case kindEntry:
           await (update(entries)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -1771,6 +2242,32 @@ ORDER BY a.sort_order, a.created_at
             await into(
               shoppingItems,
             ).insertOnConflictUpdate(ShoppingItem.fromJson(json));
+          case kindShopProduct:
+            final local = await (select(
+              shoppingProducts,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            await into(
+              shoppingProducts,
+            ).insertOnConflictUpdate(ShoppingProduct.fromJson(json));
+          case kindShopTemplate:
+            final local = await (select(
+              shoppingTemplates,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
+            await into(
+              shoppingTemplates,
+            ).insertOnConflictUpdate(ShoppingTemplate.fromJson(json));
+          case kindShopTrip:
+            final local = await (select(
+              shoppingTrips,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
+            await into(
+              shoppingTrips,
+            ).insertOnConflictUpdate(ShoppingTrip.fromJson(json));
           case kindEntry:
             final local = await (select(
               entries,
@@ -1793,6 +2290,13 @@ ORDER BY a.sort_order, a.created_at
     await (delete(debts)..where((x) => x.dirty.equals(false))).go();
     await (delete(recurrings)..where((x) => x.dirty.equals(false))).go();
     await (delete(shoppingItems)..where((x) => x.dirty.equals(false))).go();
+    await (delete(
+      shoppingProducts,
+    )..where((x) => x.dirty.equals(false))).go();
+    await (delete(
+      shoppingTemplates,
+    )..where((x) => x.dirty.equals(false))).go();
+    await (delete(shoppingTrips)..where((x) => x.dirty.equals(false))).go();
     await (delete(goals)..where((x) => x.dirty.equals(false))).go();
     await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
@@ -1808,6 +2312,9 @@ ORDER BY a.sort_order, a.created_at
     await delete(debts).go();
     await delete(recurrings).go();
     await delete(shoppingItems).go();
+    await delete(shoppingProducts).go();
+    await delete(shoppingTemplates).go();
+    await delete(shoppingTrips).go();
     await delete(goals).go();
     await delete(budgets).go();
     await delete(accounts).go();

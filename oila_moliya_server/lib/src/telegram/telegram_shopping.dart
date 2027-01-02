@@ -49,6 +49,33 @@ class ShopItem {
   final Map<String, dynamic> data;
 
   String get name => data['name'] as String? ?? '';
+
+  /// "Sut 2 l" from the app's quantity and unit; text from the bot already
+  /// has its quantity in the name.
+  String get label {
+    final q = (data['quantity'] as num?)?.toDouble();
+    if (q == null) return name;
+    final n = q == q.roundToDouble()
+        ? q.toInt().toString()
+        : q
+              .toStringAsFixed(2)
+              .replaceFirst(RegExp(r'0+$'), '')
+              .replaceAll(
+                '.',
+                ',',
+              );
+    final unit = data['unit'] == 'bog' ? 'bogʻ' : data['unit'] as String?;
+    return unit == null ? '$name $n' : '$name $n $unit';
+  }
+
+  /// As a finished trip keeps it.
+  Map<String, dynamic> get line => {
+    'name': name,
+    'group': ?data['groupKey'],
+    'productId': ?data['productId'],
+    'quantity': ?data['quantity'],
+    'unit': ?data['unit'],
+  };
   bool get checked => data['checked'] == true;
   String get createdBy => data['createdBy'] as String? ?? '';
   int get createdAt => (data['createdAt'] as num?)?.toInt() ?? 0;
@@ -280,7 +307,7 @@ class ShoppingFlow {
     final shared = who.length > 1;
     String line(ShopItem i) {
       final by = shared ? who[i.createdBy] : null;
-      return by == null ? i.name : '${i.name} · $by';
+      return by == null ? i.label : '${i.label} · $by';
     }
 
     final b = StringBuffer('🛒 Bozorlik roʻyxati');
@@ -298,7 +325,7 @@ class ShoppingFlow {
       if (ticked.isNotEmpty) {
         b.write('\n\nOlingan (${ticked.length}):');
         for (final i in ticked) {
-          b.write('\n✓ ${i.name}');
+          b.write('\n✓ ${i.label}');
         }
       }
     }
@@ -328,7 +355,7 @@ class ShoppingFlow {
     }
     final keyboard = [
       for (final (index, i) in shown.indexed)
-        [_button('${i.checked ? '✅' : '⬜'} ${i.name}', row, 'i$index')],
+        [_button('${i.checked ? '✅' : '⬜'} ${i.label}', row, 'i$index')],
       [
         shopping
             ? _button('🏠 Bozordan qaytdim', row, 'q')
@@ -481,14 +508,14 @@ class ShoppingFlow {
         kind: _tripKind,
         data: jsonEncode({
           'ids': [for (final i in ticked) i.id],
-          'names': [for (final i in ticked) i.name],
+          'names': [for (final i in ticked) i.label],
         }),
         createdAt: now().toUtc(),
       ),
     );
     await _send(
       chatId,
-      '🏁 Xarid tugadi: ${ticked.map((i) => i.name).join(', ')} '
+      '🏁 Xarid tugadi: ${ticked.map((i) => i.label).join(', ')} '
       '(${ticked.length} ta).\n\n'
       'Jami qancha toʻladingiz? Summani yozing, masalan 185000, yoki '
       'chekdagi QR kodni rasmga olib yuboring.',
@@ -568,13 +595,15 @@ class ShoppingFlow {
     });
   }
 
-  /// After a trip's expense is saved: its items leave the list, the wait
-  /// ends, and the person is no longer shopping.
+  /// After a trip's expense is saved: the trip goes into the family's
+  /// history, its items leave the list, the wait ends, and the person is no
+  /// longer shopping.
   Future<void> tripSaved(
     Session s,
     TelegramLink link,
     int chatId,
     List<String> itemIds,
+    String entryId,
   ) async {
     await _clearTrip(s, link);
     await _setShopper(s, link, false);
@@ -583,6 +612,7 @@ class ShoppingFlow {
       for (final i in items)
         if (itemIds.contains(i.id)) i,
     ];
+    if (done.isNotEmpty) await _recordTrip(s, link, done, entryId);
     await _push(s, link, [for (final i in done) (i, i.data, true)]);
     final left = items.length - done.length;
     await _send(
@@ -590,6 +620,36 @@ class ShoppingFlow {
       '🧹 ${done.length} ta narsa roʻyxatdan olib tashlandi.'
       '${left == 0 ? ' Roʻyxat boʻsh.' : ' Roʻyxatda yana $left ta qoldi.'}',
     );
+  }
+
+  /// Keeps a finished trip in the history the app shows.
+  Future<void> _recordTrip(
+    Session s,
+    TelegramLink link,
+    List<ShopItem> done,
+    String entryId,
+  ) async {
+    final at = now().toUtc();
+    final id = const Uuid().v4();
+    await SyncEndpoint.pushAs(s, link.userId, [
+      SyncChange(
+        kind: kindShopTrip,
+        recordId: id,
+        data: jsonEncode({
+          'id': id,
+          'finishedAt': at.millisecondsSinceEpoch,
+          'entryId': entryId,
+          'itemsJson': jsonEncode([
+            for (final i in done.take(shopLinesMax)) i.line,
+          ]),
+          'createdBy': link.userId.toString(),
+          'createdAt': at.millisecondsSinceEpoch,
+          'updatedAt': at.millisecondsSinceEpoch,
+        }),
+        deleted: false,
+        updatedAt: at,
+      ),
+    ]);
   }
 
   // ------------------------------------------------------ mode and shopper

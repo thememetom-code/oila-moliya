@@ -130,6 +130,27 @@ const kindShopping = 'shopping_item';
 /// The longest text one shopping list item may have.
 const shoppingNameMax = 200;
 
+/// The Smart list's other records, which everyone in the family may change
+/// too: a product the family keeps (their own, or a favourite), a saved
+/// list (template), and a finished trip with what was bought.
+const kindShopProduct = 'shopping_product';
+const kindShopTemplate = 'shopping_template';
+const kindShopTrip = 'shopping_trip';
+
+/// Every shopping kind.
+const shoppingKinds = [
+  kindShopping,
+  kindShopProduct,
+  kindShopTemplate,
+  kindShopTrip,
+];
+
+/// Units a shopping list quantity may be in.
+const shoppingUnits = ['kg', 'g', 'l', 'dona', 'bog', 'quti'];
+
+/// The most items a template or a trip keeps.
+const shopLinesMax = 300;
+
 /// Entry types that move money for a debt: lending or paying back what was
 /// borrowed takes money out, borrowing or being paid back puts it in.
 const debtEntryTypes = ['debtOut', 'debtIn'];
@@ -146,6 +167,9 @@ const syncKinds = [
   kindRecurring,
   kindEntry,
   kindShopping,
+  kindShopProduct,
+  kindShopTemplate,
+  kindShopTrip,
 ];
 
 /// Currencies (with their monthly rates), accounts and categories are the

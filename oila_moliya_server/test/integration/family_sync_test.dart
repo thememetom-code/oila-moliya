@@ -827,6 +827,125 @@ void main() {
           expect(s['s-non']!.deleted, isTrue);
         });
 
+        test('an item keeps its product, quantity and unit, and an app '
+            'from before the Smart list does not wipe them', () async {
+          await endpoints.sync.push(as(ownerId), [
+            rec('shopping_item', {
+              ...item('s-sabzi', 'Sariq sabzi'),
+              'productId': 'sabzi',
+              'quantity': 1.5,
+              'unit': 'kg',
+              'groupKey': 'sabzavot',
+            }),
+          ]);
+          final later = t0.add(const Duration(minutes: 5));
+          final r = await endpoints.sync.push(as(childId), [
+            rec(
+              'shopping_item',
+              item('s-sabzi', 'Sariq sabzi', checked: true),
+              at: later,
+            ),
+          ]);
+          expect(r.rejected, isEmpty);
+          final data = jsonDecode((await seen(memberId))['s-sabzi']!.data);
+          expect(data['checked'], isTrue);
+          expect(data['quantity'], 1.5);
+          expect(data['unit'], 'kg');
+          expect(data['productId'], 'sabzi');
+        });
+
+        test('a bad quantity or unit is refused', () async {
+          final r = await endpoints.sync.push(as(ownerId), [
+            rec('shopping_item', {
+              ...item('s-neg', 'Sut'),
+              'quantity': -1,
+              'unit': 'l',
+            }),
+            rec('shopping_item', {
+              ...item('s-unit', 'Sut'),
+              'quantity': 1,
+              'unit': 'tonna',
+            }),
+          ]);
+          expect(r.rejected, containsAll(['s-neg', 's-unit']));
+        });
+
+        test('products, templates and trips are saved by anyone, a child '
+            'too, and seen by everyone', () async {
+          final lines = jsonEncode([
+            {'name': 'Sut', 'productId': 'sut', 'quantity': 2, 'unit': 'l'},
+            {'name': 'Non 3'},
+          ]);
+          final at = t0.millisecondsSinceEpoch;
+          final r = await endpoints.sync.push(as(childId), [
+            rec('shopping_product', {
+              'id': 'o:qora sovun',
+              'name': 'Qora sovun',
+              'groupKey': 'uy',
+              'unit': 'dona',
+              'favorite': true,
+              'createdAt': at,
+            }),
+            rec('shopping_template', {
+              'id': 'tp1',
+              'name': 'Haftalik bozor',
+              'itemsJson': lines,
+              'createdAt': at,
+            }),
+            rec('shopping_trip', {
+              'id': 'tr1',
+              'finishedAt': at,
+              'entryId': 'e1',
+              'itemsJson': lines,
+              'createdAt': at,
+            }),
+          ]);
+          expect(r.rejected, isEmpty);
+          final s = await seen(memberId);
+          expect(jsonDecode(s['o:qora sovun']!.data)['groupKey'], 'uy');
+          expect(s['tp1']!.createdBy, childId.toString());
+          expect(jsonDecode(s['tr1']!.data)['createdBy'], childId.toString());
+        });
+
+        test('a template or trip with bad items is refused', () async {
+          final at = t0.millisecondsSinceEpoch;
+          final r = await endpoints.sync.push(as(ownerId), [
+            rec('shopping_template', {
+              'id': 'tp-bad',
+              'name': 'Yomon',
+              'itemsJson': 'not json',
+              'createdAt': at,
+            }),
+            rec('shopping_template', {
+              'id': 'tp-noname',
+              'name': 'Bosh',
+              'itemsJson': jsonEncode([
+                {'name': ''},
+              ]),
+              'createdAt': at,
+            }),
+            rec('shopping_trip', {
+              'id': 'tr-many',
+              'finishedAt': at,
+              'itemsJson': jsonEncode([
+                for (var i = 0; i < 301; i++) {'name': 'x$i'},
+              ]),
+              'createdAt': at,
+            }),
+            rec('shopping_product', {
+              'id': 'o:x',
+              'name': 'X',
+              'groupKey': 'uy',
+              'unit': 'tonna',
+              'favorite': false,
+            }),
+          ]);
+          expect(
+            r.rejected,
+            containsAll(['tp-bad', 'tp-noname', 'tr-many', 'o:x']),
+          );
+        });
+
         test('an empty or too long item is refused', () async {
           final r = await endpoints.sync.push(as(ownerId), [
             rec('shopping_item', item('s-empty', '   ')),

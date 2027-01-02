@@ -96,8 +96,17 @@ class SyncEndpoint extends Endpoint {
         final isGoal = c.kind == kindGoal;
         final isRecurring = c.kind == kindRecurring;
         final createdBy = existing?.createdBy ?? userId;
-        if (isEntry || isRecurring || c.kind == kindShopping) {
+        final isShop = shoppingKinds.contains(c.kind);
+        if (isEntry || isRecurring || isShop) {
           data['createdBy'] = createdBy;
+        }
+        if (c.kind == kindShopping && existing != null) {
+          // An app from before the Smart list sends an item without its
+          // product and quantity: keep the ones the server has.
+          final old = jsonDecode(existing.data) as Map<String, dynamic>;
+          for (final k in _itemExtras) {
+            if (!data.containsKey(k) && old.containsKey(k)) data[k] = old[k];
+          }
         }
         final owner = c.kind == kindAccount
             ? _nonEmpty(data['ownerUserId'])
@@ -326,13 +335,60 @@ class SyncEndpoint extends Endpoint {
                 (isText('toAccountId') && isInt('toAmount'))) &&
             (!debtEntryTypes.contains(decoded['type']) || isText('debtId')),
       kindShopping =>
-        isText('name') &&
-            (decoded['name'] as String).trim().isNotEmpty &&
-            (decoded['name'] as String).length <= shoppingNameMax &&
-            decoded['checked'] is bool,
+        _shopName(decoded['name'], shoppingNameMax) &&
+            decoded['checked'] is bool &&
+            _optText(decoded['productId'], 220) &&
+            _optText(decoded['groupKey'], 40) &&
+            _quantityOk(decoded['quantity']) &&
+            (decoded['unit'] == null ||
+                shoppingUnits.contains(decoded['unit'])),
+      kindShopProduct =>
+        _shopName(decoded['name'], shoppingNameMax) &&
+            c.recordId.length <= 220 &&
+            _optText(decoded['groupKey'], 40) &&
+            decoded['groupKey'] != null &&
+            shoppingUnits.contains(decoded['unit']) &&
+            decoded['favorite'] is bool,
+      kindShopTemplate =>
+        _shopName(decoded['name'], 100) && _linesOk(decoded['itemsJson']),
+      kindShopTrip =>
+        isInt('finishedAt') &&
+            _optText(decoded['entryId'], 100) &&
+            _linesOk(decoded['itemsJson']),
       _ => false,
     };
     return ok ? decoded : null;
+  }
+
+  /// A shopping item's fields from the Smart list on.
+  static const _itemExtras = ['productId', 'quantity', 'unit', 'groupKey'];
+
+  static bool _shopName(Object? v, int max) =>
+      v is String && v.trim().isNotEmpty && v.length <= max;
+
+  static bool _optText(Object? v, int max) =>
+      v == null || (v is String && v.length <= max);
+
+  static bool _quantityOk(Object? v) =>
+      v == null || (v is num && v > 0 && v <= 100000);
+
+  /// A template's or a trip's items: a JSON list of items with names.
+  static bool _linesOk(Object? v) {
+    if (v is! String || v.length > 15000) return false;
+    try {
+      final list = jsonDecode(v);
+      return list is List &&
+          list.length <= shopLinesMax &&
+          list.every(
+            (i) =>
+                i is Map &&
+                _shopName(i['name'], shoppingNameMax) &&
+                _quantityOk(i['quantity']) &&
+                (i['unit'] == null || shoppingUnits.contains(i['unit'])),
+          );
+    } on FormatException {
+      return false;
+    }
   }
 
   static bool _allowed(
@@ -345,8 +401,9 @@ class SyncEndpoint extends Endpoint {
   ) {
     if (isSetupKind(c.kind)) return ctx.canManageSetup;
     // Everyone in the family adds, ticks, changes and removes items on the
-    // shopping list, Children included.
-    if (c.kind == kindShopping) return true;
+    // shopping list, and its products, templates and trips, Children
+    // included.
+    if (shoppingKinds.contains(c.kind)) return true;
     Level level(String? accountId) =>
         accountId == null || !owners.containsKey(accountId)
         ? Level.none

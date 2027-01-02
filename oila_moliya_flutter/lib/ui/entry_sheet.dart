@@ -36,7 +36,7 @@ Future<void> showEntrySheet(
   ChequeOutcome? cheque,
   String? categoryId,
   String note = '',
-  Future<void> Function()? onSaved,
+  Future<void> Function(String entryId)? onSaved,
 }) async {
   final catalog = Catalog.of(context);
   final access = FamilyScope.of(context);
@@ -203,7 +203,8 @@ class EntrySheet extends StatefulWidget {
 
   /// Called once a new entry is saved (not a repeating payment or a
   /// cheque put off for later).
-  final Future<void> Function()? onSaved;
+  /// Called with the new entry's id once it is saved.
+  final Future<void> Function(String entryId)? onSaved;
 
   final Entry? entry;
   final EntryType initialType;
@@ -708,7 +709,7 @@ class _EntrySheetState extends State<EntrySheet> {
           // Asked once the sheet has closed.
           askForReminders = true;
         }
-        await catalog.db.saveEntry(
+        final savedId = await catalog.db.saveEntry(
           id: entryId,
           recurringId: recurringId,
           type: _type,
@@ -725,7 +726,7 @@ class _EntrySheetState extends State<EntrySheet> {
           await catalog.db.markChequeSaved(chequeKey);
           if (sync != null) unawaited(sync.markCheque(chequeKey));
         }
-        if (!_editing) await widget.onSaved?.call();
+        if (!_editing) await widget.onSaved?.call(savedId);
         message = _editing
             ? 'Oʻzgartirildi'
             : recurringId != null

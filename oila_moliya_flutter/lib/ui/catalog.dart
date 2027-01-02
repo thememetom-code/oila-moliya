@@ -23,6 +23,7 @@ class Catalog {
     this.recurringList = const [],
     this.handledDueIds = const {},
     this.shopping = const [],
+    this.shoppingProducts = const [],
   });
 
   final AppDatabase db;
@@ -67,6 +68,18 @@ class Catalog {
   late final List<ShoppingItem> shoppingLeft = [
     for (final s in shopping)
       if (!s.checked) s,
+  ];
+
+  /// The family's own products and favourites.
+  final List<ShoppingProduct> shoppingProducts;
+
+  late final Map<String, ShoppingProduct> shoppingProductById = {
+    for (final p in shoppingProducts) p.id: p,
+  };
+
+  /// The list's items with their products worked out.
+  late final List<ShopView> shopViews = [
+    for (final s in shopping) shopViewOf(s, shoppingProductById),
   ];
 
   RecurringStatus? recurring(String? id) {
@@ -183,6 +196,7 @@ class _CatalogScopeState extends State<CatalogScope> {
   List<Recurring>? _recurrings;
   Set<String>? _handled;
   List<ShoppingItem>? _shopping;
+  List<ShoppingProduct>? _shopProducts;
   String? _main;
   bool _mainLoaded = false;
   Catalog? _catalog;
@@ -202,6 +216,11 @@ class _CatalogScopeState extends State<CatalogScope> {
       ..add(db.watchRecurrings().listen((v) => _set(() => _recurrings = v)))
       ..add(db.watchRecurringEntryIds().listen((v) => _set(() => _handled = v)))
       ..add(db.watchShoppingItems().listen((v) => _set(() => _shopping = v)))
+      ..add(
+        db.watchShoppingProducts().listen(
+          (v) => _set(() => _shopProducts = v),
+        ),
+      )
       ..add(
         db
             .watchSetting(settingMainCurrency)
@@ -227,6 +246,7 @@ class _CatalogScopeState extends State<CatalogScope> {
           _recurrings != null &&
           _handled != null &&
           _shopping != null &&
+          _shopProducts != null &&
           _mainLoaded) {
         _catalog = Catalog(
           db: widget.db,
@@ -240,6 +260,7 @@ class _CatalogScopeState extends State<CatalogScope> {
           recurringList: _recurrings!,
           handledDueIds: _handled!,
           shopping: _shopping!,
+          shoppingProducts: _shopProducts!,
         );
       }
     });

@@ -111,6 +111,17 @@ first version plan".
   saved, they leave the list. In the bot it waits 30 minutes (`shoptrip`) for the total or a
   cheque's QR photo or link, then saves through the usual quick-entry steps with `shopIds` in the
   draft, so `EntryFlow.onTripSaved` takes the items off the list and ends Bozordaman.
+- **Smart list, stage 1 (server 0.19.0, app 0.17.0):** the list becomes a catalog list. The app
+  carries a catalog of about 150 products in ten groups, each with its emoji and usual unit
+  (`lib/data/shopping_catalog.dart`). Items keep `productId`, `quantity`, `unit` and `groupKey`;
+  typed text ("sabzi 2 kg", "3 ta non", "ikki kilo kartoshka") is read into a product and a
+  quantity, and older items and the bot's text are read the same way when shown. The list is
+  grouped with a progress bar, a group filter and − and + per item; a picker offers search,
+  favourites and products by group. New sync kinds, open to everyone in the family:
+  `shopping_product` (the family's own products and favourites), `shopping_template` (saved
+  lists) and `shopping_trip` (a finished trip's items and its expense, also saved by the bot's
+  Xarid tugadi). The server keeps an item's product and quantity when an older app sends it
+  without them.
 
 ## Working on it
 
