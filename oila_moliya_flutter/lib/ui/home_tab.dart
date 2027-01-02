@@ -16,6 +16,7 @@ import 'debts_screen.dart';
 import 'entry_tile.dart';
 import 'icons.dart';
 import 'recurring_screen.dart';
+import 'shopping_screen.dart';
 
 /// Asosiy: total money, each account, this month and the last 5 entries.
 class HomeTab extends StatefulWidget {
@@ -119,6 +120,7 @@ class _HomeTabState extends State<HomeTab> {
         const DebtDueBanner(),
         const RecurringDueBanner(),
         const PendingChequesBanner(),
+        const ShoppingHomeCard(),
         Text(today, style: TextStyle(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         Card(

@@ -20,6 +20,7 @@ import 'home_tab.dart';
 import 'icons.dart';
 import 'members_screen.dart';
 import 'recurring_screen.dart';
+import 'shopping_screen.dart';
 import 'reports_tab.dart';
 import 'telegram_screen.dart';
 import 'transactions_tab.dart';
@@ -132,6 +133,13 @@ class _AppShellState extends State<AppShell> {
                           ? 'Bergan va olgan qarzlar'
                           : '${catalog.debts.where((d) => !d.closed).length} ta ochiq qarz · berilgan va olingan',
                       const DebtsScreen(),
+                    ),
+                    item(
+                      Icons.shopping_basket_rounded,
+                      shoppingColor,
+                      'Bozorlik roʻyxati',
+                      shoppingMenuLine(catalog),
+                      const ShoppingScreen(),
                     ),
                     item(
                       Icons.event_repeat_rounded,

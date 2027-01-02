@@ -769,6 +769,89 @@ void main() {
         });
       });
 
+      group('shopping list', () {
+        Map<String, dynamic> item(
+          String id,
+          String name, {
+          bool checked = false,
+        }) => {
+          'id': id,
+          'name': name,
+          'checked': checked,
+          'checkedBy': checked ? childId.toString() : '',
+          'createdAt': t0.millisecondsSinceEpoch,
+        };
+
+        test('everyone, a child too, adds items, and everyone sees them '
+            'with who added them', () async {
+          final r = await endpoints.sync.push(as(childId), [
+            rec('shopping_item', item('s-sut', 'Sut 2 l')),
+          ]);
+          expect(r.rejected, isEmpty);
+          for (final id in [ownerId, memberId, adminId, childId]) {
+            final s = await seen(id);
+            expect(s['s-sut']!.createdBy, childId.toString());
+            expect(jsonDecode(s['s-sut']!.data)['name'], 'Sut 2 l');
+          }
+        });
+
+        test('anyone ticks, changes or removes an item someone else '
+            'added', () async {
+          await endpoints.sync.push(as(ownerId), [
+            rec('shopping_item', item('s-non', 'Non 3')),
+          ]);
+          final later = t0.add(const Duration(minutes: 5));
+          final ticked = await endpoints.sync.push(as(childId), [
+            rec(
+              'shopping_item',
+              item('s-non', 'Non 3', checked: true),
+              at: later,
+            ),
+          ]);
+          expect(ticked.rejected, isEmpty);
+          var s = await seen(memberId);
+          expect(jsonDecode(s['s-non']!.data)['checked'], isTrue);
+          // Who added it stays the owner.
+          expect(s['s-non']!.createdBy, ownerId.toString());
+
+          final removed = await endpoints.sync.push(as(memberId), [
+            rec(
+              'shopping_item',
+              item('s-non', 'Non 3', checked: true),
+              at: later.add(const Duration(minutes: 1)),
+              deleted: true,
+            ),
+          ]);
+          expect(removed.rejected, isEmpty);
+          s = await seen(ownerId);
+          expect(s['s-non']!.deleted, isTrue);
+        });
+
+        test('an empty or too long item is refused', () async {
+          final r = await endpoints.sync.push(as(ownerId), [
+            rec('shopping_item', item('s-empty', '   ')),
+            rec('shopping_item', item('s-long', 'x' * 201)),
+            rec(
+              'shopping_item',
+              {...item('s-nocheck', 'Guruch')}..remove('checked'),
+            ),
+          ]);
+          expect(r.rejected, containsAll(['s-empty', 's-long', 's-nocheck']));
+        });
+
+        test('items count toward no budget or report', () async {
+          await endpoints.sync.push(as(ownerId), [
+            rec('shopping_item', item('s-go', 'Guruch 5 kg')),
+          ]);
+          final spent = await endpoints.budget.spent(
+            as(ownerId),
+            t0.subtract(const Duration(days: 40)).millisecondsSinceEpoch,
+            t0.add(const Duration(days: 40)).millisecondsSinceEpoch,
+          );
+          expect(spent, isEmpty);
+        });
+      });
+
       test('a removed member can no longer fetch anything', () async {
         final child = (await endpoints.family.mine(as(childId)))!.me;
         await endpoints.family.removeMember(as(ownerId), child.id!);

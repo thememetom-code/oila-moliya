@@ -123,6 +123,13 @@ const kindDebt = 'debt';
 const kindRecurring = 'recurring';
 const kindEntry = 'entry';
 
+/// One item on the family's shopping list (bozorlik roʻyxati). Everyone in
+/// the family may add, tick, change and remove items.
+const kindShopping = 'shopping_item';
+
+/// The longest text one shopping list item may have.
+const shoppingNameMax = 200;
+
 /// Entry types that move money for a debt: lending or paying back what was
 /// borrowed takes money out, borrowing or being paid back puts it in.
 const debtEntryTypes = ['debtOut', 'debtIn'];
@@ -138,6 +145,7 @@ const syncKinds = [
   kindDebt,
   kindRecurring,
   kindEntry,
+  kindShopping,
 ];
 
 /// Currencies (with their monthly rates), accounts and categories are the

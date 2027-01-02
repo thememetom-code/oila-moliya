@@ -22,6 +22,7 @@ class Catalog {
     this.debtEntries = const [],
     this.recurringList = const [],
     this.handledDueIds = const {},
+    this.shopping = const [],
   });
 
   final AppDatabase db;
@@ -58,6 +59,15 @@ class Catalog {
     handledDueIds,
     DateTime.now(),
   );
+
+  /// The family's shopping list: items to buy first, then ticked ones.
+  final List<ShoppingItem> shopping;
+
+  /// Items still to buy.
+  late final List<ShoppingItem> shoppingLeft = [
+    for (final s in shopping)
+      if (!s.checked) s,
+  ];
 
   RecurringStatus? recurring(String? id) {
     for (final r in recurrings) {
@@ -172,6 +182,7 @@ class _CatalogScopeState extends State<CatalogScope> {
   List<Entry>? _debtEntries;
   List<Recurring>? _recurrings;
   Set<String>? _handled;
+  List<ShoppingItem>? _shopping;
   String? _main;
   bool _mainLoaded = false;
   Catalog? _catalog;
@@ -190,6 +201,7 @@ class _CatalogScopeState extends State<CatalogScope> {
       ..add(db.watchDebtEntries().listen((v) => _set(() => _debtEntries = v)))
       ..add(db.watchRecurrings().listen((v) => _set(() => _recurrings = v)))
       ..add(db.watchRecurringEntryIds().listen((v) => _set(() => _handled = v)))
+      ..add(db.watchShoppingItems().listen((v) => _set(() => _shopping = v)))
       ..add(
         db
             .watchSetting(settingMainCurrency)
@@ -214,6 +226,7 @@ class _CatalogScopeState extends State<CatalogScope> {
           _debtEntries != null &&
           _recurrings != null &&
           _handled != null &&
+          _shopping != null &&
           _mainLoaded) {
         _catalog = Catalog(
           db: widget.db,
@@ -226,6 +239,7 @@ class _CatalogScopeState extends State<CatalogScope> {
           debtEntries: _debtEntries!,
           recurringList: _recurrings!,
           handledDueIds: _handled!,
+          shopping: _shopping!,
         );
       }
     });

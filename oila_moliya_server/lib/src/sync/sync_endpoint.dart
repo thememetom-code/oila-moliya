@@ -92,7 +92,9 @@ class SyncEndpoint extends Endpoint {
         final isGoal = c.kind == kindGoal;
         final isRecurring = c.kind == kindRecurring;
         final createdBy = existing?.createdBy ?? userId;
-        if (isEntry || isRecurring) data['createdBy'] = createdBy;
+        if (isEntry || isRecurring || c.kind == kindShopping) {
+          data['createdBy'] = createdBy;
+        }
         final owner = c.kind == kindAccount
             ? _nonEmpty(data['ownerUserId'])
             : null;
@@ -302,6 +304,11 @@ class SyncEndpoint extends Endpoint {
             (decoded['type'] != 'transfer' ||
                 (isText('toAccountId') && isInt('toAmount'))) &&
             (!debtEntryTypes.contains(decoded['type']) || isText('debtId')),
+      kindShopping =>
+        isText('name') &&
+            (decoded['name'] as String).trim().isNotEmpty &&
+            (decoded['name'] as String).length <= shoppingNameMax &&
+            decoded['checked'] is bool,
       _ => false,
     };
     return ok ? decoded : null;
@@ -316,6 +323,9 @@ class SyncEndpoint extends Endpoint {
     Map<String, String?> owners,
   ) {
     if (isSetupKind(c.kind)) return ctx.canManageSetup;
+    // Everyone in the family adds, ticks, changes and removes items on the
+    // shopping list, Children included.
+    if (c.kind == kindShopping) return true;
     Level level(String? accountId) =>
         accountId == null || !owners.containsKey(accountId)
         ? Level.none

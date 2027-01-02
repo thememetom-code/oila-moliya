@@ -91,6 +91,13 @@ first version plan".
   asks only for the category (and the account the first time); when the page does not open it
   asks for the amount. `cheque_seen` records every cheque entered in the app or the bot
   (`ChequeEndpoint.seen` and `mark`), so a second scan anywhere in the family gets a warning.
+- **Shopping list, stage 1 (server 0.16.0, app 0.15.0):** one shared Bozorlik roʻyxati per
+  family, under Menyu and on Home while something is left to buy. Items are free text ("Sut 2 l"),
+  several at once split at commas and new lines, with past items offered as chips. Tap ticks an
+  item (ticked ones go grey below), hold changes it, swipe removes it, and the AppBar button
+  clears the ticked ones (each with an undo). Items sync as `shopping_item` records through the
+  usual sync (Drift schema 9, everything fetched again once); everyone in the family, Children
+  too, may add, tick, change and remove them, and the server keeps who added each.
 
 ## Working on it
 

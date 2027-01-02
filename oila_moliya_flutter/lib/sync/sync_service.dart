@@ -66,6 +66,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
             db.goals,
             db.debts,
             db.entries,
+            db.shoppingItems,
           ]),
         )
         .listen((_) {

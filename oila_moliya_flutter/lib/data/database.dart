@@ -280,6 +280,29 @@ class Goals extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// One item on the family's shopping list (bozorlik roʻyxati), typed as
+/// free text such as "Sut 2 l". Everyone in the family adds, ticks, changes
+/// and removes items; ticked items stay on the list, greyed, until the trip
+/// is finished or they are cleared.
+class ShoppingItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  BoolColumn get checked => boolean().withDefault(const Constant(false))();
+
+  /// Who ticked it (auth user id), empty when not ticked.
+  TextColumn get checkedBy => text().withDefault(const Constant(''))();
+  TextColumn get createdBy => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// True until the server has this version of the record.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Small phone-only settings: the main currency, the last account and
 /// categories used.
 class Settings extends Table {
@@ -333,6 +356,10 @@ const kindRate = 'rate';
 const kindDebt = 'debt';
 const kindRecurring = 'recurring';
 const kindEntry = 'entry';
+const kindShopping = 'shopping_item';
+
+/// The longest text one shopping list item may have (the server's limit).
+const shoppingNameMax = 200;
 
 /// "2026-12" for December 2026.
 String monthKey(DateTime d) =>
@@ -406,6 +433,22 @@ class RemoteRecord {
   final String? createdBy;
 }
 
+/// One shopping list item's text, tidied: spaces joined, the first letter
+/// made capital, cut at [shoppingNameMax].
+String cleanShoppingName(String text) {
+  var t = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (t.isEmpty) return t;
+  t = t[0].toUpperCase() + t.substring(1);
+  return t.length > shoppingNameMax ? t.substring(0, shoppingNameMax) : t;
+}
+
+/// Splits typed text into items, at new lines and commas. A comma between
+/// digits ("1,5 kg") is a decimal, not a split.
+List<String> splitShoppingText(String text) => [
+  for (final piece in text.split(RegExp(r'\n|,(?!\d)|(?<!\d),')))
+    if (cleanShoppingName(piece) case final n when n.isNotEmpty) n,
+];
+
 const _uuid = Uuid();
 String newId() => _uuid.v4();
 
@@ -431,6 +474,7 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
     Goals,
     Debts,
     Recurrings,
+    ShoppingItems,
     Settings,
   ],
 )
@@ -450,7 +494,7 @@ class AppDatabase extends _$AppDatabase {
   static String _noUser() => '';
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -515,6 +559,14 @@ class AppDatabase extends _$AppDatabase {
         // Where an entry was made (the Telegram bot). Entries are fetched
         // again, so those the bot made before this show where they came from.
         await m.addColumn(entries, entries.source);
+        await customStatement(
+          "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
+        );
+      }
+      if (from < 9) {
+        // The shopping list, which the app before this one skipped when its
+        // items came from the server, so everything is fetched again.
+        await m.createTable(shoppingItems);
         await customStatement(
           "UPDATE settings SET value = '0' WHERE key = '$settingSyncSince'",
         );
@@ -1374,6 +1426,121 @@ ORDER BY a.sort_order, a.created_at
     );
   });
 
+  // ------------------------------------------------------------ shopping
+
+  /// The shopping list: items still to buy first, in the order they were
+  /// added, then ticked ones.
+  Stream<List<ShoppingItem>> watchShoppingItems() =>
+      (select(shoppingItems)
+            ..where((x) => x.deleted.equals(false))
+            ..orderBy([
+              (x) => OrderingTerm(expression: x.checked),
+              (x) => OrderingTerm(expression: x.createdAt),
+            ]))
+          .watch();
+
+  /// Adds [text] to the list, one item per line or comma ("sut 2 l, non 3").
+  /// Blank pieces are skipped and long ones cut. Returns the new ids.
+  Future<List<String>> addShoppingItems(String text) async {
+    final names = splitShoppingText(text);
+    final now = DateTime.now();
+    final ids = <String>[];
+    await transaction(() async {
+      for (final (i, name) in names.indexed) {
+        final id = newId();
+        // A microsecond apart, so items typed together keep their order.
+        final at = now.add(Duration(microseconds: i));
+        await into(shoppingItems).insert(
+          ShoppingItemsCompanion.insert(
+            id: id,
+            name: name,
+            createdBy: Value(currentUser()),
+            createdAt: at,
+            updatedAt: at,
+          ),
+        );
+        ids.add(id);
+      }
+    });
+    return ids;
+  }
+
+  /// Ticks or unticks an item.
+  Future<void> setShoppingChecked(String id, bool checked) =>
+      (update(shoppingItems)..where((x) => x.id.equals(id))).write(
+        ShoppingItemsCompanion(
+          checked: Value(checked),
+          checkedBy: Value(checked ? currentUser() : ''),
+          dirty: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Changes an item's text. Blank text is ignored.
+  Future<void> renameShoppingItem(String id, String text) async {
+    final name = cleanShoppingName(text);
+    if (name.isEmpty) return;
+    await (update(shoppingItems)..where((x) => x.id.equals(id))).write(
+      ShoppingItemsCompanion(
+        name: Value(name),
+        dirty: const Value(true),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// Removes items from the list.
+  Future<void> deleteShoppingItems(Iterable<String> ids) =>
+      (update(shoppingItems)..where((x) => x.id.isIn(ids))).write(
+        ShoppingItemsCompanion(
+          deleted: const Value(true),
+          dirty: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Puts removed items back on the list (the undo after removing).
+  Future<void> restoreShoppingItems(Iterable<String> ids) =>
+      (update(shoppingItems)..where((x) => x.id.isIn(ids))).write(
+        ShoppingItemsCompanion(
+          deleted: const Value(false),
+          dirty: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Removes every ticked item from the list. Returns their ids.
+  Future<List<String>> clearCheckedShopping() async {
+    final ticked =
+        await (select(shoppingItems)..where(
+              (x) => x.deleted.equals(false) & x.checked.equals(true),
+            ))
+            .get();
+    final ids = [for (final t in ticked) t.id];
+    await deleteShoppingItems(ids);
+    return ids;
+  }
+
+  /// Texts the family typed before, newest first and each once (case
+  /// ignored), for suggestions while typing.
+  Future<List<String>> shoppingHistory({int limit = 300}) async {
+    final rows =
+        await (select(shoppingItems)
+              ..orderBy([
+                (x) => OrderingTerm(
+                  expression: x.createdAt,
+                  mode: OrderingMode.desc,
+                ),
+              ])
+              ..limit(limit * 3))
+            .get();
+    final seen = <String>{};
+    return [
+      for (final r in rows)
+        if (seen.add(r.name.toLowerCase())) r.name,
+    ].take(limit).toList();
+  }
+
   // -------------------------------------------------------------------- sync
 
   /// Records the server does not have yet: setup first, then entries, at
@@ -1455,6 +1622,15 @@ ORDER BY a.sort_order, a.created_at
     }
     if (left() > 0) {
       for (final r
+          in await (select(shoppingItems)
+                ..where((x) => x.dirty.equals(true))
+                ..limit(left()))
+              .get()) {
+        out.add(LocalChange.of(kindShopping, r.id, r.toJson(), r.updatedAt));
+      }
+    }
+    if (left() > 0) {
+      for (final r
           in await (select(entries)
                 ..where((x) => x.dirty.equals(true))
                 ..orderBy([(x) => OrderingTerm(expression: x.createdAt)])
@@ -1504,6 +1680,10 @@ ORDER BY a.sort_order, a.created_at
           await (update(recurrings)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
               .write(const RecurringsCompanion(dirty: Value(false)));
+        case kindShopping:
+          await (update(shoppingItems)
+                ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
+              .write(const ShoppingItemsCompanion(dirty: Value(false)));
         case kindEntry:
           await (update(entries)
                 ..where((x) => x.id.equals(c.id) & x.updatedAt.equals(at)))
@@ -1582,6 +1762,15 @@ ORDER BY a.sort_order, a.created_at
             await into(
               recurrings,
             ).insertOnConflictUpdate(Recurring.fromJson(json));
+          case kindShopping:
+            final local = await (select(
+              shoppingItems,
+            )..where((x) => x.id.equals(r.id))).getSingleOrNull();
+            if (keepLocal(local?.dirty, local?.updatedAt)) continue;
+            json['createdBy'] = r.createdBy ?? json['createdBy'] ?? '';
+            await into(
+              shoppingItems,
+            ).insertOnConflictUpdate(ShoppingItem.fromJson(json));
           case kindEntry:
             final local = await (select(
               entries,
@@ -1603,6 +1792,7 @@ ORDER BY a.sort_order, a.created_at
     await (delete(entries)..where((x) => x.dirty.equals(false))).go();
     await (delete(debts)..where((x) => x.dirty.equals(false))).go();
     await (delete(recurrings)..where((x) => x.dirty.equals(false))).go();
+    await (delete(shoppingItems)..where((x) => x.dirty.equals(false))).go();
     await (delete(goals)..where((x) => x.dirty.equals(false))).go();
     await (delete(budgets)..where((x) => x.dirty.equals(false))).go();
     await (delete(accounts)..where((x) => x.dirty.equals(false))).go();
@@ -1617,6 +1807,7 @@ ORDER BY a.sort_order, a.created_at
     await delete(entries).go();
     await delete(debts).go();
     await delete(recurrings).go();
+    await delete(shoppingItems).go();
     await delete(goals).go();
     await delete(budgets).go();
     await delete(accounts).go();
