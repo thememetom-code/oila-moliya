@@ -1,0 +1,15 @@
+### A store cheque already entered by someone in the family, in the app or in
+### the bot, so a second scan of it gets a warning.
+class: ChequeSeen
+table: cheque_seen
+fields:
+  familyId: int
+  ### The cash register and the cheque number from the QR code: "t/r".
+  key: String
+  ### Auth user id of whoever entered it.
+  userId: UuidValue
+  createdAt: DateTime, default=now
+indexes:
+  cheque_seen_idx:
+    fields: familyId, key
+    unique: true

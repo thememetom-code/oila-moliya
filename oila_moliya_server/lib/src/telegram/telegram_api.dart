@@ -10,6 +10,10 @@ abstract class TelegramApi {
 
   /// Sends a PNG picture to [chatId], with an optional caption.
   Future<Object?> sendPhoto(int chatId, List<int> png, {String? caption});
+
+  /// The bytes of a file someone sent the bot (a photo), or null when it
+  /// could not be fetched or is larger than [maxBytes].
+  Future<List<int>?> download(String fileId, {int maxBytes = 10 << 20});
 }
 
 /// The real Bot API over HTTPS. The token never goes into a log or an error.
@@ -22,6 +26,34 @@ class HttpTelegramApi implements TelegramApi {
 
   /// The last error Telegram gave, without the token, for the server log.
   String? lastError;
+
+  @override
+  Future<List<int>?> download(String fileId, {int maxBytes = 10 << 20}) async {
+    final file = await call('getFile', {'file_id': fileId});
+    final path = file is Map ? file['file_path'] : null;
+    final size = file is Map ? file['file_size'] : null;
+    if (path is! String || (size is int && size > maxBytes)) return null;
+    try {
+      final req = await _http
+          .getUrl(Uri.parse('https://api.telegram.org/file/bot$_token/$path'))
+          .timeout(const Duration(seconds: 15));
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) {
+        await res.drain<void>();
+        return null;
+      }
+      final out = <int>[];
+      await for (final chunk in res.timeout(const Duration(seconds: 30))) {
+        out.addAll(chunk);
+        if (out.length > maxBytes) return null;
+      }
+      return out;
+    } on Object catch (e) {
+      // The file address holds the token, so only the kind of error is kept.
+      lastError = 'download: ${e.runtimeType}';
+      return null;
+    }
+  }
 
   @override
   Future<Object?> call(

@@ -24,6 +24,7 @@ import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
 import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _iais;
 import 'budget/category_spent.dart' as _ibuqxau7;
+import 'cheque/cheque_seen.dart' as _iwkfezpu;
 import 'family/account_access.dart' as _i9qlrgss;
 import 'family/family.dart' as _iptkoovr;
 import 'family/family_exception.dart' as _i0x6ayrc;
@@ -42,6 +43,7 @@ import 'telegram/telegram_pending.dart' as _i12b46h1;
 import 'telegram/telegram_state.dart' as _iyripcwj;
 import 'telegram/telegram_word.dart' as _ib3xtwzo;
 export 'budget/category_spent.dart';
+export 'cheque/cheque_seen.dart';
 export 'family/account_access.dart';
 export 'family/family.dart';
 export 'family/family_exception.dart';
@@ -74,6 +76,7 @@ class Protocol extends _is.DatabaseSerializationManager
         this,
         types: const [
           _is.getType<_ibuqxau7.CategorySpent>,
+          _is.getType<_iwkfezpu.ChequeSeen>,
           _is.getType<_i9qlrgss.AccountAccess>,
           _is.getType<_iptkoovr.Family>,
           _is.getType<_i0x6ayrc.FamilyException>,
@@ -92,6 +95,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iyripcwj.TelegramState>,
           _is.getType<_ib3xtwzo.TelegramWord>,
           _is.getType<_ibuqxau7.CategorySpent?>,
+          _is.getType<_iwkfezpu.ChequeSeen?>,
           _is.getType<_i9qlrgss.AccountAccess?>,
           _is.getType<_iptkoovr.Family?>,
           _is.getType<_i0x6ayrc.FamilyException?>,
@@ -125,6 +129,7 @@ class Protocol extends _is.DatabaseSerializationManager
         ],
         classNames: const [
           'CategorySpent',
+          'ChequeSeen',
           'AccountAccess',
           'Family',
           'FamilyException',
@@ -204,6 +209,67 @@ class Protocol extends _is.DatabaseSerializationManager
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'cheque_seen',
+      dartName: 'ChequeSeen',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'familyId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'key',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'cheque_seen_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'familyId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'key',
             ),
           ],
           type: 'btree',
@@ -902,6 +968,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ibuqxau7.CategorySpent) {
       return _ibuqxau7.CategorySpent.fromJson(data) as T;
     }
+    if (t == _iwkfezpu.ChequeSeen) {
+      return _iwkfezpu.ChequeSeen.fromJson(data) as T;
+    }
     if (t == _i9qlrgss.AccountAccess) {
       return _i9qlrgss.AccountAccess.fromJson(data) as T;
     }
@@ -956,6 +1025,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_ibuqxau7.CategorySpent?>()) {
       return (data != null ? _ibuqxau7.CategorySpent.fromJson(data) : null)
           as T;
+    }
+    if (t == _is.getType<_iwkfezpu.ChequeSeen?>()) {
+      return (data != null ? _iwkfezpu.ChequeSeen.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_i9qlrgss.AccountAccess?>()) {
       return (data != null ? _i9qlrgss.AccountAccess.fromJson(data) : null)
@@ -1072,6 +1144,7 @@ class Protocol extends _is.DatabaseSerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _ibuqxau7.CategorySpent => 'CategorySpent',
+      _iwkfezpu.ChequeSeen => 'ChequeSeen',
       _i9qlrgss.AccountAccess => 'AccountAccess',
       _iptkoovr.Family => 'Family',
       _i0x6ayrc.FamilyException => 'FamilyException',
@@ -1105,6 +1178,8 @@ class Protocol extends _is.DatabaseSerializationManager
     switch (data) {
       case _ibuqxau7.CategorySpent():
         return 'CategorySpent';
+      case _iwkfezpu.ChequeSeen():
+        return 'ChequeSeen';
       case _i9qlrgss.AccountAccess():
         return 'AccountAccess';
       case _iptkoovr.Family():
@@ -1167,6 +1242,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'CategorySpent') {
       return deserialize<_ibuqxau7.CategorySpent>(data['data']);
+    }
+    if (dataClassName == 'ChequeSeen') {
+      return deserialize<_iwkfezpu.ChequeSeen>(data['data']);
     }
     if (dataClassName == 'AccountAccess') {
       return deserialize<_i9qlrgss.AccountAccess>(data['data']);
@@ -1266,6 +1344,8 @@ class Protocol extends _is.DatabaseSerializationManager
       }
     }
     switch (t) {
+      case _iwkfezpu.ChequeSeen:
+        return _iwkfezpu.ChequeSeen.t;
       case _i9qlrgss.AccountAccess:
         return _i9qlrgss.AccountAccess.t;
       case _iptkoovr.Family:

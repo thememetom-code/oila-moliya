@@ -83,6 +83,14 @@ first version plan".
   at 20:00 each member's week in their own view. Nothing is sent from 22:00 to 8:00 Tashkent
   time. `FamilyState.telegramLinked` tells the app, which then sets no phone reminders for that
   member.
+- **Telegram bot, stage 5 (server 0.15.0, app 0.14.0):** a member sends the bot a photo of a
+  store cheque's QR code, or its ofd.soliq.uz link. The server reads the QR code (`zxing2`,
+  `cheque/qr_decode.dart`), opens the cheque's page (only soliq.uz addresses, no redirect
+  elsewhere, `cheque/cheque_page.dart`) and reads the total, store and day as the app does
+  (`cheque/cheque_text.dart`, kept alike with the app's `lib/cheque/cheque.dart`). The bot then
+  asks only for the category (and the account the first time); when the page does not open it
+  asks for the amount. `cheque_seen` records every cheque entered in the app or the bot
+  (`ChequeEndpoint.seen` and `mark`), so a second scan anywhere in the family gets a warning.
 
 ## Working on it
 

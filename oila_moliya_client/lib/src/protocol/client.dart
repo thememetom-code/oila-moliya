@@ -162,6 +162,31 @@ class EndpointBudget extends _isc.EndpointRef {
   );
 }
 
+/// Which store cheques the family has already entered, so the app and the
+/// bot both warn about a cheque scanned twice.
+/// {@category Endpoint}
+class EndpointCheque extends _isc.EndpointRef {
+  EndpointCheque(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'cheque';
+
+  /// True when someone in the family already entered the cheque [key]
+  /// ("cash register/cheque number" from its QR code).
+  _ida.Future<bool> seen(String key) => caller.callServerEndpoint<bool>(
+    'cheque',
+    'seen',
+    {'key': key},
+  );
+
+  /// Notes that the caller entered the cheque [key].
+  _ida.Future<void> mark(String key) => caller.callServerEndpoint<void>(
+    'cheque',
+    'mark',
+    {'key': key},
+  );
+}
+
 /// Making a family, joining one with a code, and the owner's settings for
 /// each member.
 /// {@category Endpoint}
@@ -458,6 +483,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointBudget budget = EndpointBudget(this);
 
+  late final EndpointCheque cheque = EndpointCheque(this);
+
   late final EndpointFamily family = EndpointFamily(this);
 
   late final EndpointReport report = EndpointReport(this);
@@ -475,6 +502,7 @@ class Client extends _isc.ServerpodClientShared {
     'googleIdp': googleIdp,
     'jwtRefresh': jwtRefresh,
     'budget': budget,
+    'cheque': cheque,
     'family': family,
     'report': report,
     'status': status,

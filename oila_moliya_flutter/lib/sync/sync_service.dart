@@ -179,6 +179,29 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _setState(null);
   }
 
+  // ------------------------------------------------------------- cheques
+
+  /// Whether someone in the family already entered cheque [key], in the
+  /// app or in the Telegram bot. False when the server cannot be asked.
+  Future<bool> chequeSeen(String key) async {
+    if (_state == null) return false;
+    try {
+      return await client.cheque.seen(key).timeout(const Duration(seconds: 4));
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Tells the family's other phones and the bot that cheque [key] is in.
+  Future<void> markCheque(String key) async {
+    if (_state == null) return;
+    try {
+      await client.cheque.mark(key).timeout(const Duration(seconds: 8));
+    } on Object {
+      // Only the warning for a second scan is lost.
+    }
+  }
+
   // ------------------------------------------------------------------ sync
 
   /// Sends the phone's changes and fetches the server's. Safe to call at any

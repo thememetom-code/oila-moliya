@@ -23,6 +23,7 @@ import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'budget/category_spent.dart' as _ibuqxau7;
+import 'cheque/cheque_seen.dart' as _iwkfezpu;
 import 'family/account_access.dart' as _i9qlrgss;
 import 'family/family.dart' as _iptkoovr;
 import 'family/family_exception.dart' as _i0x6ayrc;
@@ -41,6 +42,7 @@ import 'telegram/telegram_pending.dart' as _i12b46h1;
 import 'telegram/telegram_state.dart' as _iyripcwj;
 import 'telegram/telegram_word.dart' as _ib3xtwzo;
 export 'budget/category_spent.dart';
+export 'cheque/cheque_seen.dart';
 export 'family/account_access.dart';
 export 'family/family.dart';
 export 'family/family_exception.dart';
@@ -74,6 +76,7 @@ class Protocol extends _isc.SerializationManager
         this,
         types: const [
           _isc.getType<_ibuqxau7.CategorySpent>,
+          _isc.getType<_iwkfezpu.ChequeSeen>,
           _isc.getType<_i9qlrgss.AccountAccess>,
           _isc.getType<_iptkoovr.Family>,
           _isc.getType<_i0x6ayrc.FamilyException>,
@@ -92,6 +95,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iyripcwj.TelegramState>,
           _isc.getType<_ib3xtwzo.TelegramWord>,
           _isc.getType<_ibuqxau7.CategorySpent?>,
+          _isc.getType<_iwkfezpu.ChequeSeen?>,
           _isc.getType<_i9qlrgss.AccountAccess?>,
           _isc.getType<_iptkoovr.Family?>,
           _isc.getType<_i0x6ayrc.FamilyException?>,
@@ -124,6 +128,7 @@ class Protocol extends _isc.SerializationManager
         ],
         classNames: const [
           'CategorySpent',
+          'ChequeSeen',
           'AccountAccess',
           'Family',
           'FamilyException',
@@ -170,6 +175,9 @@ class Protocol extends _isc.SerializationManager
 
     if (t == _ibuqxau7.CategorySpent) {
       return _ibuqxau7.CategorySpent.fromJson(data) as T;
+    }
+    if (t == _iwkfezpu.ChequeSeen) {
+      return _iwkfezpu.ChequeSeen.fromJson(data) as T;
     }
     if (t == _i9qlrgss.AccountAccess) {
       return _i9qlrgss.AccountAccess.fromJson(data) as T;
@@ -225,6 +233,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_ibuqxau7.CategorySpent?>()) {
       return (data != null ? _ibuqxau7.CategorySpent.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_iwkfezpu.ChequeSeen?>()) {
+      return (data != null ? _iwkfezpu.ChequeSeen.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_i9qlrgss.AccountAccess?>()) {
       return (data != null ? _i9qlrgss.AccountAccess.fromJson(data) : null)
@@ -341,6 +352,7 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _ibuqxau7.CategorySpent => 'CategorySpent',
+      _iwkfezpu.ChequeSeen => 'ChequeSeen',
       _i9qlrgss.AccountAccess => 'AccountAccess',
       _iptkoovr.Family => 'Family',
       _i0x6ayrc.FamilyException => 'FamilyException',
@@ -374,6 +386,8 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _ibuqxau7.CategorySpent():
         return 'CategorySpent';
+      case _iwkfezpu.ChequeSeen():
+        return 'ChequeSeen';
       case _i9qlrgss.AccountAccess():
         return 'AccountAccess';
       case _iptkoovr.Family():
@@ -432,6 +446,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'CategorySpent') {
       return deserialize<_ibuqxau7.CategorySpent>(data['data']);
+    }
+    if (dataClassName == 'ChequeSeen') {
+      return deserialize<_iwkfezpu.ChequeSeen>(data['data']);
     }
     if (dataClassName == 'AccountAccess') {
       return deserialize<_i9qlrgss.AccountAccess>(data['data']);

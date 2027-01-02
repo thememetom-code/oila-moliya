@@ -22,6 +22,7 @@ import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
 import '../auth/google_idp_endpoint.dart' as _i71axiz0;
 import '../auth/jwt_refresh_endpoint.dart' as _inwq3ztq;
 import '../budget/budget_endpoint.dart' as _iorb9x3p;
+import '../cheque/cheque_endpoint.dart' as _ifaeviob;
 import '../family/family_endpoint.dart' as _ik8jc919;
 import '../report/report_endpoint.dart' as _i935t4yz;
 import '../status/status_endpoint.dart' as _idnqauy1;
@@ -57,6 +58,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'budget',
+          null,
+        ),
+      'cheque': _ifaeviob.ChequeEndpoint()
+        ..initialize(
+          server,
+          'cheque',
           null,
         ),
       'family': _ik8jc919.FamilyEndpoint()
@@ -216,6 +223,48 @@ class Endpoints extends _is.EndpointDispatch {
                     params['fromMs'],
                     params['toMs'],
                   ),
+        ),
+      },
+    );
+    connectors['cheque'] = _is.EndpointConnector(
+      name: 'cheque',
+      endpoint: endpoints['cheque']!,
+      methodConnectors: {
+        'seen': _is.MethodConnector(
+          name: 'seen',
+          params: {
+            'key': _is.ParameterDescription(
+              name: 'key',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['cheque'] as _ifaeviob.ChequeEndpoint).seen(
+                session,
+                params['key'],
+              ),
+        ),
+        'mark': _is.MethodConnector(
+          name: 'mark',
+          params: {
+            'key': _is.ParameterDescription(
+              name: 'key',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['cheque'] as _ifaeviob.ChequeEndpoint).mark(
+                session,
+                params['key'],
+              ),
         ),
       },
     );

@@ -6,6 +6,9 @@ jwtRefresh:
   - refreshAccessToken:
 budget:
   - spent:
+cheque:
+  - seen:
+  - mark:
 family:
   - mine:
   - create:

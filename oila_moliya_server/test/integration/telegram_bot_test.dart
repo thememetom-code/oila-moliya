@@ -9,6 +9,10 @@ import 'test_tools/serverpod_test_tools.dart';
 
 /// Records what the bot would send to Telegram.
 class FakeApi implements TelegramApi {
+  @override
+  Future<List<int>?> download(String fileId, {int maxBytes = 10 << 20}) async =>
+      null;
+
   final calls = <(String, Map<String, Object?>)>[];
 
   @override

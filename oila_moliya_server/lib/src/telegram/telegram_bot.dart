@@ -4,9 +4,11 @@ import 'dart:math';
 
 import 'package:serverpod/serverpod.dart';
 
+import '../cheque/cheque_page.dart';
 import '../generated/protocol.dart';
 import 'telegram_alerts.dart';
 import 'telegram_api.dart';
+import 'telegram_cheque.dart';
 import 'telegram_entries.dart';
 import 'telegram_reports.dart';
 
@@ -14,12 +16,19 @@ import 'telegram_reports.dart';
 /// from the app, and answers them in a private chat. Stage 1 of the bot
 /// plan: linking, the menu, help and unlinking.
 class TelegramBot {
-  TelegramBot(this.api, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+  TelegramBot(
+    this.api, {
+    DateTime Function()? clock,
+    ChequePages? chequePages,
+  }) : _clock = clock ?? DateTime.now {
     entries = EntryFlow(api, () => _clock());
     reports = ReportFlow(api, () => _clock());
     alerts = AlertFlow(api, () => _clock(), entries, reports);
+    cheques = ChequeFlow(api, () => _clock(), entries, pages: chequePages);
   }
+
+  /// Store cheques sent as a QR photo or a link (stage 5).
+  late final ChequeFlow cheques;
 
   /// Reminders and alerts (stage 4).
   late final AlertFlow alerts;
@@ -211,6 +220,7 @@ class TelegramBot {
       await _send(chatId, _helpText, menu: true);
       return;
     }
+    if (await cheques.onMessage(session, link, chatId, message)) return;
     final isMenuButton =
         _menuButtons.contains(text) || text == btnHelp || text == btnAdd;
     if (await alerts.onText(
@@ -264,6 +274,13 @@ class TelegramBot {
     final messageId = message is Map ? message['message_id'] : null;
     if (m != null && chatId is int && messageId is int) {
       final row = await TelegramPending.db.findById(session, int.parse(m[1]!));
+      if (row != null &&
+          row.kind == 'cheque' &&
+          row.telegramUserId == link.telegramUserId) {
+        await api.call('answerCallbackQuery', {'callback_query_id': cb['id']});
+        await cheques.onCallback(session, link, chatId, messageId, row, m[2]!);
+        return;
+      }
       if (row != null &&
           row.kind == 'alert' &&
           row.telegramUserId == link.telegramUserId) {
@@ -426,6 +443,8 @@ class TelegramBot {
       '• +3 mln maosh (kirim)\n'
       '• \$20 kiyim (dollar hisobidan)\n'
       '• naqd > karta 500000 (oʻtkazma)\n\n'
+      'Chek: chekdagi QR kodni rasmga olib yuboring (yoki havolasini), '
+      'summa va doʻkon oʻzi yoziladi.\n\n'
       'Savol bering: «bugun», «kecha», «shu hafta», «shu oy taksi», '
       '«bozor dekabr», «balans».\n\n'
       'Pastdagi menyu: balans, bugungi va oylik hisob, byudjet, qarzlar va '

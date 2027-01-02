@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:serverpod/serverpod.dart';
 
 import '../family/permissions.dart';
+import '../cheque/cheque_endpoint.dart';
 import '../generated/protocol.dart';
 import '../sync/sync_endpoint.dart';
 import 'quick_entry.dart';
@@ -313,6 +314,10 @@ class EntryFlow {
     if (!await _push(s, link, data)) {
       await _send(chatId, 'Bu hisobga yozishga ruxsatingiz yoʻq.');
       return;
+    }
+    final cheque = draft['cheque'] as String?;
+    if (cheque != null) {
+      await markChequeSeen(s, link.familyId, cheque, link.userId);
     }
     final word = draft['word'] as String?;
     if (word != null && data['categoryId'] != null) {
@@ -921,6 +926,18 @@ class EntryFlow {
     if (r == null || r.deleted) return null;
     return jsonDecode(r.data) as Map<String, dynamic>;
   }
+
+  /// Fills what [draft] still lacks and saves it (used by the cheques).
+  Future<void> continueDraft(
+    Session s,
+    TelegramLink link,
+    int chatId,
+    Book book,
+    Map<String, dynamic> draft,
+  ) => _continue(s, link, chatId, book, draft);
+
+  /// Says so and returns false when the member may not add entries.
+  Future<bool> mayAdd(Book book, int chatId) => _mayAdd(book, chatId);
 
   /// Saves [data] as the linked member (used by the alerts too).
   Future<bool> push(

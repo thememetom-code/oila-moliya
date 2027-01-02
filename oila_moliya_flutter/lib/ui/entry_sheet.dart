@@ -335,7 +335,10 @@ class _EntrySheetState extends State<EntrySheet> {
   Future<void> _applyCheque(ChequeOutcome outcome) async {
     final catalog = Catalog.of(context);
     final details = outcome.details;
-    final before = await catalog.db.chequeSavedBefore(outcome.qr.key);
+    final sync = FamilyScope.syncOf(context);
+    final before =
+        await catalog.db.chequeSavedBefore(outcome.qr.key) ||
+        (await sync?.chequeSeen(outcome.qr.key) ?? false);
     if (!mounted) return;
     setState(() {
       _problem = null;
@@ -584,6 +587,7 @@ class _EntrySheetState extends State<EntrySheet> {
 
   Future<void> _save() async {
     final catalog = Catalog.of(context);
+    final sync = FamilyScope.syncOf(context);
     final from = _currencyOfAccount(catalog, _accountId);
     String? problem;
     final amount = from == null ? null : parseMinor(_amount, from.decimals);
@@ -688,7 +692,10 @@ class _EntrySheetState extends State<EntrySheet> {
           note: _note,
         );
         final chequeKey = _chequeKey;
-        if (chequeKey != null) await catalog.db.markChequeSaved(chequeKey);
+        if (chequeKey != null) {
+          await catalog.db.markChequeSaved(chequeKey);
+          if (sync != null) unawaited(sync.markCheque(chequeKey));
+        }
         message = _editing
             ? 'Oʻzgartirildi'
             : recurringId != null
