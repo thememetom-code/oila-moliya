@@ -65,7 +65,8 @@ void main() {
     await tester.tap(find.text('Bozor'));
     await tester.ensureVisible(find.byKey(const Key('entry-save')));
     await tester.tap(find.byKey(const Key('entry-save')));
-    await pumpUntil(tester, find.text('Saqlandi'));
+    // The sheet closes once the entry is in the database.
+    await pumpUntil(tester, find.byKey(const Key('home-total')));
     await pumpUntil(
       tester,
       find.byWidgetPredicate(
