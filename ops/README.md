@@ -18,6 +18,7 @@ The finance app runs on the same Contabo server as ENERSI and the other apps, ke
 | `SERVER_USER` | Usually `root` |
 | `SERVER_SSH_KEY` | Private half of a key whose public half is in that user's authorized_keys |
 | `ANDROID_KEY_PASSWORD` | The signing key's password, made up and kept by the owner |
+| `TELEGRAM_BOT_TOKEN` | The Telegram bot's token from BotFather. `release-server` writes it into `.env` without printing it, and makes `TELEGRAM_WEBHOOK_SECRET` on the server once |
 
 ## Jobs (all run by hand, from the Actions tab)
 

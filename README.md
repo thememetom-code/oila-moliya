@@ -47,6 +47,15 @@ first version plan".
   too; Hisobot shows main categories, and a tap opens the split. A category record carries
   `parentId`; the server keeps it as sent and needs no change, and the app adds subcategory money
   up under the main category. Apps before 0.8.0 show subcategories as main categories.
+- **Telegram bot, stage 1 (0.11.0):** Menyu > Telegram gives a 6-digit code that works for 10
+  minutes; sending it to the bot (or opening the bot from the app) links that Telegram account to
+  the member (`telegram_link`). The bot answers only linked members, in private chats, with the
+  same permissions as the app; it leaves groups. Telegram's updates reach the API server itself
+  through a middleware at `/telegram/webhook` that checks Telegram's secret header
+  (`lib/src/telegram`), so nginx needs no change. The server switches the bot on when it has the
+  password `telegramBotToken` (from the repository secret `TELEGRAM_BOT_TOKEN`, written into
+  `.env` by `release-server`) and registers the webhook in production. The bot plan is the Claude
+  Doc "Telegram bot for the family finance app: plan"; later stages add entries, reports and alerts.
 
 ## Working on it
 

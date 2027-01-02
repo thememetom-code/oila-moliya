@@ -1,0 +1,442 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
+
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+import 'telegram_api.dart';
+
+/// The Telegram bot: links a family member's Telegram account with a code
+/// from the app, and answers them in a private chat. Stage 1 of the bot
+/// plan: linking, the menu, help and unlinking.
+class TelegramBot {
+  TelegramBot(this.api, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  /// The bot the server runs, or null when it has no token.
+  static TelegramBot? instance;
+
+  final TelegramApi api;
+  final DateTime Function() _clock;
+
+  /// The bot's @username without the @, learned from Telegram at start.
+  String? username;
+
+  /// How long a link code works.
+  static const codeLife = Duration(minutes: 10);
+
+  /// Wrong codes allowed in [lockTime] before linking is locked for a chat.
+  static const maxWrongCodes = 5;
+  static const lockTime = Duration(hours: 1);
+
+  /// Messages one person may send in a minute before the bot stops answering.
+  static const maxPerMinute = 30;
+
+  // Menu buttons. Each later stage gives one of them its work.
+  static const btnAdd = '➕ Qoʻshish';
+  static const btnBalance = '💰 Balans';
+  static const btnToday = '📅 Bugun';
+  static const btnMonth = '🗓 Shu oy';
+  static const btnBudget = '🎯 Byudjet';
+  static const btnDebts = '🤝 Qarzlar';
+  static const btnReport = '📊 Hisobot';
+  static const btnHelp = '❓ Yordam';
+
+  static const menuKeyboard = {
+    'keyboard': [
+      [
+        {'text': btnAdd},
+        {'text': btnBalance},
+      ],
+      [
+        {'text': btnToday},
+        {'text': btnMonth},
+      ],
+      [
+        {'text': btnBudget},
+        {'text': btnDebts},
+      ],
+      [
+        {'text': btnReport},
+        {'text': btnHelp},
+      ],
+    ],
+    'resize_keyboard': true,
+    'is_persistent': true,
+    'input_field_placeholder': 'Masalan: 50000 bozor',
+  };
+
+  static const _comingSoon = {
+    btnAdd: 'Yozuv qoʻshish',
+    btnBalance: 'Balans',
+    btnToday: 'Bugungi hisob',
+    btnMonth: 'Shu oy hisobi',
+    btnBudget: 'Byudjet',
+    btnDebts: 'Qarzlar',
+    btnReport: 'Hisobot',
+  };
+
+  /// Commands shown in Telegram's menu.
+  static const commands = [
+    {'command': 'start', 'description': 'Boshlash va menyu'},
+    {'command': 'yordam', 'description': 'Bot nimalar qila oladi'},
+    {'command': 'chiqish', 'description': 'Telegramni ilovadan uzish'},
+  ];
+
+  final _recentUpdates = Queue<int>();
+  final _recentUpdateSet = <int>{};
+  final _messageTimes = <int, Queue<DateTime>>{};
+  final _wrongCodes = <int, Queue<DateTime>>{};
+
+  /// Handles one update from Telegram. Never throws: a failure is logged,
+  /// and Telegram is still told the update arrived, so it does not resend it
+  /// again and again.
+  Future<void> handleUpdate(
+    Session session,
+    Map<String, dynamic> update,
+  ) async {
+    try {
+      final id = update['update_id'];
+      if (id is int && !_firstTime(id)) return;
+      final member = update['my_chat_member'];
+      if (member is Map<String, dynamic>) {
+        await _leaveIfGroup(member['chat']);
+        return;
+      }
+      final callback = update['callback_query'];
+      if (callback is Map<String, dynamic>) {
+        await api.call('answerCallbackQuery', {
+          'callback_query_id': callback['id'],
+        });
+        return;
+      }
+      final message = update['message'];
+      if (message is Map<String, dynamic>) {
+        await _onMessage(session, message);
+      }
+    } catch (e, st) {
+      session.log(
+        'Telegram update failed: ${e.runtimeType}',
+        level: LogLevel.error,
+        stackTrace: st,
+      );
+    }
+  }
+
+  bool _firstTime(int updateId) {
+    if (!_recentUpdateSet.add(updateId)) return false;
+    _recentUpdates.add(updateId);
+    while (_recentUpdates.length > 1000) {
+      _recentUpdateSet.remove(_recentUpdates.removeFirst());
+    }
+    return true;
+  }
+
+  Future<void> _leaveIfGroup(Object? chat) async {
+    if (chat is Map && chat['type'] != 'private' && chat['id'] is int) {
+      await api.call('leaveChat', {'chat_id': chat['id']});
+    }
+  }
+
+  Future<void> _onMessage(Session session, Map<String, dynamic> message) async {
+    final chat = message['chat'];
+    final from = message['from'];
+    if (chat is! Map || from is! Map) return;
+    if (chat['type'] != 'private') {
+      await _leaveIfGroup(chat);
+      return;
+    }
+    final chatId = chat['id'];
+    final tgUserId = from['id'];
+    if (chatId is! int || tgUserId is! int || from['is_bot'] == true) return;
+    if (!_withinRate(tgUserId)) return;
+
+    final text = (message['text'] as String? ?? '').trim();
+    final link = await _linkOf(session, tgUserId);
+
+    if (text.startsWith('/start')) {
+      final code = text.substring(6).trim();
+      if (code.isNotEmpty) {
+        await _tryCode(session, chatId, from, code, link);
+      } else if (link != null) {
+        await _send(chatId, await _welcomeBack(session, link), menu: true);
+      } else {
+        await _send(chatId, _introText);
+      }
+      return;
+    }
+    if (link == null) {
+      // A bare 6-digit message is taken as a code.
+      if (RegExp(r'^\d{6}$').hasMatch(text.replaceAll(' ', ''))) {
+        await _tryCode(session, chatId, from, text.replaceAll(' ', ''), null);
+      } else {
+        await _send(chatId, _introText);
+      }
+      return;
+    }
+    if (text == '/chiqish' || text.startsWith('/chiqish@')) {
+      await TelegramLink.db.deleteRow(session, link);
+      await _send(
+        chatId,
+        'Telegram ilovadan uzildi. Qayta ulash uchun ilovada '
+        'Menyu › Telegram › Ulash ni bosing.',
+        removeKeyboard: true,
+      );
+      return;
+    }
+    if (text == '/yordam' || text == btnHelp || text.startsWith('/yordam@')) {
+      await _send(chatId, _helpText, menu: true);
+      return;
+    }
+    final soon = _comingSoon[text];
+    if (soon != null) {
+      await _send(
+        chatId,
+        '$soon keyingi yangilanishda ishga tushadi. Hozircha bot ulangan '
+        'va sizni taniydi.',
+        menu: true,
+      );
+      return;
+    }
+    await _send(
+      chatId,
+      'Yozuv qoʻshish («50000 bozor» kabi) keyingi yangilanishda '
+      'ishga tushadi. Hozircha pastdagi menyu va /yordam bor.',
+      menu: true,
+    );
+  }
+
+  /// The person's link, or null. A link whose person has left the family
+  /// is removed here, so the bot stops answering for them.
+  Future<TelegramLink?> _linkOf(Session session, int tgUserId) async {
+    final link = await TelegramLink.db.findFirstRow(
+      session,
+      where: (l) => l.telegramUserId.equals(tgUserId),
+    );
+    if (link == null) return null;
+    final member = await FamilyMember.db.findFirstRow(
+      session,
+      where: (m) => m.userId.equals(link.userId),
+    );
+    if (member == null || member.familyId != link.familyId) {
+      await TelegramLink.db.deleteRow(session, link);
+      await _send(
+        link.chatId,
+        'Siz endi bu oilada emassiz, shuning uchun Telegram uzildi.',
+        removeKeyboard: true,
+      );
+      return null;
+    }
+    return link;
+  }
+
+  Future<void> _tryCode(
+    Session session,
+    int chatId,
+    Map from,
+    String rawCode,
+    TelegramLink? current,
+  ) async {
+    final tgUserId = from['id'] as int;
+    if (_locked(tgUserId)) {
+      await _send(
+        chatId,
+        'Juda koʻp notoʻgʻri kod yozildi. Bir soatdan keyin qayta urinib '
+        'koʻring.',
+      );
+      return;
+    }
+    final code = rawCode.replaceAll(RegExp(r'\D'), '');
+    final now = _clock().toUtc();
+    final row = code.length != 6
+        ? null
+        : await TelegramLinkCode.db.findFirstRow(
+            session,
+            where: (c) => c.code.equals(code),
+          );
+    if (row == null || row.expiresAt.isBefore(now)) {
+      if (row != null) await TelegramLinkCode.db.deleteRow(session, row);
+      _noteWrongCode(tgUserId);
+      await _send(
+        chatId,
+        'Kod notoʻgʻri yoki muddati oʻtgan. Ilovada Menyu › Telegram › Ulash '
+        'ni bosib, yangi kod oling.',
+      );
+      return;
+    }
+    final member = await FamilyMember.db.findFirstRow(
+      session,
+      where: (m) => m.userId.equals(row.userId),
+    );
+    if (member == null) {
+      await TelegramLinkCode.db.deleteRow(session, row);
+      await _send(chatId, 'Bu kod egasi hozir hech qaysi oilada emas.');
+      return;
+    }
+    if (current != null && current.userId != row.userId) {
+      await _send(
+        chatId,
+        'Bu Telegram hisob oilaning boshqa aʼzosiga ulangan. Avval /chiqish '
+        'bilan uzing, keyin kodni qayta yuboring.',
+      );
+      return;
+    }
+    final family = await Family.db.findById(session, member.familyId);
+    final name = _telegramName(from);
+    await session.db.transaction((tx) async {
+      await TelegramLinkCode.db.deleteRow(session, row, transaction: tx);
+      final old = await TelegramLink.db.findFirstRow(
+        session,
+        where: (l) => l.userId.equals(row.userId),
+        transaction: tx,
+      );
+      if (old != null && old.telegramUserId != tgUserId) {
+        // The person moves to a new Telegram account: the old one stops.
+        await TelegramLink.db.deleteRow(session, old, transaction: tx);
+        unawaited(
+          _send(
+            old.chatId,
+            'Oila moliyasi boshqa Telegram hisobga koʻchirildi.',
+            removeKeyboard: true,
+          ),
+        );
+      }
+      final keep = old != null && old.telegramUserId == tgUserId ? old : null;
+      final link = TelegramLink(
+        id: keep?.id,
+        telegramUserId: tgUserId,
+        chatId: chatId,
+        userId: row.userId,
+        familyId: member.familyId,
+        telegramName: name,
+        defaultAccountId: keep?.defaultAccountId,
+        linkedAt: now,
+      );
+      if (keep == null) {
+        await TelegramLink.db.insertRow(session, link, transaction: tx);
+      } else {
+        await TelegramLink.db.updateRow(session, link, transaction: tx);
+      }
+    });
+    await _send(
+      chatId,
+      '✅ Ulandi! Siz «${family?.name ?? 'Oila'}» oilasida '
+      '${member.displayName} sifatida tanildingiz.\n\n'
+      'Bot ilovadagi ruxsatlaringiz bilan ishlaydi. Yozuv qoʻshish, balans '
+      'va hisobotlar keyingi yangilanishlarda qoʻshiladi.',
+      menu: true,
+    );
+  }
+
+  Future<String> _welcomeBack(Session session, TelegramLink link) async {
+    final member = await FamilyMember.db.findFirstRow(
+      session,
+      where: (m) => m.userId.equals(link.userId),
+    );
+    return 'Assalomu alaykum, ${member?.displayName ?? ''}! Bot ulangan. '
+        'Pastdagi menyudan foydalaning.';
+  }
+
+  static const _introText =
+      'Assalomu alaykum! Bu «Oila moliyasi» ilovasining boti.\n\n'
+      'Ulash uchun ilovada Menyu › Telegram › Ulash ni bosing. Keyin '
+      '«Telegramda ochish» tugmasini bosing yoki chiqqan 6 xonali kodni '
+      'shu yerga yozing.';
+
+  static const _helpText =
+      'Bot hozir nimalar qila oladi:\n'
+      '• Sizni ilovadagi oilangiz aʼzosi sifatida taniydi\n'
+      '• /chiqish — Telegramni ilovadan uzadi\n\n'
+      'Keyingi yangilanishlarda:\n'
+      '• «50000 bozor» kabi tez yozuv\n'
+      '• Balans, bugungi va oylik hisob, byudjet, qarzlar\n'
+      '• Takroriy toʻlov va qarz eslatmalari, haftalik xulosa';
+
+  String _telegramName(Map from) {
+    final user = from['username'];
+    if (user is String && user.isNotEmpty) return '@$user';
+    final first = (from['first_name'] as String? ?? '').trim();
+    final last = (from['last_name'] as String? ?? '').trim();
+    final full = '$first $last'.trim();
+    return full.isEmpty ? 'Telegram' : full;
+  }
+
+  bool _withinRate(int tgUserId) {
+    final now = _clock();
+    final q = _messageTimes.putIfAbsent(tgUserId, Queue.new);
+    while (q.isNotEmpty &&
+        now.difference(q.first) > const Duration(minutes: 1)) {
+      q.removeFirst();
+    }
+    if (q.length >= maxPerMinute) return false;
+    q.add(now);
+    return true;
+  }
+
+  void _noteWrongCode(int tgUserId) {
+    _wrongCodes.putIfAbsent(tgUserId, Queue.new).add(_clock());
+  }
+
+  bool _locked(int tgUserId) {
+    final q = _wrongCodes[tgUserId];
+    if (q == null) return false;
+    final now = _clock();
+    while (q.isNotEmpty && now.difference(q.first) > lockTime) {
+      q.removeFirst();
+    }
+    return q.length >= maxWrongCodes;
+  }
+
+  Future<void> _send(
+    int chatId,
+    String text, {
+    bool menu = false,
+    bool removeKeyboard = false,
+  }) async {
+    await api.call('sendMessage', {
+      'chat_id': chatId,
+      'text': text,
+      if (menu) 'reply_markup': menuKeyboard,
+      if (removeKeyboard) 'reply_markup': {'remove_keyboard': true},
+    });
+  }
+
+  // --- Link codes, made for the app -------------------------------------
+
+  static final _random = Random.secure();
+
+  /// Makes a new one-use code for [userId], replacing any earlier one.
+  Future<TelegramLinkCode> newCode(Session session, UuidValue userId) async {
+    final now = _clock().toUtc();
+    await TelegramLinkCode.db.deleteWhere(
+      session,
+      where: (c) => c.userId.equals(userId) | (c.expiresAt < now),
+    );
+    for (var i = 0; i < 20; i++) {
+      final code = (_random.nextInt(900000) + 100000).toString();
+      final taken = await TelegramLinkCode.db.findFirstRow(
+        session,
+        where: (c) => c.code.equals(code),
+      );
+      if (taken != null) continue;
+      return TelegramLinkCode.db.insertRow(
+        session,
+        TelegramLinkCode(
+          code: code,
+          userId: userId,
+          expiresAt: now.add(codeLife),
+        ),
+      );
+    }
+    throw StateError('no free code');
+  }
+
+  /// Tells the person's Telegram chat that the app unlinked it.
+  Future<void> sayUnlinked(int chatId) => _send(
+    chatId,
+    'Telegram ilovadan uzildi. Qayta ulash uchun ilovada Menyu › Telegram › '
+    'Ulash ni bosing.',
+    removeKeyboard: true,
+  );
+}

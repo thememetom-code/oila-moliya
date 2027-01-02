@@ -28,6 +28,8 @@ import 'package:oila_moliya_client/src/protocol/sync/push_result.dart'
     as _iw6ba5aw;
 import 'package:oila_moliya_client/src/protocol/sync/sync_change.dart'
     as _i3nm42wy;
+import 'package:oila_moliya_client/src/protocol/telegram/telegram_state.dart'
+    as _ivbwx7xq;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _iacc;
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
@@ -361,6 +363,39 @@ class EndpointSync extends _isc.EndpointRef {
   );
 }
 
+/// The app's Telegram screen: whether this person's Telegram is linked, a
+/// fresh link code, and unlinking.
+/// {@category Endpoint}
+class EndpointTelegram extends _isc.EndpointRef {
+  EndpointTelegram(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'telegram';
+
+  _ida.Future<_ivbwx7xq.TelegramState> status() =>
+      caller.callServerEndpoint<_ivbwx7xq.TelegramState>(
+        'telegram',
+        'status',
+        {},
+      );
+
+  /// A one-use code for the bot, working for 10 minutes.
+  _ida.Future<_ivbwx7xq.TelegramState> newLinkCode() =>
+      caller.callServerEndpoint<_ivbwx7xq.TelegramState>(
+        'telegram',
+        'newLinkCode',
+        {},
+      );
+
+  /// Unlinks this person's Telegram and tells the chat.
+  _ida.Future<_ivbwx7xq.TelegramState> unlink() =>
+      caller.callServerEndpoint<_ivbwx7xq.TelegramState>(
+        'telegram',
+        'unlink',
+        {},
+      );
+}
+
 class Modules {
   Modules(Client client) : _client = client;
 
@@ -413,6 +448,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointSync sync = EndpointSync(this);
 
+  late final EndpointTelegram telegram = EndpointTelegram(this);
+
   late final Modules modules = Modules(this);
 
   @override
@@ -424,6 +461,7 @@ class Client extends _isc.ServerpodClientShared {
     'report': report,
     'status': status,
     'sync': sync,
+    'telegram': telegram,
   };
 
   @override

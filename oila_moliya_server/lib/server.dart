@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/google.dart';
 
 import 'src/generated/serverpod.dart';
+import 'src/telegram/telegram_server.dart';
 
 /// The starting point of the Oila moliya server.
 void run(List<String> args) async {
@@ -19,5 +22,9 @@ void run(List<String> args) async {
     ],
   );
 
+  // The Telegram bot, when the server has its token.
+  setUpTelegram(pod);
+
   await pod.start();
+  unawaited(startTelegram(pod));
 }

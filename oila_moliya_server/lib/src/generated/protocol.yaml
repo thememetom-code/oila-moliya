@@ -24,3 +24,7 @@ sync:
   - push:
   - pull:
   - pullWithDebts:
+telegram:
+  - status:
+  - newLinkCode:
+  - unlink:

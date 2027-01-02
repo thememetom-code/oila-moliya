@@ -1,0 +1,13 @@
+### What the app's Telegram screen shows.
+class: TelegramState
+fields:
+  ### The server has a bot token and the bot answers.
+  botReady: bool
+  ### The bot's @username, without the @.
+  botUsername: String?
+  linked: bool
+  telegramName: String?
+  linkedAt: DateTime?
+  ### A fresh link code, only right after the app asked for one.
+  code: String?
+  codeExpiresAt: DateTime?

@@ -21,6 +21,7 @@ import 'icons.dart';
 import 'members_screen.dart';
 import 'recurring_screen.dart';
 import 'reports_tab.dart';
+import 'telegram_screen.dart';
 import 'transactions_tab.dart';
 
 /// Four tabs along the bottom and one round Add button on every tab.
@@ -139,6 +140,14 @@ class _AppShellState extends State<AppShell> {
                       recurringMenuLine(catalog),
                       const RecurringScreen(),
                     ),
+                    if (family != null)
+                      item(
+                        Icons.send_rounded,
+                        telegramBlue,
+                        'Telegram',
+                        telegramMenuLine(),
+                        const TelegramScreen(),
+                      ),
                     item(
                       Icons.currency_exchange_rounded,
                       const Color(0xFF2E7DD7),

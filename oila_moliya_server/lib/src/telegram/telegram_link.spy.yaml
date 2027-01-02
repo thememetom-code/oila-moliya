@@ -1,0 +1,23 @@
+### A family member's Telegram account, linked once with a code from the app.
+class: TelegramLink
+table: telegram_link
+fields:
+  ### Telegram's id of the person (from the bot's updates).
+  telegramUserId: int
+  ### The private chat with the bot, where its messages go.
+  chatId: int
+  ### The signed-in person (auth user id) this Telegram account acts as.
+  userId: UuidValue
+  familyId: int
+  ### Shown in the app: @username, or the first name when there is none.
+  telegramName: String
+  ### The account quick entries use, picked once in the bot (stage 2).
+  defaultAccountId: String?
+  linkedAt: DateTime, default=now
+indexes:
+  telegram_link_tg_idx:
+    fields: telegramUserId
+    unique: true
+  telegram_link_user_idx:
+    fields: userId
+    unique: true

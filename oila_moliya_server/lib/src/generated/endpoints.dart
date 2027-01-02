@@ -26,6 +26,7 @@ import '../family/family_endpoint.dart' as _ik8jc919;
 import '../report/report_endpoint.dart' as _i935t4yz;
 import '../status/status_endpoint.dart' as _idnqauy1;
 import '../sync/sync_endpoint.dart' as _imb49tzk;
+import '../telegram/telegram_endpoint.dart' as _i30qw2ko;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -80,6 +81,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'sync',
+          null,
+        ),
+      'telegram': _i30qw2ko.TelegramEndpoint()
+        ..initialize(
+          server,
+          'telegram',
           null,
         ),
     };
@@ -509,6 +516,42 @@ class Endpoints extends _is.EndpointDispatch {
                     params['since'],
                     params['knownPermissionsVersion'],
                   ),
+        ),
+      },
+    );
+    connectors['telegram'] = _is.EndpointConnector(
+      name: 'telegram',
+      endpoint: endpoints['telegram']!,
+      methodConnectors: {
+        'status': _is.MethodConnector(
+          name: 'status',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['telegram'] as _i30qw2ko.TelegramEndpoint)
+                  .status(session),
+        ),
+        'newLinkCode': _is.MethodConnector(
+          name: 'newLinkCode',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['telegram'] as _i30qw2ko.TelegramEndpoint)
+                  .newLinkCode(session),
+        ),
+        'unlink': _is.MethodConnector(
+          name: 'unlink',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['telegram'] as _i30qw2ko.TelegramEndpoint)
+                  .unlink(session),
         ),
       },
     );

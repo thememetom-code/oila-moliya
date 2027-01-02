@@ -1,0 +1,13 @@
+### A one-use code from the app that links a Telegram account. Works for 10 minutes.
+class: TelegramLinkCode
+table: telegram_link_code
+fields:
+  code: String
+  userId: UuidValue
+  expiresAt: DateTime
+indexes:
+  telegram_link_code_code_idx:
+    fields: code
+    unique: true
+  telegram_link_code_user_idx:
+    fields: userId

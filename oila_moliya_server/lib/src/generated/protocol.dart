@@ -35,6 +35,9 @@ import 'sync/pull_result.dart' as _i2duglvw;
 import 'sync/push_result.dart' as _ipo6ddpn;
 import 'sync/sync_change.dart' as _ieydannz;
 import 'sync/sync_record.dart' as _iaziycyd;
+import 'telegram/telegram_link.dart' as _ih5bcmj4;
+import 'telegram/telegram_link_code.dart' as _ixogse6f;
+import 'telegram/telegram_state.dart' as _iyripcwj;
 export 'budget/category_spent.dart';
 export 'family/account_access.dart';
 export 'family/family.dart';
@@ -47,6 +50,9 @@ export 'sync/pull_result.dart';
 export 'sync/push_result.dart';
 export 'sync/sync_change.dart';
 export 'sync/sync_record.dart';
+export 'telegram/telegram_link.dart';
+export 'telegram/telegram_link_code.dart';
+export 'telegram/telegram_state.dart';
 
 class Protocol extends _is.DatabaseSerializationManager
     implements _is.DatabaseProtocolDeserializationProvider {
@@ -73,6 +79,9 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ipo6ddpn.PushResult>,
           _is.getType<_ieydannz.SyncChange>,
           _is.getType<_iaziycyd.SyncRecord>,
+          _is.getType<_ih5bcmj4.TelegramLink>,
+          _is.getType<_ixogse6f.TelegramLinkCode>,
+          _is.getType<_iyripcwj.TelegramState>,
           _is.getType<_ibuqxau7.CategorySpent?>,
           _is.getType<_i9qlrgss.AccountAccess?>,
           _is.getType<_iptkoovr.Family?>,
@@ -85,6 +94,9 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ipo6ddpn.PushResult?>,
           _is.getType<_ieydannz.SyncChange?>,
           _is.getType<_iaziycyd.SyncRecord?>,
+          _is.getType<_ih5bcmj4.TelegramLink?>,
+          _is.getType<_ixogse6f.TelegramLinkCode?>,
+          _is.getType<_iyripcwj.TelegramState?>,
           _is.getType<List<_ise9ctz2.FamilyMember>>,
           _is.getType<List<_i9qlrgss.AccountAccess>>,
           _is.getType<List<_ieydannz.SyncChange>>,
@@ -112,6 +124,9 @@ class Protocol extends _is.DatabaseSerializationManager
           'PushResult',
           'SyncChange',
           'SyncRecord',
+          'TelegramLink',
+          'TelegramLinkCode',
+          'TelegramState',
         ],
       );
 
@@ -507,6 +522,157 @@ class Protocol extends _is.DatabaseSerializationManager
       ],
       managed: true,
     ),
+    _isp.TableDefinition(
+      name: 'telegram_link',
+      dartName: 'TelegramLink',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'telegramUserId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'chatId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'familyId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'telegramName',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'defaultAccountId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'linkedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'telegram_link_tg_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'telegramUserId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'telegram_link_user_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'userId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'telegram_link_code',
+      dartName: 'TelegramLinkCode',
+      schema: 'public',
+      module: 'oila_moliya',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'code',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'expiresAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'telegram_link_code_code_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'code',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'telegram_link_code_user_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'userId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
   ];
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -569,6 +735,15 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _iaziycyd.SyncRecord) {
       return _iaziycyd.SyncRecord.fromJson(data) as T;
     }
+    if (t == _ih5bcmj4.TelegramLink) {
+      return _ih5bcmj4.TelegramLink.fromJson(data) as T;
+    }
+    if (t == _ixogse6f.TelegramLinkCode) {
+      return _ixogse6f.TelegramLinkCode.fromJson(data) as T;
+    }
+    if (t == _iyripcwj.TelegramState) {
+      return _iyripcwj.TelegramState.fromJson(data) as T;
+    }
     if (t == _is.getType<_ibuqxau7.CategorySpent?>()) {
       return (data != null ? _ibuqxau7.CategorySpent.fromJson(data) : null)
           as T;
@@ -607,6 +782,17 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_iaziycyd.SyncRecord?>()) {
       return (data != null ? _iaziycyd.SyncRecord.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ih5bcmj4.TelegramLink?>()) {
+      return (data != null ? _ih5bcmj4.TelegramLink.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ixogse6f.TelegramLinkCode?>()) {
+      return (data != null ? _ixogse6f.TelegramLinkCode.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iyripcwj.TelegramState?>()) {
+      return (data != null ? _iyripcwj.TelegramState.fromJson(data) : null)
+          as T;
     }
     if (t == List<_ise9ctz2.FamilyMember>) {
       return (data as List)
@@ -677,6 +863,9 @@ class Protocol extends _is.DatabaseSerializationManager
       _ipo6ddpn.PushResult => 'PushResult',
       _ieydannz.SyncChange => 'SyncChange',
       _iaziycyd.SyncRecord => 'SyncRecord',
+      _ih5bcmj4.TelegramLink => 'TelegramLink',
+      _ixogse6f.TelegramLinkCode => 'TelegramLinkCode',
+      _iyripcwj.TelegramState => 'TelegramState',
       _ => null,
     };
   }
@@ -715,6 +904,12 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'SyncChange';
       case _iaziycyd.SyncRecord():
         return 'SyncRecord';
+      case _ih5bcmj4.TelegramLink():
+        return 'TelegramLink';
+      case _ixogse6f.TelegramLinkCode():
+        return 'TelegramLinkCode';
+      case _iyripcwj.TelegramState():
+        return 'TelegramState';
     }
     className = _iais.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -777,6 +972,15 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'SyncRecord') {
       return deserialize<_iaziycyd.SyncRecord>(data['data']);
     }
+    if (dataClassName == 'TelegramLink') {
+      return deserialize<_ih5bcmj4.TelegramLink>(data['data']);
+    }
+    if (dataClassName == 'TelegramLinkCode') {
+      return deserialize<_ixogse6f.TelegramLinkCode>(data['data']);
+    }
+    if (dataClassName == 'TelegramState') {
+      return deserialize<_iyripcwj.TelegramState>(data['data']);
+    }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iais.Protocol().deserializeByClassName({
         ...data,
@@ -832,6 +1036,10 @@ class Protocol extends _is.DatabaseSerializationManager
         return _ise9ctz2.FamilyMember.t;
       case _iaziycyd.SyncRecord:
         return _iaziycyd.SyncRecord.t;
+      case _ih5bcmj4.TelegramLink:
+        return _ih5bcmj4.TelegramLink.t;
+      case _ixogse6f.TelegramLinkCode:
+        return _ixogse6f.TelegramLinkCode.t;
     }
     return null;
   }

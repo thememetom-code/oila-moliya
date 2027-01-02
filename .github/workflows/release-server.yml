@@ -46,14 +46,16 @@ jobs:
         uses: appleboy/ssh-action@v1
         env:
           NEW_IMAGE: ${{ env.IMAGE }}:${{ inputs.image_tag || github.sha }}
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER || 'root' }}
           key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: NEW_IMAGE
+          envs: NEW_IMAGE,TG_TOKEN
           command_timeout: 15m
           script: |
             set -euo pipefail
+            umask 077
             D=/srv/oila-moliya
             [ -f $D/.env ] || { echo "STOP: run server-setup first"; exit 1; }
             if [ -s $D/incoming/image.tar.gz ]; then
@@ -62,6 +64,22 @@ jobs:
             fi
             docker image inspect "$NEW_IMAGE" >/dev/null || { echo "STOP: image $NEW_IMAGE not on the server"; exit 1; }
             sed -i "s#^SERVER_IMAGE=.*#SERVER_IMAGE=$NEW_IMAGE#" $D/.env
+            # The Telegram bot token from the repository secret, and a webhook
+            # secret made here once. Neither is ever printed.
+            if [ -n "${TG_TOKEN:-}" ]; then
+              if printf '%s' "$TG_TOKEN" | grep -qE '^[0-9]+:[A-Za-z0-9_-]{30,}$'; then
+                grep -v '^TELEGRAM_BOT_TOKEN=' $D/.env > $D/.env.new || true
+                printf 'TELEGRAM_BOT_TOKEN=%s\n' "$TG_TOKEN" >> $D/.env.new
+                cat $D/.env.new > $D/.env && rm -f $D/.env.new
+                echo "telegram bot token: yes"
+              else
+                echo "telegram bot token: the repository secret does not look like a bot token; left as it was"
+              fi
+            else
+              echo "telegram bot token: no repository secret; left as it was"
+            fi
+            grep -q '^TELEGRAM_WEBHOOK_SECRET=' $D/.env || echo "TELEGRAM_WEBHOOK_SECRET=$(openssl rand -hex 32)" >> $D/.env
+            chmod 600 $D/.env
             cd $D
             docker compose --env-file .env -f compose.yml up -d --remove-orphans
             PORT=$(grep -E '^APP_PORT=' .env | cut -d= -f2)
@@ -71,6 +89,14 @@ jobs:
             done
             echo "status check answered HTTP $CODE"
             docker compose -f compose.yml ps --format '{{.Service}} {{.State}}'
+            if grep -qE '^TELEGRAM_BOT_TOKEN=.+' .env; then
+              TG=""
+              for i in $(seq 1 20); do
+                TG=$(docker compose -f compose.yml logs --no-log-prefix server 2>&1 | grep -oE 'Telegram bot[^"]*(webhook set|failed[^"]*|no webhook secret[^"]*)' | tail -1 | sed -E 's/[0-9]+:[A-Za-z0-9_-]{30,}/[hidden]/g' || true)
+                [ -n "$TG" ] && break; sleep 3
+              done
+              echo "telegram bot: ${TG:-no answer yet}"
+            fi
             if [ "$CODE" != "200" ]; then
               echo "the server did not answer the status check. Its last log lines (long hex values hidden):"
               docker compose -f compose.yml logs --no-log-prefix --tail 40 server 2>&1 \
@@ -87,3 +113,6 @@ jobs:
           done
           echo "https://pul.en-ersi.uz status check answered HTTP $CODE"
           [ "$CODE" = "200" ]
+          # The bot's webhook must refuse a request without Telegram's secret.
+          TG=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' https://pul.en-ersi.uz/telegram/webhook || true)
+          echo "telegram webhook without the secret answered HTTP $TG (403 expected)"

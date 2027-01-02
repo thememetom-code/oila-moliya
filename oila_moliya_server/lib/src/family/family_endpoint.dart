@@ -256,6 +256,11 @@ class FamilyEndpoint extends Endpoint {
         transaction: tx,
       );
       await FamilyMember.db.deleteRow(session, target, transaction: tx);
+      await TelegramLink.db.deleteWhere(
+        session,
+        where: (l) => l.userId.equals(target.userId),
+        transaction: tx,
+      );
     });
     return buildState(session, await loadContext(session));
   }
@@ -273,6 +278,11 @@ class FamilyEndpoint extends Endpoint {
         transaction: tx,
       );
       await FamilyMember.db.deleteRow(session, ctx.me, transaction: tx);
+      await TelegramLink.db.deleteWhere(
+        session,
+        where: (l) => l.userId.equals(ctx.me.userId),
+        transaction: tx,
+      );
     });
   }
 
