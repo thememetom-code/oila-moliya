@@ -13,7 +13,7 @@ import 'package:oila_moliya/ui/mini_app_gate.dart';
 
 /// Runs the Telegram Mini App's web build in Chrome (the build-miniapp job):
 /// the browser database opens, and the sign-in screen reads Telegram's
-/// details. Screenshots go to build/screenshots.
+/// details.
 Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
   for (var i = 0; i < 150; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -29,7 +29,7 @@ Widget app(Brightness look) => MaterialApp(
 );
 
 void main() {
-  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('the database opens in the browser', (tester) async {
     final db = AppDatabase.onPhone();
@@ -46,9 +46,6 @@ void main() {
     expect(TelegramWebApp.inTelegram, isFalse);
     await tester.pumpWidget(app(Brightness.light));
     await pumpUntil(tester, find.text('Telegram orqali oching'));
-    await binding.convertFlutterSurfaceToImage();
-    await tester.pump();
-    await binding.takeScreenshot('outside-telegram');
   });
 
   testWidgets('inside Telegram it reads who opened it and the dark look', (
@@ -71,7 +68,6 @@ void main() {
     TelegramWebApp.start();
     await tester.pumpWidget(app(Brightness.dark));
     await pumpUntil(tester, find.byKey(const Key('mini-app-failed')));
-    await tester.pump();
-    await binding.takeScreenshot('from-telegram-dark');
+    expect(find.text('app'), findsNothing);
   });
 }
