@@ -392,6 +392,17 @@ void main() {
     expect(foodReport(const [], 2027, 1).isEmpty, isTrue);
   });
 
+  test('voice finds Uzbek among the phone\'s languages and names each '
+      'problem', () {
+    expect(uzbekLocale(['en_US', 'ru_RU', 'uz_UZ']), 'uz_UZ');
+    expect(uzbekLocale(['en-US', 'uz-Latn-UZ']), 'uz-Latn-UZ');
+    expect(uzbekLocale(['en_US', 'ru_RU']), isNull);
+    expect(voiceProblem('error_language_unavailable'), contains('Oʻzbek'));
+    expect(voiceProblem('error_network'), startsWith('Internet'));
+    expect(voiceProblem('error_permission'), contains('ruxsat'));
+    expect(voiceProblem('error_odd'), contains('error_odd'));
+  });
+
   group('on one phone', () {
     late AppDatabase db;
     setUp(() => db = openDb('tom'));
